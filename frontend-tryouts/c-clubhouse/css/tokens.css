@@ -1,0 +1,62 @@
+/* CedarScholar design tokens. Named like shadcn/ui, so they paste into globals.css as they are.
+   Light and dark come from light-dark(): the system decides, or <html data-theme="light|dark">. */
+:root {
+  color-scheme: light dark;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Neutrals lean slightly toward the brand green; they carry about 90% of the screen. */
+  --background: light-dark(#F6F7F6, #0C100F);
+  --foreground: light-dark(#121816, #E5EAE7);
+  --card: light-dark(#FFFFFF, #141A18);
+  --card-foreground: var(--foreground);
+  --popover: light-dark(#FFFFFF, #1B2220);
+  --popover-foreground: var(--foreground);
+  /* Cedar green: the one main action per screen, the active tab, membership. Never "verified". */
+  --primary: light-dark(#1F5D47, #6CC4A0);
+  --primary-foreground: light-dark(#FFFFFF, #06140E);
+  --primary-hover: light-dark(#184A39, #8AD3B3);
+  --secondary: light-dark(#EEF1EF, #1B2220);
+  --secondary-foreground: var(--foreground);
+  --muted: light-dark(#EEF1EF, #1B2220);
+  --muted-foreground: light-dark(#5A6560, #9AA5A0);
+  --accent: light-dark(#E4F0EA, #17271F);
+  --accent-foreground: light-dark(#174A38, #A9E0C7);
+  --border: light-dark(#E1E5E3, #29312E);
+  --input: light-dark(#8A9590, #5E6A65);
+  --ring: light-dark(#1F5D47, #6CC4A0);
+  --destructive: light-dark(#B42318, #F2887E);
+  --destructive-bg: light-dark(#FDECEA, #2E1614);
+  --radius: 0.75rem;
+
+  /* One meaning per colour: blue = verified, amber = pending, violet = written by AI, yellow = a cited passage.
+     Club identity colours (below) only fill a club's own marks: avatar, cover, initials. */
+  --verified: light-dark(#2A55A8, #8CAEF2);
+  --verified-soft: light-dark(#EAF0FB, #15203A);
+  --warning: light-dark(#875A00, #E8BC64);
+  --warning-bg: light-dark(#FBF3E2, #2A2212);
+  --ai: light-dark(#5B45B5, #B8A9F5);
+  --ai-foreground: light-dark(#FFFFFF, #141A18);
+  --ai-soft: light-dark(#F1EEFB, #1F1A36);
+  --ai-border: light-dark(#DCD5F5, #352D5C);
+  --highlight: light-dark(#FCE9A2, #4A3E1C);
+  --star: light-dark(#A86A00, #E8BC64);
+  --overlay: rgb(6 10 8 / 0.55);
+  --shadow-sm: 0 1px 2px rgb(16 24 20 / 0.06);
+  --shadow-md: 0 12px 32px rgb(16 24 20 / 0.16), 0 2px 6px rgb(16 24 20 / 0.08);
+  --nav-h: 56px;
+  --rail-w: 76px;
+  --tab-h: 64px;
+}
+@media (min-width: 1024px) { :root { --nav-h: 64px; } }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
+/* Club identity colours. Each club and person wears one:
+   --k solid (white text on it is 4.5:1 or more), --k-tint a quiet field, --k-ink text on the tint or on a card. */
+.k-sea     { --k: light-dark(#1d5f8a, #2a6f9f); --k-tint: light-dark(#e6f0f7, #13212b); --k-ink: light-dark(#174f74, #9fcdee); }
+.k-cedar   { --k: light-dark(#1F5D47, #1f7a59); --k-tint: light-dark(#e3f1ea, #12241c); --k-ink: light-dark(#0e4a35, #8fdcb8); }
+.k-saffron { --k: light-dark(#965800, #a3620a); --k-tint: light-dark(#fbf0dc, #2a2110); --k-ink: light-dark(#764500, #f3c26b); }
+.k-plum    { --k: light-dark(#7a3f86, #8a4a97); --k-tint: light-dark(#f3e9f5, #24192a); --k-ink: light-dark(#62306c, #e0b3ea); }
+.k-clay    { --k: light-dark(#a4452c, #ad4f38); --k-tint: light-dark(#f9eae5, #2b1914); --k-ink: light-dark(#843520, #f3b3a1); }
+.k-slate   { --k: light-dark(#4a5868, #56667a); --k-tint: light-dark(#eceff3, #1c2128); --k-ink: light-dark(#3a4655, #bcc7d4); }
+.k-ink     { --k: light-dark(#2b3330, #3e4844); --k-tint: light-dark(#eceeed, #1f2523); --k-ink: light-dark(#2b3330, #d5dbd8); }

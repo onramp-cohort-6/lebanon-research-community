@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <style>.tile{fill:#1F5D47}.ink{fill:#fff}.ink-s{stroke:#fff}@media (prefers-color-scheme:dark){.tile{fill:#6CC4A0}.ink{fill:#06140E}.ink-s{stroke:#06140E}}</style>
+  <rect class="tile" width="32" height="32" rx="8"/>
+  <path class="ink" d="M16 5.5 10.5 12h3L9 17.5h3.6L8.5 23h15l-4.1-5.5H23L18.5 12h3z"/>
+  <path class="ink-s" d="M6.5 26.2c3.2-1.3 6.4-1.3 9.5.3 3.1-1.6 6.3-1.6 9.5-.3" fill="none" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="CedarScholar">
+  <!-- The mark: three cedar tiers drawn as open books on one spine -->
+  <rect width="32" height="32" rx="8" fill="#1F5D47"/>
+  <g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 9.4V26"/>
+    <path d="M11 11Q13.5 8 16 9.4Q18.5 8 21 11"/>
+    <path d="M8 16.4Q12 13 16 14.8Q20 13 24 16.4"/>
+    <path d="M5 21.8Q10.5 17.8 16 19.9Q21.5 17.8 27 21.8"/>
+  </g>
+</svg>

@@ -1,0 +1,58 @@
+/* CedarScholar design tokens. Names follow shadcn/ui so they paste into globals.css.
+   Light and dark come from light-dark(); data-theme on <html> overrides the system setting. */
+:root {
+  color-scheme: light dark;
+  /* Neutrals lean slightly toward the brand green; they carry about 90% of the screen. */
+  --background: light-dark(#F6F7F6, #0C100F);
+  --foreground: light-dark(#121816, #E5EAE7);
+  --card: light-dark(#FFFFFF, #141A18);
+  --card-foreground: var(--foreground);
+  --popover: light-dark(#FFFFFF, #1B2220);
+  --popover-foreground: var(--foreground);
+  /* Cedar green: the one main action per screen, the active tab, membership. Never "verified". */
+  --primary: light-dark(#1F5D47, #6CC4A0);
+  --primary-foreground: light-dark(#FFFFFF, #06140E);
+  --secondary: light-dark(#EEF1EF, #1B2220);
+  --secondary-foreground: var(--foreground);
+  --muted: light-dark(#EEF1EF, #1B2220);
+  --muted-foreground: light-dark(#5A6560, #9AA5A0);
+  --accent: light-dark(#E4F0EA, #17271F);
+  --accent-foreground: light-dark(#174A38, #A9E0C7);
+  --destructive: light-dark(#B42318, #F2887E);
+  --destructive-foreground: light-dark(#FFFFFF, #2A0C08);
+  --border: light-dark(#E1E5E3, #29312E);
+  --input: light-dark(#8A9590, #5E6A65);
+  --ring: light-dark(#1F5D47, #6CC4A0);
+  --radius: 0.75rem;
+
+  /* One meaning per colour: blue = verified, amber = pending, violet = written by AI, yellow = a cited passage. */
+  --paper: light-dark(#FFFFFF, #141A18);            /* the reading surface */
+  --ai: light-dark(#5B45B5, #B8A9F5);               /* the study partner's ink */
+  --ai-surface: light-dark(#F1EEFB, #1F1A36);
+  --ai-border: light-dark(#DCD5F5, #352D5C);
+  --highlight: light-dark(#FCE9A2, #4A3E1C);
+  --verified: light-dark(#2A55A8, #8CAEF2);
+  --verified-soft: light-dark(#EAF0FB, #15203A);
+  --pending: light-dark(#875A00, #E8BC64);
+  --star: light-dark(#A86A00, #E8BC64);
+  --nav-bg: light-dark(rgb(246 247 246 / .9), rgb(12 16 15 / .9));
+  --overlay: rgb(6 10 8 / .5);
+  --shadow-pop: 0 12px 32px -12px rgb(0 0 0 / .28), 0 2px 6px rgb(0 0 0 / .08);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / .04);
+
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-read: "Literata", "Iowan Old Style", Charter, Georgia, serif;
+  --read-size: 19px;
+  --topbar-h: 64px;
+  --tabbar-h: 64px;
+  --page-max: 1200px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-text="1"] { --read-size: 21px; }
+:root[data-text="2"] { --read-size: 23px; }
+@media (max-width: 899px) {
+  :root { --topbar-h: 56px; --read-size: 18px; }
+  :root[data-text="1"] { --read-size: 20px; }
+  :root[data-text="2"] { --read-size: 22px; }
+}

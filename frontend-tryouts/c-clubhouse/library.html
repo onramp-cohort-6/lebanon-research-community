@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Papers · CedarScholar</title>
+  <meta name="description" content="Your workspace's papers, their index status and search by keyword or meaning.">
+  <meta name="theme-color" content="#1F5D47">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-page="library">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="index.html" aria-label="CedarScholar, home">
+        <img src="assets/favicon.svg" alt="" width="30" height="30">
+        <span class="wordmark">CedarScholar</span>
+      </a>
+      <button class="ws-btn" type="button" data-action="open-ws" aria-haspopup="dialog" aria-label="Workspace: Beirut AI Paper Reading Club. Switch workspace">
+        <span class="mono k-sea" aria-hidden="true">BA</span>
+        <span class="ws-name">Beirut AI</span>
+        <svg class="i i-sm" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+      </button>
+      <form class="top-search" role="search" action="people.html">
+        <label class="sr-only" for="top-q">Search people, clubs and papers</label>
+        <span class="field-icon">
+          <svg class="i i-sm" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="top-q" class="input" name="q" type="search" placeholder="Search people, clubs, papers" autocomplete="off" aria-controls="top-results" aria-expanded="false">
+        </span>
+        <div id="top-results" class="search-pop" hidden></div>
+      </form>
+      <nav class="mainnav" aria-label="Main">
+        <a href="index.html"><svg class="i" aria-hidden="true"><use href="#i-home"></use></svg> Home</a>
+        <a href="clubs.html"><svg class="i" aria-hidden="true"><use href="#i-clubs"></use></svg> Clubs</a>
+        <a href="library.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-book"></use></svg> Papers</a>
+        <a href="people.html"><svg class="i" aria-hidden="true"><use href="#i-users"></use></svg> People</a>
+      </nav>
+      <div class="top-actions">
+        <button class="icon-btn search-open" type="button" data-action="open-search" aria-label="Search"><svg class="i" aria-hidden="true"><use href="#i-search"></use></svg></button>
+        <button class="icon-btn bell" type="button" popovertarget="notif-panel" aria-label="Notifications">
+          <svg class="i" aria-hidden="true"><use href="#i-bell"></use></svg>
+          <span class="count-badge" hidden>0</span>
+        </button>
+        <button class="avatar-btn" type="button" popovertarget="account-menu" aria-label="Your account">
+          <span class="av k-cedar" aria-hidden="true">KN</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="notif-panel" class="pop" popover aria-label="Notifications"></div>
+  <div id="account-menu" class="pop pop-menu" popover aria-label="Your account">
+    <div class="menu">
+      <div class="menu-head">
+        <span class="av k-cedar" aria-hidden="true">KN</span>
+        <span><strong>Karim Nassar</strong><span class="sm muted">PhD student · LAU</span></span>
+      </div>
+      <div class="menu-sep"></div>
+      <a class="menu-item" href="profile.html?id=karim-nassar"><svg class="i i-sm" aria-hidden="true"><use href="#i-user"></use></svg> Profile</a>
+      <button class="menu-item" type="button" data-action="settings"><svg class="i i-sm" aria-hidden="true"><use href="#i-settings"></use></svg> Settings</button>
+      <div class="menu-sep"></div>
+      <a class="menu-item" href="login.html" data-action="sign-out" data-follow><svg class="i i-sm" aria-hidden="true"><use href="#i-logout"></use></svg> Sign out</a>
+    </div>
+  </div>
+
+  <nav class="rail" aria-label="Your workspaces">
+    <div id="rail-list" class="rail-list">
+      <a class="rail-item k-ink" href="library.html?ws=personal" data-tip="Personal" aria-label="Personal, Personal"><span class="mono k-ink" aria-hidden="true">KN</span></a>
+      <a class="rail-item k-sea" href="library.html?ws=beirut-ai" data-tip="Beirut AI Paper Reading Club" aria-label="Beirut AI Paper Reading Club, Club" aria-current="true"><span class="mono k-sea" aria-hidden="true">BA</span></a>
+      <a class="rail-item k-cedar" href="library.html?ws=cedar-nlp" data-tip="Cedar NLP Circle" aria-label="Cedar NLP Circle, Club"><span class="mono k-cedar" aria-hidden="true">CN</span></a>
+      <a class="rail-item k-slate" href="library.html?ws=aub-ai-lab" data-tip="AUB AI &amp; Data Science Lab" aria-label="AUB AI &amp; Data Science Lab, Lab"><span class="mono k-slate" aria-hidden="true">AL</span></a>
+      <span class="rail-sep" aria-hidden="true"></span>
+      <a class="rail-item rail-add" href="clubs.html" data-tip="Find a club" aria-label="Find a club"><span class="mono-add"><svg class="i" aria-hidden="true"><use href="#i-plus"></use></svg></span></a>
+    </div>
+  </nav>
+
+  <main id="main" class="main" data-screen="library">
+    <div class="page">
+      <div class="layout-aside">
+        <div>
+          <div id="lib-ws" class="lib-ws"></div>
+          <header class="page-head">
+            <div>
+              <h1>Papers</h1>
+              <p id="lib-privacy" class="privacy"></p>
+            </div>
+            <button class="btn btn-primary" type="button" data-action="add-paper"><svg class="i i-sm" aria-hidden="true"><use href="#i-plus"></use></svg> Add paper</button>
+          </header>
+
+          <form id="lib-search" class="lib-tools" role="search">
+            <span class="field-icon">
+              <svg class="i i-sm" aria-hidden="true"><use href="#i-search"></use></svg>
+              <label class="sr-only" for="lib-q">Search this library</label>
+              <input id="lib-q" class="input" type="search" placeholder="Search papers" autocomplete="off">
+            </span>
+            <div class="seg" role="group" aria-label="Search type">
+              <button type="button" data-action="lmode" data-v="keyword" aria-pressed="true">Keyword</button>
+              <button type="button" data-action="lmode" data-v="meaning" aria-pressed="false">Meaning</button>
+            </div>
+          </form>
+          <div id="lib-lists" class="chips" role="group" aria-label="Reading lists"></div>
+          <p id="lib-count" class="sr-only"></p>
+          <div id="lib-results"></div>
+        </div>
+
+        <aside>
+          <section id="lib-aside" class="card" aria-label="AI help in this workspace"></section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    <a href="index.html"><svg class="i" aria-hidden="true"><use href="#i-home"></use></svg> Home</a>
+    <a href="clubs.html"><svg class="i" aria-hidden="true"><use href="#i-clubs"></use></svg> Clubs</a>
+    <a href="library.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-book"></use></svg> Papers</a>
+    <a href="people.html"><svg class="i" aria-hidden="true"><use href="#i-users"></use></svg> People</a>
+  </nav>
+
+  <dialog id="dlg" class="dlg"></dialog>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/pages/library.js"></script>
+</body>
+</html>

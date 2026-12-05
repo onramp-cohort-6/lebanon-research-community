@@ -1,0 +1,60 @@
+/* CedarScholar design tokens.
+   Named like shadcn/ui so the :root block can be pasted into globals.css.
+   Light and dark come from light-dark(); the user can force one with data-theme on <html>. */
+:root {
+  color-scheme: light dark;
+
+  /* Neutrals lean slightly toward the brand green; they carry about 90% of the screen. */
+  --background: light-dark(#F6F7F6, #0C100F);
+  --foreground: light-dark(#121816, #E5EAE7);
+  --card: light-dark(#FFFFFF, #141A18);
+  --card-foreground: var(--foreground);
+  --popover: light-dark(#FFFFFF, #1B2220);
+  --popover-foreground: var(--foreground);
+  /* Cedar green: the one main action per screen, the active tab, membership. Never "verified". */
+  --primary: light-dark(#1F5D47, #6CC4A0);
+  --primary-hover: light-dark(#184A39, #8AD3B3);
+  --primary-foreground: light-dark(#FFFFFF, #06140E);
+  --secondary: light-dark(#E4F0EA, #17271F);
+  --secondary-foreground: light-dark(#174A38, #A9E0C7);
+  --muted: light-dark(#EEF1EF, #1B2220);
+  --muted-foreground: light-dark(#5A6560, #9AA5A0);
+  --accent: light-dark(#EEF1EF, #1F2825);
+  --accent-foreground: var(--foreground);
+  --border: light-dark(#E1E5E3, #29312E);
+  --input: light-dark(#8A9590, #5E6A65);
+  --ring: light-dark(#1F5D47, #6CC4A0);
+  --destructive: light-dark(#B42318, #F2887E);
+  --destructive-soft: light-dark(#FDECEA, #2E1614);
+  --radius: 10px;
+
+  /* One meaning per colour: blue = verified, amber = pending, violet = written by AI, yellow = a cited passage. */
+  --verified: light-dark(#2A55A8, #8CAEF2);
+  --verified-soft: light-dark(#EAF0FB, #15203A);
+  --pending: light-dark(#875A00, #E8BC64);
+  --pending-soft: light-dark(#FBF3E2, #2A2212);
+  --ai: light-dark(#5B45B5, #B8A9F5);
+  --ai-foreground: light-dark(#FFFFFF, #141A18);
+  --ai-soft: light-dark(#F1EEFB, #1F1A36);
+  --ai-border: light-dark(#DCD5F5, #352D5C);
+  --star: light-dark(#A86A00, #E8BC64);
+  --highlight: light-dark(#FCE9A2, #4A3E1C);
+  --link: light-dark(#1F5D47, #6CC4A0);
+  --cover: light-dark(#E4F0EA, #17271F);
+  --scrim: rgb(6 10 8 / .5);
+  --shadow-pop: 0 10px 30px rgb(0 0 0 / .14), 0 1px 3px rgb(0 0 0 / .08);
+
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --nav-h: 60px;
+  --tab-h: 62px;
+  --container: 1128px;
+}
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
+/* Avatar colours: initials on a colour, white text (all pass 4.5:1). */
+.av.c0 { background: #1F5D47; } .av.c1 { background: #2A55A8; } .av.c2 { background: #9A4A2B; } .av.c3 { background: #56662B; }
+.av.c4 { background: #3D5A6C; } .av.c5 { background: #6A4C8A; } .av.c6 { background: #7A5512; }

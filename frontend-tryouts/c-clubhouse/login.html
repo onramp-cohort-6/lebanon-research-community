@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sign in · CedarScholar</title>
+  <meta name="description" content="Sign in to CedarScholar with a link sent to your email. No password.">
+  <meta name="theme-color" content="#1F5D47">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body class="bare" data-page="login">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="login">
+    <main id="main" class="login-main" data-screen="login">
+      <a class="brand" href="index.html" aria-label="CedarScholar">
+        <img src="assets/favicon.svg" alt="" width="30" height="30">
+        <span class="wordmark">CedarScholar</span>
+      </a>
+
+      <div class="login-box">
+        <form id="login-form" novalidate>
+          <h1>Sign in</h1>
+          <p class="muted">We'll email you a sign-in link. There's no password to remember.</p>
+          <label class="label" for="email">Email</label>
+          <input id="email" class="input" type="email" name="email" autocomplete="email" inputmode="email" placeholder="you@university.edu" aria-describedby="email-error" required>
+          <p id="email-error" class="field-error" hidden><svg class="i i-sm" aria-hidden="true"><use href="#i-alert"></use></svg> Enter an email address, like name@university.edu</p>
+          <button class="btn btn-primary btn-block" type="submit">Email me a sign-in link</button>
+          <p class="sm muted">New here? The same link creates your account.</p>
+        </form>
+
+        <div id="login-sent" hidden>
+          <span class="sent-ic"><svg class="i" aria-hidden="true"><use href="#i-mail"></use></svg></span>
+          <h1 id="sent-title" tabindex="-1">Check your email</h1>
+          <p class="muted">We sent a sign-in link to <strong id="sent-to"></strong>. It works once, for 15 minutes.</p>
+          <div class="sent-actions">
+            <button id="resend" class="btn btn-outline" type="button">Resend link</button>
+            <button id="change-email" class="btn btn-ghost" type="button">Use a different email</button>
+          </div>
+          <p class="continue-line sm muted">Opened the link on this device? <a id="continue" href="index.html" data-inline="1">Continue to CedarScholar</a></p>
+        </div>
+      </div>
+
+      <p class="login-foot">Your papers and their AI answers stay inside the workspace they belong to.</p>
+    </main>
+
+    <aside class="login-art" aria-hidden="true">
+      <h2>Read papers together, in clubs you can trust.</h2>
+      <ul>
+        <li><span class="mono k-sea">BA</span><span>Beirut AI Paper Reading Club<small>Weekly · Beirut + online</small></span></li>
+        <li><span class="mono k-saffron">TB</span><span>Tripoli Bioinformatics Circle<small>Monthly · Tripoli</small></span></li>
+        <li><span class="mono k-clay">DC</span><span>Diaspora Climate Science Club<small>Monthly · online</small></span></li>
+      </ul>
+    </aside>
+  </div>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/pages/login.js"></script>
+</body>
+</html>

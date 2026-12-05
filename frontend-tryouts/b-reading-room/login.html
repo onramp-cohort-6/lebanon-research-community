@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" data-screen="login">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in · CedarScholar</title>
+<meta name="description" content="Sign in to CedarScholar with a link sent to your email.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6F7F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C100F" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="CedarScholar">
+<meta property="og:image" content="assets/logo.svg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&amp;family=Literata:ital,opsz,wght@0,7..72,400..600;1,7..72,400..600&amp;display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/pages.css">
+<script>try{var s=JSON.parse(localStorage.getItem('cedarscholar:v1')||'{}');if(s.theme==='light'||s.theme==='dark')document.documentElement.dataset.theme=s.theme;if(s.text)document.documentElement.dataset.text=s.text}catch(e){}</script>
+</head>
+<body>
+<main id="main" class="login">
+  <div class="login-main">
+    <div class="login-card">
+      <a class="login-logo brand" href="index.html" aria-label="CedarScholar"><svg class="mark" width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M16 5.5 10.5 12h3L9 17.5h3.6L8.5 23h15l-4.1-5.5H23L18.5 12h3z" fill="var(--mark-ink, #fff)"/><path d="M6.5 26.2c3.2-1.3 6.4-1.3 9.5.3 3.1-1.6 6.3-1.6 9.5-.3" fill="none" stroke="var(--mark-ink, #fff)" stroke-width="1.6" stroke-linecap="round"/></svg><span class="brand-word" style="display:inline;font-size:22px">CedarScholar</span></a>
+      <p class="alert" id="signed-out" hidden><svg class="i i-check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>You’ve signed out. Sign in again whenever you’re ready.</span></p>
+      <section id="step-email" aria-labelledby="signin-title" style="display:grid;gap:20px">
+        <div><h1 id="signin-title">Sign in</h1><p class="sub">We’ll email you a link. No password to remember.</p></div>
+        <form id="email-form" novalidate>
+          <div class="field"><label class="label" for="email">Email</label><input class="input" id="email" type="email" name="email" autocomplete="email" placeholder="name@university.edu.lb" required><span class="err" id="email-err" role="alert" hidden></span></div>
+          <label class="check"><input type="checkbox" id="digest" data-inline="1"><span>Email me a weekly digest of my clubs’ sessions<br><span class="muted small">Optional. You can turn it off any time in Settings.</span></span></label>
+          <button class="btn btn-primary btn-block" type="submit"><svg class="i i-mail" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg> Email me a sign-in link</button>
+        </form>
+        <p class="muted small">New to CedarScholar? The same link creates your account. Use your university email so your institution can verify your work.</p>
+      </section>
+      <section id="step-check" hidden aria-labelledby="check-title" style="display:grid;gap:18px">
+        <span class="mail-ic"><svg class="i i-mail" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+        <div><h1 id="check-title" tabindex="-1">Check your email</h1><p class="sub" id="sent-to"></p></div>
+        <form id="code-form" novalidate>
+          <p class="or">or enter the code from the email</p>
+          <div class="field"><label class="label" for="code">6-digit code</label><input class="input code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><span class="err" id="code-err" role="alert" hidden></span></div>
+          <button class="btn btn-primary btn-block" type="submit">Continue</button>
+        </form>
+        <div class="actions"><button class="btn btn-ghost btn-sm" type="button" id="resend" disabled>Resend in 30s</button><button class="btn btn-ghost btn-sm" type="button" id="change-email">Use a different email</button></div>
+      </section>
+      <p class="privacy"><svg class="i i-shield" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg><span>We only email you to sign in, and anything you turn on yourself.</span></p>
+    </div>
+  </div>
+  <aside class="login-side" aria-label="About CedarScholar">
+    <svg class="mark" width="48" height="48" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M16 5.5 10.5 12h3L9 17.5h3.6L8.5 23h15l-4.1-5.5H23L18.5 12h3z" fill="var(--mark-ink, #fff)"/><path d="M6.5 26.2c3.2-1.3 6.4-1.3 9.5.3 3.1-1.6 6.3-1.6 9.5-.3" fill="none" stroke="var(--mark-ink, #fff)" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <h2>A quiet place to read with your club.</h2>
+    <ul>
+      <li><svg class="i" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Verified work.</b> Achievements show which institution confirmed them, and when.</span></li>
+      <li><svg class="i i-star" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.52 2.3a.53.53 0 0 1 .95 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.17.76a.53.53 0 0 1 .29.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.02a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.8a.53.53 0 0 1 .29-.9l5.17-.76a2.12 2.12 0 0 0 1.6-1.16z"/></svg><span><b>Fairly ranked clubs.</b> One five-star vote can’t beat many strong reviews.</span></li>
+      <li><svg class="i i-sparkles" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/><path d="M20 3v4M22 5h-4"/></svg><span><b>AI that shows its page.</b> Every answer cites the passage it came from, and stays inside your workspace.</span></li>
+    </ul>
+    <p class="quote">For researchers at AUB, LAU, USJ, LU, Balamand, CNRS-L, and everyone abroad.</p>
+  </aside>
+</main>
+<div class="toaster" id="toaster" aria-live="polite"></div>
+<dialog class="dialog" id="dialog" aria-labelledby="dlg-title"></dialog>
+<script src="js/icons.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/pages/login.js"></script>
+</body>
+</html>
