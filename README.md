@@ -1,19 +1,20 @@
 # Lebanon Research Community, Clubs & AI Paper Workspace
 
-Onramp Cohort 6 — Group 2
+A workspace for Lebanon's research community: clubs, and AI-assisted work on research papers.
+
+Onramp Cohort 6, Group 2.
 
 ## Team
+
 - Mohamad Krayem
 - Raef Krayem
 - Jihad Ftouny
 
----
+## Built on
 
-# Bootcamp Starter
+This project starts from [chrisshaddad/bootcamp-starter](https://github.com/chrisshaddad/bootcamp-starter), a full-stack monorepo with multi-tenant auth already wired in. Its full history is kept in this repo.
 
-A generic full-stack starter for bootcamp projects. Multi-tenant auth scaffolding is wired in; build your features on top.
-
-## What's included
+## Tech stack
 
 | Layer       | Tech                                                               |
 | ----------- | ------------------------------------------------------------------ |
