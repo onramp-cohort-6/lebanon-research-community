@@ -18,7 +18,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-white px-6 text-center">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-card px-6 text-center">
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
         <AlertTriangle className="h-6 w-6 text-red-500" />
       </div>

@@ -37,7 +37,7 @@ function VerifyContent() {
         toast.success('Successfully logged in!');
         // Small delay to show success state before redirecting
         setTimeout(() => {
-          router.replace('/dashboard');
+          router.replace('/home');
         }, 1000);
       } catch (error) {
         setStatus('error');
@@ -75,9 +75,7 @@ function VerifyContent() {
             <h1 className="mt-4 text-xl font-semibold text-foreground">
               Successfully verified!
             </h1>
-            <p className="mt-2 text-muted-foreground">
-              Redirecting to dashboard...
-            </p>
+            <p className="mt-2 text-muted-foreground">Signing you in…</p>
           </>
         )}
 

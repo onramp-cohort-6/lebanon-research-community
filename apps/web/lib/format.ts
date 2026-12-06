@@ -1,0 +1,110 @@
+import type {
+  AchievementType,
+  DateField,
+  JoinPolicy,
+  MembershipRole,
+  PostCategory,
+  WorkspaceKind,
+} from '@repo/contracts';
+
+export const categoryLabel: Record<PostCategory, string> = {
+  ANNOUNCEMENT: 'Announcement',
+  CALL_FOR_PAPERS: 'Call for papers',
+  EVENT: 'Event',
+  OPENING: 'Opening',
+  ACHIEVEMENT: 'Achievement',
+  DISCUSSION: 'Discussion',
+};
+
+export const achievementTypeLabel: Record<AchievementType, string> = {
+  PUBLICATION: 'Publication',
+  GRANT: 'Grant',
+  AWARD: 'Award',
+  PATENT: 'Patent',
+  CONFERENCE: 'Conference talk',
+  DATASET: 'Dataset',
+};
+
+export const joinPolicyLabel: Record<JoinPolicy, string> = {
+  OPEN: 'Open to join',
+  APPROVAL_REQUIRED: 'Approval required',
+  INVITE_ONLY: 'Invite only',
+};
+
+export const roleLabel: Record<MembershipRole, string> = {
+  ADMIN: 'Admin',
+  MODERATOR: 'Moderator',
+  MEMBER: 'Member',
+};
+
+export const kindLabel: Record<WorkspaceKind, string> = {
+  CLUB: 'Club',
+  LAB: 'Lab',
+  PERSONAL: 'Personal',
+};
+
+export function formatDate(
+  value: DateField,
+  opts: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  },
+) {
+  return new Date(value).toLocaleDateString('en-GB', opts);
+}
+
+export function formatSessionTime(value: DateField) {
+  const d = new Date(value);
+  return {
+    day: d.toLocaleDateString('en-GB', { day: '2-digit' }),
+    month: d.toLocaleDateString('en-GB', { month: 'short' }),
+    weekdayTime: d.toLocaleString('en-GB', {
+      weekday: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+  };
+}
+
+export function authorLine(authors: string[], max = 3) {
+  if (authors.length === 0) return 'Authors pending';
+  return authors.length > max
+    ? `${authors.slice(0, max).join(', ')} et al.`
+    : authors.join(', ');
+}
+
+const compact = new Intl.NumberFormat('en', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/** 1224 -> "1.2K" */
+export function compactNumber(n: number) {
+  return compact.format(n);
+}
+
+const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+/** "3 days ago", "yesterday", "in 2 hours" */
+export function timeAgo(value: DateField) {
+  const seconds = (new Date(value).getTime() - Date.now()) / 1000;
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 31_536_000],
+    ['month', 2_592_000],
+    ['week', 604_800],
+    ['day', 86_400],
+    ['hour', 3_600],
+    ['minute', 60],
+  ];
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size)
+      return relative.format(Math.round(seconds / size), unit);
+  }
+  return 'just now';
+}
+
+/** plural(1, 'paper') -> "1 paper", plural(3, 'paper') -> "3 papers" */
+export function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
