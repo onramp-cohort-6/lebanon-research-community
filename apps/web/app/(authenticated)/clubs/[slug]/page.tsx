@@ -243,7 +243,7 @@ export default function ClubPage({
   if (isLoading || !club) return <Skeleton className="h-80 rounded-lg" />;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <Link
         href="/clubs"
         className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-ink"
@@ -252,7 +252,7 @@ export default function ClubPage({
       </Link>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-6">
+        <div className="space-y-4">
           <header className="space-y-3">
             <p className="eyebrow">
               {kindLabel[club.kind]}
@@ -270,7 +270,7 @@ export default function ClubPage({
             </p>
           </header>
 
-          <dl className="grid gap-4 rounded-3xl border border-border bg-card p-5 sm:grid-cols-2">
+          <dl className="grid gap-4 rounded-3xl border border-border bg-card p-4 sm:grid-cols-2">
             {[
               {
                 icon: club.city ? MapPin : Video,
@@ -324,11 +324,11 @@ export default function ClubPage({
         </div>
 
         <aside className="space-y-4">
-          <section className="rounded-3xl border border-border bg-card p-5">
+          <section className="rounded-3xl border border-border bg-card p-4">
             <div className="flex items-start justify-between">
               <div>
                 <p className="eyebrow">Ranked score</p>
-                <p className="font-display text-5xl leading-tight font-semibold text-ink tabular-nums">
+                <p className="font-display text-4xl leading-tight font-semibold text-ink tabular-nums">
                   {club.score.toFixed(2)}
                 </p>
               </div>
@@ -346,7 +346,7 @@ export default function ClubPage({
               <SubScore label="Mentorship" value={club.subScores.mentorship} />
             </div>
           </section>
-          <section className="space-y-3 rounded-3xl border border-border bg-card p-5">
+          <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
             <JoinAction club={club} join={join} />
             <RateAction key={club.myRating ?? 0} club={club} rate={rate} />
           </section>

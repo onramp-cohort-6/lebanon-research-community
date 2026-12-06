@@ -15,7 +15,7 @@ export function PaperRow({
 }) {
   const href = `/w/${paper.workspace.slug}/papers/${paper.id}`;
   return (
-    <li className="group relative flex flex-col gap-2 px-4 py-4 transition-colors hover:bg-muted/60 sm:px-5">
+    <li className="group relative flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-muted/60 sm:px-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {showWorkspace && (
           <span className="eyebrow text-cedar-700">{paper.workspace.name}</span>
@@ -25,7 +25,7 @@ export function PaperRow({
       </div>
       <Link
         href={href}
-        className="font-display text-[17px] leading-snug font-semibold text-ink after:absolute after:inset-0 group-hover:text-cedar-800"
+        className="font-display text-base leading-snug font-semibold text-ink after:absolute after:inset-0 group-hover:text-cedar-800"
       >
         {paper.title}
       </Link>

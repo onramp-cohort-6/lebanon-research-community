@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PaperListItem } from '@/components/paper-list-item';
 import { AiMark } from '@/components/provenance';
+import { LimitedList, RailSection, SideRail } from '@/components/side-rail';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 type Sort = NonNullable<PaperFeedRequest['sort']>;
@@ -38,69 +39,63 @@ function Rail({
 }) {
   const { topics } = useTopics();
   const { recommendations } = useRecommendations();
+  const item = (active: boolean) =>
+    cn(
+      'flex w-full justify-between rounded-lg px-2 py-1 text-[13px]',
+      active
+        ? 'bg-muted font-semibold'
+        : 'text-muted-foreground hover:text-foreground',
+    );
+  // Keep the chosen topic visible even when the list is collapsed
+  const ordered = [
+    ...(topics?.filter((t) => t.slug === topic) ?? []),
+    ...(topics?.filter((t) => t.slug !== topic) ?? []),
+  ];
   return (
-    <aside className="hidden lg:block">
-      <div className="sticky top-24 space-y-8">
-        <section aria-labelledby="topics">
-          <h2 id="topics" className="mb-2 text-base">
-            Topics
-          </h2>
-          <ul>
-            <li>
+    <SideRail>
+      <RailSection title="Topics">
+        <button onClick={() => onTopic(undefined)} className={item(!topic)}>
+          All papers
+        </button>
+        <LimitedList
+          items={ordered}
+          limit={6}
+          noun="topics"
+          render={(t) => (
+            <li key={t.slug}>
               <button
-                onClick={() => onTopic(undefined)}
-                className={cn(
-                  'flex w-full justify-between rounded-lg px-2 py-1.5 text-sm',
-                  !topic
-                    ? 'bg-muted font-semibold'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
+                onClick={() => onTopic(t.slug)}
+                aria-pressed={topic === t.slug}
+                className={item(topic === t.slug)}
               >
-                All papers
+                {topicName(t.slug)}
+                <span className="tabular-nums">{t.paperCount}</span>
               </button>
             </li>
-            {topics?.map((t) => (
-              <li key={t.slug}>
-                <button
-                  onClick={() => onTopic(t.slug)}
-                  aria-pressed={topic === t.slug}
-                  className={cn(
-                    'flex w-full justify-between rounded-lg px-2 py-1.5 text-sm',
-                    topic === t.slug
-                      ? 'bg-muted font-semibold'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {topicName(t.slug)}
-                  <span className="tabular-nums">{t.paperCount}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+          )}
+        />
+      </RailSection>
 
-        {recommendations && recommendations.length > 0 && (
-          <section aria-labelledby="for-you">
-            <div className="mb-1 flex items-center justify-between">
-              <h2 id="for-you" className="text-base">
-                Suggested for you
-              </h2>
-              <AiMark>AI</AiMark>
-            </div>
-            <div className="divide-y divide-border">
-              {recommendations.map((r) => (
-                <PaperListItem
-                  key={r.paper.id}
-                  paper={r.paper}
-                  reason={r.reason}
-                  compact
-                />
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </aside>
+      {recommendations && recommendations.length > 0 && (
+        <RailSection title="Suggested for you" badge={<AiMark>AI</AiMark>}>
+          <LimitedList
+            as="div"
+            items={recommendations}
+            limit={2}
+            noun="papers"
+            className="divide-y divide-border"
+            render={(r) => (
+              <PaperListItem
+                key={r.paper.id}
+                paper={r.paper}
+                reason={r.reason}
+                compact
+              />
+            )}
+          />
+        </RailSection>
+      )}
+    </SideRail>
   );
 }
 
@@ -143,11 +138,11 @@ function Papers() {
   };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="min-w-0 space-y-6">
-        <header className="space-y-2">
-          <h1 className="text-3xl md:text-4xl">Papers</h1>
-          <p className="max-w-2xl text-muted-foreground">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0 space-y-4">
+        <header className="space-y-1">
+          <h1 className="text-2xl">Papers</h1>
+          <p className="max-w-2xl text-sm text-muted-foreground">
             Public papers by researchers in Lebanon and the work they discuss.
             Search by keyword, or describe what you need and let AI find it.
           </p>
@@ -175,7 +170,7 @@ function Papers() {
                   semantic.clear();
                 }}
                 className={cn(
-                  'rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
+                  'rounded-full px-3 py-1 text-xs font-medium transition-colors',
                   mode === value
                     ? 'bg-foreground text-background'
                     : 'text-muted-foreground hover:text-foreground',
@@ -199,12 +194,12 @@ function Papers() {
                   ? 'e.g. models that understand Lebanese Arabic on social media'
                   : 'Title, author or institution'
               }
-              className="h-12 w-full rounded-2xl border border-border bg-card pr-28 pl-11 text-[15px] outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
+              className="h-10 w-full rounded-xl border border-border bg-card pr-28 pl-11 text-[15px] outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
             />
             <button
               type="submit"
               disabled={semantic.isSearching}
-              className="absolute top-1/2 right-1.5 inline-flex h-9 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60"
+              className="absolute top-1/2 right-1.5 inline-flex h-8 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60"
             >
               {semantic.isSearching && (
                 <Loader2 className="h-4 w-4 animate-spin" />

@@ -33,7 +33,7 @@ export default function ClubsPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Research clubs and labs"
         title="Find your reading group"

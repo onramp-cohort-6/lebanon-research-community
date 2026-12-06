@@ -68,7 +68,7 @@ function ForbiddenPage() {
 
 function LoadingSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-10 w-40" />
       <div className="space-y-2">
@@ -108,7 +108,7 @@ export default function OrganizationsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

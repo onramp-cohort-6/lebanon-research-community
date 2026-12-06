@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { ShareButton } from '@/components/paper-actions';
 
 const action =
-  'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium tabular-nums transition-colors';
+  'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium tabular-nums transition-colors';
 const idle = 'text-muted-foreground hover:bg-muted hover:text-foreground';
 const on = 'bg-cedar-50 text-cedar-800';
 

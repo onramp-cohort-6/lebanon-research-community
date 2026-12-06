@@ -24,7 +24,7 @@ export function ClubCard({
         className,
       )}
     >
-      <div className="relative h-28 overflow-hidden">
+      <div className="relative h-20 overflow-hidden">
         <PaperCover
           seed={club.id}
           topic={topicFor(club.subtopics)}
@@ -45,8 +45,8 @@ export function ClubCard({
           </span>
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-5">
-        <h3 className="mb-1.5 text-lg">
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="mb-1 text-base">
           <Link
             href={`/clubs/${club.slug}`}
             className="after:absolute after:inset-0"
@@ -54,7 +54,7 @@ export function ClubCard({
             {club.name}
           </Link>
         </h3>
-        <p className="mb-4 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+        <p className="mb-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
           {club.description}
         </p>
         <div className="mt-auto space-y-3">
@@ -68,7 +68,7 @@ export function ClubCard({
               </span>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-2.5 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <StarDisplay value={club.ratingAverage} />
               {club.ratingCount > 0

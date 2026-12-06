@@ -16,15 +16,15 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex flex-col gap-4 pt-2 sm:flex-row sm:items-end sm:justify-between',
+        'flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between',
         className,
       )}
     >
-      <div className="min-w-0 space-y-2">
+      <div className="min-w-0 space-y-1">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
         {description && (
-          <p className="max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}
@@ -44,8 +44,8 @@ export function SectionTitle({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between gap-4">
-      <h2 className="text-xl">{children}</h2>
+    <div className="mb-2 flex items-baseline justify-between gap-4">
+      <h2 className="text-lg">{children}</h2>
       {action}
     </div>
   );

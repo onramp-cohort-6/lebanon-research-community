@@ -28,7 +28,7 @@ export default function PaperPage({
   if (error) return <ErrorPanel error={error} />;
   if (isLoading || !paper) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Skeleton className="h-40 rounded-2xl md:h-56" />
         <Skeleton className="h-12 w-3/4" />
         <Skeleton className="h-40 rounded-2xl" />
@@ -46,7 +46,7 @@ export default function PaperPage({
       : null;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <Link
         href="/papers"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
@@ -56,7 +56,7 @@ export default function PaperPage({
 
       <div className="relative h-40 overflow-hidden rounded-2xl md:h-56">
         <PaperCover seed={paper.id} />
-        <div className="absolute inset-x-0 bottom-0 flex flex-wrap gap-2 p-4 md:p-6">
+        <div className="absolute inset-x-0 bottom-0 flex flex-wrap gap-2 p-4 md:p-5">
           <span className="rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white backdrop-blur">
             {paper.venue ?? 'Preprint'}
             {paper.year ? ` · ${paper.year}` : ''}
@@ -69,8 +69,8 @@ export default function PaperPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <article className="min-w-0 space-y-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <article className="min-w-0 space-y-5">
           <header className="space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <TopicChip topic={paper.topic} />
@@ -84,7 +84,7 @@ export default function PaperPage({
               ))}
               <span>· {timeAgo(paper.publishedAt)}</span>
             </div>
-            <h1 className="text-3xl leading-[1.08] md:text-5xl">
+            <h1 className="text-2xl leading-[1.1] md:text-3xl">
               {paper.title}
             </h1>
             <ul className="flex flex-wrap gap-2">
@@ -139,7 +139,7 @@ export default function PaperPage({
           <KeyTerms paperId={paper.id} />
 
           <section aria-label="Abstract">
-            <details className="group rounded-2xl border border-border bg-card p-5">
+            <details className="group rounded-2xl border border-border bg-card p-4">
               <summary className="cursor-pointer list-none font-semibold marker:hidden">
                 Abstract{' '}
                 <span className="text-sm font-normal text-muted-foreground group-open:hidden">
@@ -181,8 +181,8 @@ export default function PaperPage({
           )}
         </article>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <section className="space-y-3 rounded-2xl border border-border bg-card p-5 text-sm">
+        <aside className="no-scrollbar space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto">
+          <section className="space-y-3 rounded-2xl border border-border bg-card p-4 text-sm">
             <h2 className="text-base">Paper info</h2>
             <dl className="space-y-2">
               <div className="flex justify-between gap-4">

@@ -60,7 +60,7 @@ function Directory() {
   const hasFilters = !!(q || field || location || verifiedOnly);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Community directory"
         title="Researchers and institutions"
@@ -156,7 +156,7 @@ function Directory() {
           {researchers.map((r) => (
             <li
               key={r.id}
-              className="group card-lift relative flex flex-col rounded-3xl border border-border bg-card p-5"
+              className="group card-lift relative flex flex-col rounded-3xl border border-border bg-card p-4"
             >
               <div className="flex items-start gap-3">
                 <span>

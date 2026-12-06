@@ -61,7 +61,7 @@ function Sessions({ workspaceId }: { workspaceId: string }) {
   if (error) return <ErrorPanel error={error} />;
   if (isLoading) return <Skeleton className="h-32 rounded-lg" />;
   return sessions?.length ? (
-    <ul className="divide-y divide-gray-200 rounded-3xl border border-border bg-card px-5">
+    <ul className="divide-y divide-gray-200 rounded-3xl border border-border bg-card px-4">
       {sessions.map((s) => (
         <SessionItem
           key={s.id}
@@ -112,7 +112,7 @@ function Members({
   if (error) return <ErrorPanel error={error} />;
   if (isLoading) return <Skeleton className="h-48 rounded-lg" />;
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {isAdmin && (
         <section>
           <h2 className="mb-3 text-lg">
@@ -229,7 +229,7 @@ export default function WorkspacePage({
   const showMembers = workspace.kind !== 'PERSONAL';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow={
           <span className="flex items-center gap-1.5">

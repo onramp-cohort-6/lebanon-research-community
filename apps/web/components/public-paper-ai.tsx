@@ -42,7 +42,7 @@ export function PublicPaperAi({ paper }: { paper: PaperDetailResponse }) {
   return (
     <section
       aria-labelledby="ai-help"
-      className="space-y-4 rounded-2xl border border-border bg-card p-5 md:p-6"
+      className="space-y-4 rounded-2xl border border-border bg-card p-4 md:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="ai-help" className="text-xl">

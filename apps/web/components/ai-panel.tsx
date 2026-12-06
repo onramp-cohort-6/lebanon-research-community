@@ -286,7 +286,7 @@ export function AiPanel({
       aria-labelledby="ai-title"
       className="overflow-hidden rounded-3xl border border-border bg-card"
     >
-      <header className="border-b border-border bg-cedar-50/60 px-5 pt-4 pb-3">
+      <header className="border-b border-border bg-cedar-50/60 px-4 pt-4 pb-3">
         <h2
           id="ai-title"
           className="flex items-center gap-2 font-sans text-sm font-semibold text-ink"
@@ -300,7 +300,7 @@ export function AiPanel({
       </header>
 
       {!ready ? (
-        <div className="space-y-2 p-5 text-sm text-gray-700">
+        <div className="space-y-2 p-4 text-sm text-gray-700">
           <IndexStatus index={paper.index} />
           <p>
             {paper.index.status === 'FAILED'
@@ -334,7 +334,7 @@ export function AiPanel({
           </div>
           <div
             role="tabpanel"
-            className="max-h-none p-5 lg:max-h-[calc(100vh-17rem)] lg:overflow-y-auto"
+            className="max-h-none p-4 lg:max-h-[calc(100vh-17rem)] lg:overflow-y-auto"
           >
             <p className="mb-4 text-xs text-gray-500">{active?.hint}</p>
             {tab === 'ASK' ? (

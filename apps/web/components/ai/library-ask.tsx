@@ -168,7 +168,7 @@ export function LibraryAsk({
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask about the papers in this club"
-            className="h-12 w-full rounded-2xl border border-border bg-card pr-14 pl-4 text-[15px] outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
+            className="h-10 w-full rounded-xl border border-border bg-card pr-14 pl-4 text-[15px] outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
           />
           <button
             type="submit"

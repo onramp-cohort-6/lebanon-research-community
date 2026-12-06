@@ -154,55 +154,55 @@ body {
 }
 
 .dark {
-  --background: #0a0c10;
+  --background: #1c1f25;
   --foreground: #f1f2f4;
-  --card: #12151b;
+  --card: #23272e;
   --card-foreground: #f1f2f4;
-  --popover: #161a21;
+  --popover: #292d35;
   --popover-foreground: #f1f2f4;
   --primary: #f1f2f4;
-  --primary-foreground: #0a0c10;
-  --secondary: #1b1f27;
+  --primary-foreground: #1c1f25;
+  --secondary: #2c3139;
   --secondary-foreground: #f1f2f4;
-  --muted: #1b1f27;
+  --muted: #2c3139;
   --muted-foreground: #9aa1ad;
-  --accent: #1b1f27;
+  --accent: #2c3139;
   --accent-foreground: #f1f2f4;
-  --border: #242933;
-  --input: #2c323d;
+  --border: #363c46;
+  --input: #404754;
   --ring: #4cd9a2;
-  --sidebar: #12151b;
+  --sidebar: #23272e;
   --sidebar-foreground: #f1f2f4;
   --sidebar-primary: #f1f2f4;
-  --sidebar-primary-foreground: #0a0c10;
-  --sidebar-accent: #1b1f27;
+  --sidebar-primary-foreground: #1c1f25;
+  --sidebar-accent: #2c3139;
   --sidebar-accent-foreground: #f1f2f4;
-  --sidebar-border: #242933;
+  --sidebar-border: #363c46;
 
-  --gray-50: #101318;
-  --gray-100: #161a20;
-  --gray-200: #1f242c;
-  --gray-300: #2a3039;
-  --gray-400: #3d4450;
-  --gray-500: #6b7280;
+  --gray-50: #20232a;
+  --gray-100: #262a31;
+  --gray-200: #30353e;
+  --gray-300: #3a404a;
+  --gray-400: #4c5360;
+  --gray-500: #8a92a0;
   --gray-600: #9aa1ad;
   --gray-700: #c4c9d1;
   --gray-800: #e1e4e9;
   --gray-900: #f1f2f4;
 
-  --cedar-50: #0c211a;
-  --cedar-100: #103024;
+  --cedar-50: #1d3029;
+  --cedar-100: #213a30;
   --cedar-300: #1f6b50;
   --cedar-700: #4cd9a2;
   --cedar-800: #7ee8be;
-  --cedar-900: #06291d;
+  --cedar-900: #16342a;
 
   --gold: #f2b43a;
-  --gold-100: #2a210d;
+  --gold-100: #3a3020;
 
   --error: #ff6369;
   --error-dark: #ff8a8f;
-  --error-light: #2a1214;
+  --error-light: #3a2427;
 }
 
 @layer base {
@@ -231,13 +231,13 @@ body {
     letter-spacing: -0.025em;
   }
   h1 {
-    @apply text-3xl leading-[1.05] md:text-[2.75rem];
+    @apply text-2xl leading-[1.1] md:text-[1.75rem];
   }
   h2 {
-    @apply text-xl leading-tight md:text-2xl;
+    @apply text-lg leading-tight md:text-xl;
   }
   h3 {
-    @apply text-lg leading-snug;
+    @apply text-base leading-snug;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-cedar-500;

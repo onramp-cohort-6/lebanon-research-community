@@ -62,7 +62,7 @@ export default function ResearcherPage({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <Link
         href="/community"
         className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-ink"
@@ -74,7 +74,7 @@ export default function ResearcherPage({
         <div className="h-32 md:h-44">
           <PaperCover seed={r.id} topic={topicFor(r.fields)} />
         </div>
-        <div className="flex flex-col gap-4 px-5 pb-6 sm:flex-row sm:items-start sm:gap-6 md:px-8">
+        <div className="flex flex-col gap-4 px-4 pb-6 sm:flex-row sm:items-start sm:gap-6 md:px-8">
           <span className="-mt-12 w-fit rounded-full md:-mt-14">
             <ResearcherAvatar
               name={r.name}
@@ -126,7 +126,7 @@ export default function ResearcherPage({
         </div>
       </header>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-labelledby="ledger">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 id="ledger" className="text-xl">
@@ -173,7 +173,7 @@ export default function ResearcherPage({
           )}
         </section>
 
-        <aside className="space-y-6">
+        <aside className="space-y-4">
           {r.bio && (
             <section className="space-y-2">
               <h2 className="text-lg">About</h2>

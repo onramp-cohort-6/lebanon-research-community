@@ -153,7 +153,7 @@ export function Discussion({ postId }: { postId: string }) {
     <section
       id="comments"
       aria-labelledby="comments-title"
-      className="scroll-mt-24 space-y-6"
+      className="scroll-mt-24 space-y-4"
     >
       <h2 id="comments-title" className="flex items-center gap-2">
         Comments{' '}
@@ -171,7 +171,7 @@ export function Discussion({ postId }: { postId: string }) {
           ))}
         </div>
       ) : comments?.length ? (
-        <ul className="space-y-6">
+        <ul className="space-y-4">
           {comments.map((c) => (
             <li key={c.id}>
               <Comment
@@ -207,7 +207,7 @@ export function Discussion({ postId }: { postId: string }) {
           ))}
         </ul>
       ) : (
-        <p className="rounded-2xl bg-muted/60 px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-2xl bg-muted/60 px-4 py-4 text-center text-sm text-muted-foreground">
           No comments yet.
         </p>
       )}

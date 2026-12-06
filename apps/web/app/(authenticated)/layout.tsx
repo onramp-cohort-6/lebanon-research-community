@@ -10,7 +10,7 @@ export default function AuthenticatedLayout({
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full flex-1 max-w-7xl px-4 pt-6 pb-16 md:px-6 md:pt-8">
+      <main className="mx-auto w-full flex-1 max-w-7xl px-4 pt-4 pb-12 md:px-6 md:pt-5">
         {children}
       </main>
       <SiteFooter />

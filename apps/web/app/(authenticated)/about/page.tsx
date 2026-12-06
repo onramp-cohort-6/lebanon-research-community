@@ -23,10 +23,10 @@ const sections = [
 
 export default function AboutPage() {
   return (
-    <article className="mx-auto max-w-2xl space-y-10">
+    <article className="mx-auto max-w-2xl space-y-6">
       <header className="space-y-3">
         <p className="eyebrow">About</p>
-        <h1 className="text-4xl">Research is better together.</h1>
+        <h1 className="text-3xl">Research is better together.</h1>
       </header>
       {sections.map((s) => (
         <section key={s.title} className="space-y-2">

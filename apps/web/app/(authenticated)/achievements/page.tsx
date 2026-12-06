@@ -63,7 +63,7 @@ export default function AchievementsPage() {
   const { isOrgAdmin, counts, institutions } = useVerificationQueue();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Achievement ledger"
         title="Your record"

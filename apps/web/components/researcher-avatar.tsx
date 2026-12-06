@@ -24,7 +24,7 @@ export function ResearcherAvatar({
         'inline-flex shrink-0 items-center justify-center rounded-full font-medium',
         size === 'sm' && 'h-8 w-8 text-xs',
         size === 'md' && 'h-11 w-11 text-sm',
-        size === 'lg' && 'h-20 w-20 font-display text-2xl',
+        size === 'lg' && 'h-16 w-16 font-display text-xl',
         'bg-muted text-foreground',
         className,
       )}

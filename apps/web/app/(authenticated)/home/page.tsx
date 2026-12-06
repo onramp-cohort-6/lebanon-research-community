@@ -18,6 +18,7 @@ import { PostCard } from '@/components/post-card';
 import { PostComposer } from '@/components/post-composer';
 import { PaperListItem } from '@/components/paper-list-item';
 import { AiMark } from '@/components/provenance';
+import { LimitedList, RailSection, SideRail } from '@/components/side-rail';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 const SCOPES = [
@@ -27,22 +28,17 @@ const SCOPES = [
 
 function Digest() {
   const { digest, isLoading } = useDigest();
-  if (isLoading) return <Skeleton className="h-48 rounded-2xl" />;
+  if (isLoading) return <Skeleton className="h-32 rounded-2xl" />;
   if (!digest) return null;
   return (
-    <section
-      aria-labelledby="digest"
-      className="rounded-2xl border border-border bg-card p-4"
-    >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id="digest" className="text-base">
-          Your week in brief
-        </h2>
-        <AiMark>AI digest</AiMark>
-      </div>
-      <ul className="space-y-3">
-        {digest.points.map((pt, i) => (
-          <li key={i} className="text-sm leading-relaxed text-gray-700">
+    <RailSection title="Your week in brief" badge={<AiMark>AI</AiMark>}>
+      <LimitedList
+        items={digest.points}
+        limit={2}
+        noun="points"
+        className="space-y-2"
+        render={(pt, i) => (
+          <li key={i} className="text-[13px] leading-relaxed text-gray-700">
             {pt.text}{' '}
             {pt.postIds.map((pid, j) => (
               <Link
@@ -54,13 +50,61 @@ function Digest() {
               </Link>
             ))}
           </li>
-        ))}
-      </ul>
-      <p className="mt-3 text-xs text-muted-foreground">
+        )}
+      />
+      <p className="mt-2 text-[11px] text-muted-foreground">
         From {digest.basedOnPostCount} posts in your topics and clubs ·{' '}
         {timeAgo(digest.generatedAt)}
       </p>
-    </section>
+    </RailSection>
+  );
+}
+
+function ComingUp() {
+  const { sessions } = useSessions();
+  return (
+    <RailSection title="Coming up in your clubs">
+      {sessions === undefined ? (
+        <Skeleton className="h-20 rounded-xl" />
+      ) : sessions.length ? (
+        <LimitedList
+          items={sessions}
+          limit={2}
+          noun="sessions"
+          className="divide-y divide-border"
+          render={(s) => {
+            const t = formatSessionTime(s.startsAt);
+            return (
+              <li key={s.id}>
+                <Link
+                  href={`/w/${s.workspace.slug}`}
+                  className="flex gap-3 py-2 hover:opacity-80"
+                >
+                  <span className="w-9 shrink-0 text-center">
+                    <span className="block font-display text-base leading-none font-bold">
+                      {t.day}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground uppercase">
+                      {t.month}
+                    </span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="line-clamp-1 text-[13px] leading-snug font-medium">
+                      {s.title}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {s.workspace.name}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          }}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">Nothing scheduled yet.</p>
+      )}
+    </RailSection>
   );
 }
 
@@ -68,85 +112,43 @@ function Suggested() {
   const { recommendations } = useRecommendations();
   if (!recommendations?.length) return null;
   return (
-    <section aria-labelledby="suggested">
-      <div className="mb-1 flex items-baseline justify-between">
-        <h2 id="suggested" className="text-base">
-          Papers for you
-        </h2>
+    <RailSection
+      title="Papers for you"
+      action={
         <Link
           href="/papers"
-          className="text-sm font-medium text-cedar-700 hover:underline"
+          className="text-xs font-medium text-cedar-700 hover:underline"
         >
           Browse
         </Link>
-      </div>
-      <div className="divide-y divide-border">
-        {recommendations.map((r) => (
+      }
+    >
+      <LimitedList
+        as="div"
+        items={recommendations}
+        limit={2}
+        noun="papers"
+        className="divide-y divide-border"
+        render={(r) => (
           <PaperListItem
             key={r.paper.id}
             paper={r.paper}
             reason={r.reason}
             compact
           />
-        ))}
-      </div>
-    </section>
+        )}
+      />
+    </RailSection>
   );
 }
 
 function Rail() {
-  const { sessions } = useSessions();
   return (
-    <aside className="hidden lg:block">
-      <div className="sticky top-24 space-y-8">
-        <Digest />
-        <section aria-labelledby="coming-up">
-          <h2 id="coming-up" className="mb-3 text-base">
-            Coming up in your clubs
-          </h2>
-          {sessions === undefined ? (
-            <Skeleton className="h-24 rounded-2xl" />
-          ) : sessions.length ? (
-            <ul className="divide-y divide-border border-y border-border">
-              {sessions.slice(0, 3).map((s) => {
-                const t = formatSessionTime(s.startsAt);
-                return (
-                  <li key={s.id}>
-                    <Link
-                      href={`/w/${s.workspace.slug}`}
-                      className="flex gap-3 py-3 hover:opacity-80"
-                    >
-                      <span className="w-10 shrink-0 text-center">
-                        <span className="block font-display text-lg leading-none font-bold">
-                          {t.day}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground uppercase">
-                          {t.month}
-                        </span>
-                      </span>
-                      <span className="min-w-0">
-                        <span className="line-clamp-2 text-sm leading-snug font-medium">
-                          {s.title}
-                        </span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {s.workspace.name}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Nothing scheduled yet.
-            </p>
-          )}
-        </section>
-
-        <Suggested />
-      </div>
-    </aside>
+    <SideRail>
+      <Digest />
+      <ComingUp />
+      <Suggested />
+    </SideRail>
   );
 }
 
@@ -170,17 +172,17 @@ function Feed() {
 
   const chip = (active: boolean) =>
     cn(
-      'shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors',
+      'shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
       active
         ? 'bg-foreground text-background'
         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
     );
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <div className="mx-auto w-full max-w-2xl space-y-5">
-        <header className="flex items-end justify-between gap-4">
-          <h1 className="text-3xl md:text-4xl">Feed</h1>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="mx-auto w-full max-w-2xl space-y-3">
+        <header className="flex items-center gap-3">
+          <h1 className="mr-auto text-2xl">Feed</h1>
           <div
             role="tablist"
             aria-label="Whose posts"
@@ -193,42 +195,13 @@ function Feed() {
                 aria-selected={visibility === s.value}
                 onClick={() => setParam('visibility', s.value)}
                 className={cn(
-                  'rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
+                  'rounded-full px-3 py-1 text-xs font-medium transition-colors',
                   visibility === s.value
                     ? 'bg-foreground text-background'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {s.label}
-              </button>
-            ))}
-          </div>
-        </header>
-
-        <PostComposer />
-
-        <div className="flex items-center gap-3">
-          <div
-            className="no-scrollbar flex flex-1 gap-1 overflow-x-auto"
-            aria-label="Filter by type"
-          >
-            <button
-              onClick={() => setParam('category', undefined)}
-              aria-pressed={!category}
-              className={chip(!category)}
-            >
-              All
-            </button>
-            {postCategorySchema.options.map((c) => (
-              <button
-                key={c}
-                onClick={() =>
-                  setParam('category', category === c ? undefined : c)
-                }
-                aria-pressed={category === c}
-                className={chip(category === c)}
-              >
-                {categoryLabel[c]}
               </button>
             ))}
           </div>
@@ -241,11 +214,38 @@ function Feed() {
             onChange={(e) =>
               setParam('sort', e.target.value === 'top' ? 'top' : undefined)
             }
-            className="h-8 shrink-0 rounded-full border border-border bg-card px-3 text-[13px] font-medium"
+            className="h-7 shrink-0 rounded-full border border-border bg-card px-2.5 text-xs font-medium"
           >
             <option value="latest">Latest</option>
             <option value="top">Top</option>
           </select>
+        </header>
+
+        <PostComposer />
+
+        <div
+          className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1"
+          aria-label="Filter by type"
+        >
+          <button
+            onClick={() => setParam('category', undefined)}
+            aria-pressed={!category}
+            className={chip(!category)}
+          >
+            All
+          </button>
+          {postCategorySchema.options.map((c) => (
+            <button
+              key={c}
+              onClick={() =>
+                setParam('category', category === c ? undefined : c)
+              }
+              aria-pressed={category === c}
+              className={chip(category === c)}
+            >
+              {categoryLabel[c]}
+            </button>
+          ))}
         </div>
 
         {q && (
@@ -264,9 +264,9 @@ function Feed() {
         {error ? (
           <ErrorPanel error={error} />
         ) : isLoading && !posts ? (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-44 rounded-2xl" />
+              <Skeleton key={i} className="h-36 rounded-2xl" />
             ))}
           </div>
         ) : !posts?.length ? (
@@ -285,7 +285,7 @@ function Feed() {
             Try another type, or switch to Everyone.
           </StatePanel>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {posts.map((p) => (
               <PostCard key={p.id} post={p} />
             ))}

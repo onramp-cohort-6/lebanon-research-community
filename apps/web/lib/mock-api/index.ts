@@ -513,8 +513,9 @@ export async function mockRequest(
     if (m !== method) continue;
     const params = match(pattern, url.pathname);
     if (!params) continue;
-    // Simulated latency so loading states are visible
-    await new Promise((r) => setTimeout(r, method === 'GET' ? 250 : 500));
+    // Reads answer at once so pages open instantly; writes keep a short
+    // delay so their pending states stay visible.
+    if (method !== 'GET') await new Promise((r) => setTimeout(r, 400));
     // Return copies so SWR sees new references after mutations
     return structuredClone(handler({ params, query: url.searchParams, body }));
   }

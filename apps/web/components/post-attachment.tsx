@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import type { PostAttachment } from '@repo/contracts';
 import { achievementTypeLabel, formatSessionTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { PaperCover } from '@/components/paper-cover';
 import { AchievementMark } from '@/components/provenance';
 
 const frame =
-  'relative z-10 flex gap-4 rounded-2xl border border-border bg-background/60 p-3 transition-colors hover:border-gray-400';
+  'relative z-10 flex gap-3 overflow-hidden rounded-xl border border-border bg-background/60 transition-colors hover:border-gray-400';
 
 export function PostAttachmentView({
   attachment,
@@ -16,10 +17,10 @@ export function PostAttachmentView({
     const p = attachment.paper;
     return (
       <Link href={`/papers/${p.id}`} className={frame}>
-        <div className="hidden h-20 w-32 shrink-0 overflow-hidden rounded-xl sm:block">
+        <div className="w-24 shrink-0 self-stretch sm:w-32">
           <PaperCover seed={p.id} />
         </div>
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 space-y-0.5 py-2.5 pr-3">
           <p className="eyebrow">
             Paper{p.venue ? ` · ${p.venue}` : ''}
             {p.year ? ` ${p.year}` : ''}
@@ -38,7 +39,7 @@ export function PostAttachmentView({
     const s = attachment.session;
     const t = formatSessionTime(s.startsAt);
     return (
-      <Link href={`/w/${s.workspace.slug}`} className={frame}>
+      <Link href={`/w/${s.workspace.slug}`} className={cn(frame, 'p-2.5')}>
         <span className="flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-muted">
           <span className="font-display text-lg leading-none font-bold">
             {t.day}
@@ -59,7 +60,7 @@ export function PostAttachmentView({
   }
   const a = attachment.achievement;
   return (
-    <div className={frame}>
+    <div className={cn(frame, 'p-3')}>
       <div className="min-w-0 space-y-1.5">
         <p className="eyebrow">
           {achievementTypeLabel[a.type]} · {a.year}

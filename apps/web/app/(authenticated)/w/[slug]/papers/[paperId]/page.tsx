@@ -77,7 +77,7 @@ export default function PaperReaderPage({
       : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Link
         href={`/w/${slug}`}
         className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-ink"
@@ -93,7 +93,7 @@ export default function PaperReaderPage({
           {paper.isDraft && <DraftMark />}
           <IndexStatus index={paper.index} />
         </div>
-        <h1 className="max-w-4xl text-2xl md:text-[34px]">{paper.title}</h1>
+        <h1 className="max-w-4xl text-2xl md:text-[28px]">{paper.title}</h1>
         <p className="text-sm text-gray-700">
           {authorLine(paper.authors, 4)}
           {paper.venue && (
@@ -162,13 +162,13 @@ export default function PaperReaderPage({
         <article
           className={cn('min-w-0', mobileView !== 'paper' && 'hidden lg:block')}
         >
-          <section className="mb-8 rounded-3xl bg-card p-5 ring-1 ring-border md:p-6">
+          <section className="mb-5 rounded-3xl bg-card p-4 ring-1 ring-border md:p-5">
             <p className="eyebrow mb-2">Abstract</p>
             <p className="font-display text-[17px] leading-[1.7] text-gray-800">
               {reader.abstract}
             </p>
           </section>
-          <div className="space-y-8">
+          <div className="space-y-5">
             {reader.sections.map((s) => (
               <section key={s.number} aria-labelledby={`sec-${s.number}`}>
                 <h2
@@ -201,7 +201,7 @@ export default function PaperReaderPage({
 
         <div
           className={cn(
-            'lg:sticky lg:top-24 lg:self-start',
+            'lg:sticky lg:top-20 lg:self-start',
             mobileView !== 'ai' && 'hidden lg:block',
           )}
         >

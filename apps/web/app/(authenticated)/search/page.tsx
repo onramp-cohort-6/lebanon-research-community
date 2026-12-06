@@ -48,8 +48,8 @@ function Results() {
   );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-3xl">
+    <div className="mx-auto max-w-3xl space-y-4">
+      <h1 className="text-2xl">
         Results for <span className="text-muted-foreground">“{q}”</span>
       </h1>
       <div

@@ -216,15 +216,15 @@ export function PostComposer({
 
   return (
     <>
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 md:p-4">
+      <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-card p-2">
         <ResearcherAvatar
           name={user?.name ?? user?.email ?? 'You'}
-          className="h-10 w-10 text-xs"
+          className="h-8 w-8 text-[11px]"
         />
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="h-10 flex-1 rounded-full border border-border px-4 text-left text-sm text-muted-foreground transition-colors hover:border-gray-400"
+          className="h-8 flex-1 rounded-full bg-muted/70 px-3.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted"
         >
           Share a paper, an event or a question
         </button>
@@ -409,7 +409,7 @@ export function PostComposer({
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="rounded-full px-5"
+                className="rounded-full px-4"
               >
                 {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 Post

@@ -18,7 +18,7 @@ export default function PostPage({
   const { post, error, isLoading } = usePost(id);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-4">
       <Link
         href="/home"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"

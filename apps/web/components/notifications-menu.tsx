@@ -74,7 +74,7 @@ export function NotificationsMenu() {
               </li>
             ))
           ) : (
-            <li className="px-4 py-6 text-center text-sm text-muted-foreground">
+            <li className="px-4 py-4 text-center text-sm text-muted-foreground">
               You’re all caught up.
             </li>
           )}

@@ -48,7 +48,7 @@ export default function ReadingListPage({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <Link
         href="/library?tab=lists"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
@@ -59,7 +59,7 @@ export default function ReadingListPage({
       <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <p className="eyebrow">Reading list</p>
-          <h1 className="text-3xl md:text-4xl">{collection.name}</h1>
+          <h1 className="text-2xl">{collection.name}</h1>
           <p className="text-sm text-muted-foreground">
             {plural(collection.paperCount, 'paper')} · updated{' '}
             {timeAgo(collection.updatedAt)}

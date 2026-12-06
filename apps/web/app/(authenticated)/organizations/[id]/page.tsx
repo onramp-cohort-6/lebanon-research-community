@@ -70,7 +70,7 @@ function ForbiddenPage() {
 
 function LoadingSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Skeleton className="h-8 w-32" />
       <Skeleton className="h-10 w-64" />
       <div className="grid gap-6 md:grid-cols-2">
@@ -183,7 +183,7 @@ export default function OrganizationDetailPage() {
   const isPending = org.status === 'PENDING';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Back Button */}
       <Button
         variant="ghost"

@@ -27,12 +27,12 @@ export function PaperListItem({
 
   return (
     <article
-      className={cn('group relative flex gap-4', compact ? 'py-3' : 'py-5')}
+      className={cn('group relative flex gap-4', compact ? 'py-3' : 'py-3.5')}
     >
       <div
         className={cn(
-          'shrink-0 overflow-hidden rounded-xl',
-          compact ? 'h-14 w-20' : 'hidden h-24 w-36 sm:block',
+          'shrink-0 self-stretch overflow-hidden rounded-xl',
+          compact ? 'min-h-14 w-20' : 'hidden min-h-28 w-40 sm:block',
         )}
       >
         <PaperCover seed={paper.id} />
@@ -44,7 +44,7 @@ export function PaperListItem({
             'leading-snug',
             compact
               ? 'line-clamp-2 font-sans text-sm font-semibold'
-              : 'text-lg',
+              : 'text-base',
           )}
         >
           <Link
@@ -64,7 +64,7 @@ export function PaperListItem({
               {paper.authors.length > 3 ? ` +${paper.authors.length - 3}` : ''}{' '}
               · {paper.institutions.join(', ')}
             </p>
-            <p className="line-clamp-2 text-[14.5px] leading-relaxed text-gray-700">
+            <p className="line-clamp-2 text-sm leading-relaxed text-gray-700">
               {paper.takeaway}
             </p>
           </>

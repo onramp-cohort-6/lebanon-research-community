@@ -39,6 +39,7 @@ import {
 import { PageHeader } from '@/components/page-header';
 import { AchievementMark, Mark } from '@/components/provenance';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
+import { RailSection, SideRail } from '@/components/side-rail';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 type Status = NonNullable<VerificationQueueRequest['status']>;
@@ -90,7 +91,7 @@ function ItemCard({
     ? new URL(a.proofUrl).hostname.replace(/^www\./, '')
     : null;
   return (
-    <li className="space-y-4 rounded-2xl border border-border bg-card p-4 md:p-5">
+    <li className="space-y-4 rounded-2xl border border-border bg-card p-4 md:p-4">
       <div className="flex items-start gap-3">
         <ResearcherAvatar name={a.owner.name} />
         <div className="min-w-0 flex-1">
@@ -260,7 +261,7 @@ function Queue() {
     institutions?.find((i) => i.id === institutionId) ?? institutions?.[0];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow={
           <span className="flex items-center gap-1.5">
@@ -404,10 +405,9 @@ function Queue() {
           )}
         </div>
 
-        <aside className="hidden lg:block">
-          <section className="sticky top-24 space-y-3 rounded-2xl border border-border bg-card p-5 text-sm">
-            <h2 className="text-base">Before you verify</h2>
-            <ul className="space-y-2.5 text-muted-foreground">
+        <SideRail>
+          <RailSection title="Before you verify">
+            <ul className="space-y-2 text-[13px] text-muted-foreground">
               <li className="flex gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-cedar-700" />
                 The person was at your institution when the work was done.
@@ -421,13 +421,13 @@ function Queue() {
                 Title, year and type match the proof.
               </li>
             </ul>
-            <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+            <p className="mt-3 border-t border-border pt-2.5 text-xs text-muted-foreground">
               Every decision is recorded with your name. If the work belongs to
               another institution, reject it and say which one, so the
               researcher can ask them instead.
             </p>
-          </section>
-        </aside>
+          </RailSection>
+        </SideRail>
       </div>
 
       <Dialog open={!!rejecting} onOpenChange={(o) => !o && setRejecting(null)}>

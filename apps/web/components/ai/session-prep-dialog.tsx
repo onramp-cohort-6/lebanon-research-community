@@ -64,7 +64,7 @@ export function SessionPrepDialog({
               <Skeleton className="h-32" />
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <p className="text-[15px] leading-relaxed">{prep.overview}</p>
               <section className="space-y-2">
                 <h3 className="font-sans text-sm font-semibold">

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import type { PostAuthor, PostResponse } from '@repo/contracts';
 import { categoryLabel, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -6,45 +7,51 @@ import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { PostActions } from '@/components/post-actions';
 import { PostAttachmentView } from '@/components/post-attachment';
 
-function AuthorBlock({ author }: { author: PostAuthor }) {
-  if (author.kind === 'ORGANIZATION') {
-    return (
-      <>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground font-mono text-[10px] font-semibold text-background">
-          {author.shortName.slice(0, 4)}
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold">
-            {author.name}
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            Organization
-          </span>
-        </span>
-      </>
-    );
-  }
+/** Avatar, then name · headline on one line and the post meta under it. */
+function AuthorBlock({
+  author,
+  meta,
+}: {
+  author: PostAuthor;
+  meta: ReactNode;
+}) {
+  const org = author.kind === 'ORGANIZATION';
   return (
     <>
-      <ResearcherAvatar name={author.name} className="h-10 w-10 text-xs" />
-      <span className="min-w-0">
-        <Link
-          href={`/community/${author.id}`}
-          className="relative z-10 block truncate text-sm font-semibold hover:underline"
-        >
-          {author.name}
-        </Link>
-        <span className="block truncate text-xs text-muted-foreground">
-          {author.headline}
+      {org ? (
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-foreground font-mono text-[9px] font-semibold text-background">
+          {author.shortName.slice(0, 4)}
         </span>
-      </span>
+      ) : (
+        <ResearcherAvatar name={author.name} className="h-9 w-9 text-xs" />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          {org ? (
+            <span className="shrink-0 text-sm font-semibold">
+              {author.name}
+            </span>
+          ) : (
+            <Link
+              href={`/community/${author.id}`}
+              className="relative z-10 shrink-0 text-sm font-semibold hover:underline"
+            >
+              {author.name}
+            </Link>
+          )}
+          <span className="truncate text-xs text-muted-foreground">
+            {org ? 'Organization' : author.headline}
+          </span>
+        </div>
+        {meta}
+      </div>
     </>
   );
 }
 
 export function PostMeta({ post }: { post: PostResponse }) {
   return (
-    <p className="text-xs text-muted-foreground">
+    <p className="truncate text-xs text-muted-foreground">
       <span className="font-medium text-foreground">
         {categoryLabel[post.category]}
       </span>
@@ -75,7 +82,7 @@ export function PostCard({
   return (
     <article
       className={cn(
-        'relative space-y-3 rounded-2xl border border-border bg-card p-4 md:p-5',
+        'relative space-y-2.5 rounded-2xl border border-border bg-card px-4 pt-3.5 pb-1.5',
         linked && 'transition-colors hover:border-gray-300',
         className,
       )}
@@ -87,14 +94,15 @@ export function PostCard({
           aria-label={`Open post by ${post.author.name}`}
         />
       )}
-      <header className="flex items-center gap-3">
-        <AuthorBlock author={post.author} />
+      <header className="flex items-center gap-2.5">
+        <AuthorBlock author={post.author} meta={<PostMeta post={post} />} />
       </header>
-      <PostMeta post={post} />
       <p
         className={cn(
-          'text-[15px] leading-relaxed whitespace-pre-line',
-          linked && 'line-clamp-6',
+          'whitespace-pre-line',
+          linked
+            ? 'line-clamp-3 text-[14.5px] leading-relaxed'
+            : 'text-[15px] leading-relaxed',
         )}
       >
         {post.body}
@@ -102,7 +110,7 @@ export function PostCard({
       {post.attachment && !hideAttachment && (
         <PostAttachmentView attachment={post.attachment} />
       )}
-      <div className="border-t border-border pt-2">
+      <div className="border-t border-border pt-1">
         <PostActions post={post} />
       </div>
     </article>

@@ -13,7 +13,7 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid gap-1 px-5 py-4 sm:grid-cols-[200px_1fr] sm:gap-6">
+    <div className="grid gap-1 px-4 py-4 sm:grid-cols-[200px_1fr] sm:gap-6">
       <dt className="text-sm text-gray-600">{label}</dt>
       <dd className="text-sm text-ink">{children}</dd>
     </div>
@@ -23,7 +23,7 @@ function Row({
 export default function SettingsPage() {
   const { user, isLoading } = useUser();
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         eyebrow="Settings"
         title="Account"
@@ -43,7 +43,7 @@ export default function SettingsPage() {
       </section>
       <section className="space-y-3">
         <h2 className="text-lg">AI tools</h2>
-        <div className="rounded-3xl border border-border bg-card p-5 text-sm text-gray-700">
+        <div className="rounded-3xl border border-border bg-card p-4 text-sm text-gray-700">
           <Mark tone="neutral" className="mb-2">
             Planned
           </Mark>

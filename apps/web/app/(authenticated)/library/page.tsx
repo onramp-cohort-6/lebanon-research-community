@@ -103,9 +103,9 @@ function Library() {
   const { create } = useCollections();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="text-3xl md:text-4xl">Library</h1>
+        <h1 className="text-2xl">Library</h1>
         {tab === 'lists' && <CreateCollectionDialog onCreate={create} />}
       </header>
 
