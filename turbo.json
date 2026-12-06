@@ -26,7 +26,14 @@
     "test:e2e": {
       "dependsOn": ["^build", "^db:build"],
       "cache": false,
-      "env": ["DATABASE_URL", "REDIS_URL", "MAILPIT_URL", "APP_URL"]
+      "env": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "MAILPIT_URL",
+        "APP_URL",
+        "MAIL_FROM",
+        "S3_*"
+      ]
     },
     "dev": {
       "dependsOn": ["^build", "^db:generate", "^db:build"],
@@ -37,6 +44,8 @@
         "REDIS_URL",
         "NODE_ENV",
         "MAILPIT_URL",
+        "MAIL_FROM",
+        "S3_*",
         "APP_URL",
         "NEXT_PUBLIC_API_URL",
         "NEXT_PUBLIC_API_MOCKS"

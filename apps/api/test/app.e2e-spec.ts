@@ -37,11 +37,11 @@ describe('App (e2e)', () => {
   it('GET /auth/me clears a stale session cookie', async () => {
     const response = await request(app.getHttpServer())
       .get('/auth/me')
-      .set('Cookie', 'bootcamp_starter_session=stale')
+      .set('Cookie', 'cedarscholar_session=stale')
       .expect(401);
 
     expect(response.headers['set-cookie']?.[0]).toMatch(
-      /^bootcamp_starter_session=;.*Expires=Thu, 01 Jan 1970/,
+      /^cedarscholar_session=;.*Expires=Thu, 01 Jan 1970/,
     );
   });
 
@@ -52,7 +52,19 @@ describe('App (e2e)', () => {
       .expect(400);
   });
 
-  it('POST /auth/magic-link accepts an unknown email', () => {
+  it.each(['/institutions', '/organizations'])(
+    'GET %s requires a session',
+    (path) => request(app.getHttpServer()).get(path).expect(401),
+  );
+
+  it('PATCH /me requires a session', () => {
+    return request(app.getHttpServer())
+      .patch('/me')
+      .send({ name: 'Layla Haddad' })
+      .expect(401);
+  });
+
+  it('POST /auth/magic-link accepts an unknown email (sign-up)', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
       .send({ email: '  Nobody@Example.com ' })

@@ -85,12 +85,6 @@ export function parse<T>(
 }
 
 const routes: [string, string, Handler][] = [
-  [
-    'GET',
-    '/institutions',
-    () => ({ institutions: Object.values(db.institutions) }),
-  ],
-
   ['GET', '/workspaces/mine', () => ({ workspaces: db.myWorkspaces })],
 
   [
@@ -271,10 +265,13 @@ const routes: [string, string, Handler][] = [
           slug: workspace.slug,
           name: workspace.name,
         },
+        // A real API reads the title from the PDF while indexing
         title:
-          input.source === 'ARXIV'
-            ? `arXiv:${input.identifier}`
-            : `DOI ${input.identifier}`,
+          input.source === 'PDF'
+            ? 'Uploaded PDF (title is read while indexing)'
+            : input.source === 'ARXIV'
+              ? `arXiv:${input.identifier}`
+              : `DOI ${input.identifier}`,
         authors: [],
         venue: null,
         year: null,

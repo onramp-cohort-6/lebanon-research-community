@@ -9,6 +9,7 @@ The product, the tenant model and the privacy rules are described in [`PROJECT_C
 | `postgres` | `pgvector/pgvector:pg18`                                  | 5433        |
 | `redis`    | `redis:8`                                                 | 6380        |
 | `mailpit`  | `axllent/mailpit:v1`                                      | 8025, 1025  |
+| `storage`  | `rustfs/rustfs:1.0.7` (S3-compatible, pinned by digest)   | 9000, 9001  |
 | `migrate`  | api image, one-shot (`app` profile)                       | –           |
 | `api`      | `apps/api/Dockerfile`, NestJS (`app` profile)             | 3001        |
 | `web`      | `apps/web/Dockerfile`, Next.js standalone (`app` profile) | 3000        |
@@ -16,6 +17,14 @@ The product, the tenant model and the privacy rules are described in [`PROJECT_C
 ## Organizations and units
 
 Organizations (universities, companies, research centres) are public identities, not tenants. Their faculties, schools, departments and divisions are `OrganizationUnit` rows: parts of one organization that nest up to four levels. An organization admin can be scoped to a unit, and the scope covers everything below it. Units can post, verify achievements and house labs. Separately, `Organization.parentId` links one real organization under another (a subsidiary under its holding company); a child organization keeps its own admins, units and name. Full rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §8.
+
+## Identity and sign-up
+
+There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles will live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`. Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
+
+## Files
+
+Avatars, post attachments and paper PDFs live in one private S3-compatible bucket (RustFS locally, Cloudflare R2 in production), with one `stored_file` row per object. Browsers upload straight to a signed PUT URL and the API never handles the bytes; the API then checks the object's size and first bytes before marking it READY. Reads go through `GET /files/:id/content`, which checks access and redirects to a signed link. An hourly BullMQ job deletes abandoned uploads. Full flow and rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §11.
 
 ## MCP server (planned, stretch)
 
@@ -68,3 +77,21 @@ An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official 
 - 2026-12-06 — No like or comment counter columns on `post`; counts are computed per page and "Top" ranks within its time window — counters turn popular posts into hot rows with lock waits and vacuum churn; trigger to revisit: the ranking query in slow-query logs.
 - 2026-12-06 — Emails are unique on `lower(email)` and lowercased at the boundary, without `citext` — one account per address regardless of case, with no extension type.
 - 2026-12-06 — Append-only tables (`ai_run`, `audit_log`, `notification`) get retention jobs that delete in batches, and monthly partitioning only past about 10 million rows or 50 GB — partitioning is a maintenance tool with a migration cost, so it waits for its trigger.
+- 2026-12-06 — The starter's global roles (`SUPER_ADMIN`, `ORG_ADMIN`, `MEMBER`) and `User.organizationId` are removed; `User.isPlatformAdmin` replaces the super admin and `@PlatformAdmin()` replaces `@Roles` — people belong to many workspaces and institutions with different rights in each, so a single role per user cannot describe them.
+- 2026-12-06 — The starter's tenant `Organization` becomes the public institution (kind, short name, status kept for "add my institution" requests, `requestedById` no longer unique) — one institution table instead of a tenant table nobody uses plus a second institution table.
+- 2026-12-06 — `UserProfile` is replaced by `ResearcherProfile`; date of birth, phone and street address are dropped — the product never shows them, and personal data it does not store cannot leak.
+- 2026-12-06 — Self sign-up: magic links carry `email` with a nullable `userId`, and the account is created on verify, not on request — requesting a link never writes a user row, so typos and probes leave no accounts, and the response is the same for known and unknown addresses.
+- 2026-12-06 — Magic-link requests are rate-limited with Redis fixed windows (3 per address per 15 min, 20 per IP per hour) in a small `RateLimitService`, not `@nestjs/throttler` — Redis is already in the stack, limits must be shared across API instances, and the key is the address as well as the IP; trigger to revisit: a second endpoint family needing limits.
+- 2026-12-06 — Accounts finish a first-visit form (`/welcome`, `PATCH /me`) before any other page, tracked by `User.onboardedAt` — posts and profiles need a real name, and a timestamp also records when the account became active.
+- 2026-12-06 — Session cookie renamed to `cedarscholar_session` and mail sender to `MAIL_FROM` (default `no-reply@cedarscholar.local`) — product branding; existing dev sessions end once.
+- 2026-12-06 — Raw SQL Prisma cannot express is appended to the generated migration, and "unique with NULL as a value" is written as two partial unique indexes instead of `NULLS NOT DISTINCT` — Prisma ignores partial indexes when diffing but would drop `NULLS NOT DISTINCT` ones in the next migration.
+- 2026-12-06 — Seeded institutions that the mock API also uses get fixed UUIDs matching `apps/web/lib/mock-api/fixtures.ts`, and the mocked `GET /institutions` is removed — the real endpoint now serves pickers while mocked achievements and the verification queue still point at real rows.
+- 2026-12-06 — Compose project and database names stay `bootcamp-starter` / `bootcamp_starter` for now — renaming them creates new Docker volumes and breaks every existing checkout's `.env`; trigger to revisit: the first shared staging environment.
+- 2026-12-07 — Files go to S3-compatible object storage, Cloudflare R2 in production — app servers stay stateless (no local disk), and R2 has no egress fees for PDFs read many times.
+- 2026-12-07 — Local storage is RustFS (Apache-2.0), pinned by digest — MinIO no longer publishes community Docker images; any S3-compatible server works because the API only uses the S3 API.
+- 2026-12-07 — Browsers upload straight to presigned PUT URLs with the content type and length signed; the API only issues URLs and checks results — large PDFs never tie up API memory or request time.
+- 2026-12-07 — An upload becomes READY only after the API checks the object's size and its first bytes against the declared type; SVG and HTML are never accepted — the browser's Content-Type is a claim, and a file that a browser would run as a page must never be served from our links.
+- 2026-12-07 — One `stored_file` table for every purpose, with `purpose` as text + CHECK and per-purpose limits in `packages/contracts` — one upload flow and one cleanup job instead of a table and endpoint per kind of file.
+- 2026-12-07 — The bucket stays private; `GET /files/:id/content` checks access and redirects to a 15-minute signed link — every read follows the same rules as the data that owns the file (post visibility, workspace membership).
+- 2026-12-07 — Abandoned uploads and unused avatars are deleted by an hourly BullMQ job scheduler instead of a bucket lifecycle rule — the job deletes the row and the object together, and works the same on RustFS and R2.
+- 2026-12-07 — No image resizing, malware scanning or CDN yet — each waits for its trigger, listed in `docs/DATABASE_DESIGN.md` §11.

@@ -1,30 +1,38 @@
 import { z } from 'zod';
-import { organizationStatusSchema } from './organization-status.schema';
+import {
+  organizationListItemSchema,
+  organizationRefSchema,
+  organizationUserSchema,
+} from './organization-list.response';
+import { organizationUnitKindSchema } from './organization-kind.schema';
 import { dateSchema } from '../common';
 
-// Minimal user info for creator/approver
-const organizationUserSchema = z.object({
+export const organizationUnitSchema = z.object({
   id: z.uuid(),
-  email: z.email(),
+  parentId: z.uuid().nullable(),
+  kind: organizationUnitKindSchema,
   name: z.string(),
+  shortName: z.string().nullable(),
+  depth: z.number().int(),
 });
+export type OrganizationUnit = z.infer<typeof organizationUnitSchema>;
 
-// Response from GET /organizations/:id
-export const organizationDetailResponseSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  status: organizationStatusSchema,
-  description: z.string().nullable(),
-  website: z.string().nullable(),
-  createdAt: dateSchema,
-  updatedAt: dateSchema,
-  approvedAt: dateSchema.nullable(),
-  createdBy: organizationUserSchema,
-  approvedBy: organizationUserSchema.nullable(),
-  _count: z.object({
-    users: z.number(),
-  }),
+export const organizationAdminSchema = organizationUserSchema.extend({
+  unit: z.object({ id: z.uuid(), name: z.string() }).nullable(), // null = whole organization
 });
+export type OrganizationAdmin = z.infer<typeof organizationAdminSchema>;
+
+// Response from GET /organizations/:id (platform admins only)
+export const organizationDetailResponseSchema =
+  organizationListItemSchema.extend({
+    description: z.string().nullable(),
+    updatedAt: dateSchema,
+    approvedAt: dateSchema.nullable(),
+    approvedBy: organizationUserSchema.nullable(),
+    children: z.array(organizationRefSchema), // organizations linked under it
+    units: z.array(organizationUnitSchema), // flat list; parentId builds the tree
+    admins: z.array(organizationAdminSchema),
+  });
 export type OrganizationDetailResponse = z.infer<
   typeof organizationDetailResponseSchema
 >;

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { DEFAULT_MAIL_FROM } from './mail.constants';
 import { MailpitClient } from 'mailpit-api';
 
 @Injectable()
@@ -41,7 +42,9 @@ export class MailService {
 
       await this.mailpit.sendMessage({
         To: [{ Email: params.to }],
-        From: { Email: params.from || 'no-reply@bootcamp-starter.local' },
+        From: {
+          Email: params.from || process.env.MAIL_FROM || DEFAULT_MAIL_FROM,
+        },
         Subject: params.subject,
         Text: params.text || '',
         HTML: params.html || '',

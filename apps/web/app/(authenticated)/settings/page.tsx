@@ -4,6 +4,7 @@ import { useUser } from '@/hooks/use-auth';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/page-header';
 import { Mark } from '@/components/provenance';
+import { AvatarEditor } from '@/components/avatar-editor';
 
 function Row({
   label,
@@ -27,8 +28,18 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Account"
-        description="Your sign-in details. Profile editing and AI tool connections arrive in later milestones."
+        description="Your photo and sign-in details. Editing the rest of your profile and connecting AI tools arrive in later milestones."
       />
+      <section className="space-y-3">
+        <h2 className="text-lg">Profile</h2>
+        {isLoading || !user ? (
+          <Skeleton className="h-24 rounded-lg" />
+        ) : (
+          <div className="rounded-3xl border border-border bg-card">
+            <AvatarEditor user={user} />
+          </div>
+        )}
+      </section>
       <section className="space-y-3">
         <h2 className="text-lg">Sign-in</h2>
         {isLoading || !user ? (

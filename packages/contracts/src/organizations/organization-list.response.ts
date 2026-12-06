@@ -1,32 +1,44 @@
 import { z } from 'zod';
 import { organizationStatusSchema } from './organization-status.schema';
+import { organizationKindSchema } from './organization-kind.schema';
 import { dateSchema } from '../common';
 
-// Minimal user info for organization creator
-const organizationCreatorSchema = z.object({
+export const organizationUserSchema = z.object({
   id: z.uuid(),
   email: z.email(),
   name: z.string(),
 });
 
-// Organization list item
-const organizationListItemSchema = z.object({
+export const organizationRefSchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  shortName: z.string(),
+});
+
+// One row of the platform admin's institution list
+export const organizationListItemSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  shortName: z.string(),
+  kind: organizationKindSchema,
   status: organizationStatusSchema,
   website: z.string().nullable(),
+  city: z.string().nullable(),
   createdAt: dateSchema,
-  createdBy: organizationCreatorSchema,
-  _count: z.object({
-    users: z.number(),
+  requestedBy: organizationUserSchema.nullable(), // null for seeded institutions
+  parent: organizationRefSchema.nullable(),
+  counts: z.object({
+    affiliations: z.number().int(),
+    admins: z.number().int(),
+    units: z.number().int(),
   }),
 });
 export type OrganizationListItem = z.infer<typeof organizationListItemSchema>;
 
-// Response from GET /organizations
+// Response from GET /organizations (platform admins only)
 export const organizationListResponseSchema = z.object({
   organizations: z.array(organizationListItemSchema),
-  total: z.number(),
+  total: z.number().int(),
 });
 export type OrganizationListResponse = z.infer<
   typeof organizationListResponseSchema

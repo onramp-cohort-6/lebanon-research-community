@@ -3,6 +3,9 @@ import type {
   DateField,
   JoinPolicy,
   MembershipRole,
+  OrganizationKind,
+  OrganizationStatus,
+  OrganizationUnitKind,
   PostCategory,
   WorkspaceKind,
 } from '@repo/contracts';
@@ -41,6 +44,30 @@ export const kindLabel: Record<WorkspaceKind, string> = {
   CLUB: 'Club',
   LAB: 'Lab',
   PERSONAL: 'Personal',
+};
+
+export const organizationKindLabel: Record<OrganizationKind, string> = {
+  UNIVERSITY: 'University',
+  COMPANY: 'Company',
+  RESEARCH_CENTRE: 'Research centre',
+  NGO: 'NGO',
+  GOVERNMENT: 'Government body',
+};
+
+export const unitKindLabel: Record<OrganizationUnitKind, string> = {
+  FACULTY: 'Faculty',
+  SCHOOL: 'School',
+  DEPARTMENT: 'Department',
+  DIVISION: 'Division',
+  CENTRE: 'Centre',
+  OTHER: 'Unit',
+};
+
+export const organizationStatusLabel: Record<OrganizationStatus, string> = {
+  PENDING: 'Request waiting',
+  ACTIVE: 'Listed',
+  REJECTED: 'Rejected',
+  SUSPENDED: 'Suspended',
 };
 
 export function formatDate(

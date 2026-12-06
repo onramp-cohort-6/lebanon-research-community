@@ -18,6 +18,7 @@ import { Wordmark, CedarMark } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { NotificationsMenu } from '@/components/notifications-menu';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
+import { fileUrl } from '@/lib/upload';
 import { isActivePath, primaryNav } from '@/components/nav-items';
 import {
   DropdownMenu,
@@ -116,7 +117,11 @@ export function SiteHeader() {
               className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cedar-500"
               aria-label="Account menu"
             >
-              <ResearcherAvatar name={displayName} size="sm" />
+              <ResearcherAvatar
+                name={displayName}
+                src={fileUrl(user?.avatarUrl)}
+                size="sm"
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
               <DropdownMenuLabel className="font-normal">
@@ -151,7 +156,7 @@ export function SiteHeader() {
                   Settings
                 </Link>
               </DropdownMenuItem>
-              {user?.role === 'SUPER_ADMIN' && (
+              {user?.isPlatformAdmin && (
                 <DropdownMenuItem asChild className="rounded-lg">
                   <Link href="/organizations">
                     <Shield className="h-4 w-4" />

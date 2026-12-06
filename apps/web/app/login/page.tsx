@@ -112,7 +112,8 @@ export default function LoginPage() {
               <p className="text-muted-foreground">
                 We sent a sign-in link to{' '}
                 <span className="font-semibold text-foreground">{sentTo}</span>.
-                It works once and expires in 15 minutes.
+                It works once and expires in 15 minutes. If this address is new
+                to CedarScholar, the link creates your account.
               </p>
               <Button
                 variant="outline"
@@ -125,9 +126,10 @@ export default function LoginPage() {
           ) : (
             <>
               <div className="space-y-2">
-                <h2 className="text-3xl">Sign in</h2>
+                <h2 className="text-3xl">Sign in or join</h2>
                 <p className="text-muted-foreground">
-                  We’ll email you a one-time sign-in link. No password needed.
+                  We’ll email you a one-time link. No password needed, and the
+                  same link creates your account if you’re new.
                 </p>
               </div>
               <form
@@ -168,7 +170,7 @@ export default function LoginPage() {
                 </Button>
               </form>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                By signing in you agree that institutions you name may review
+                By continuing you agree that institutions you name may review
                 the achievements you log.
               </p>
             </>

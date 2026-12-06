@@ -32,12 +32,12 @@ function VerifyContent() {
 
     const verify = async () => {
       try {
-        await verifyMagicLink({ token });
+        const { user } = await verifyMagicLink({ token });
         setStatus('success');
-        toast.success('Successfully logged in!');
+        toast.success(user.onboarded ? 'Signed in' : 'Account created');
         // Small delay to show success state before redirecting
         setTimeout(() => {
-          router.replace('/home');
+          router.replace(user.onboarded ? '/home' : '/welcome');
         }, 1000);
       } catch (error) {
         setStatus('error');

@@ -2,7 +2,7 @@
 
 This extends the data model in `PROJECT_CONTEXT.md` §6 (42 tables) with the tables and columns the current frontend relies on. Every shape referenced here already exists as a Zod schema in `packages/contracts`, and every endpoint already has a mock in `apps/web/lib/mock-api/`. Nothing is migrated yet: this is the plan the backend implements against. Read `docs/schema-review.md` first; its rules (scoped repositories, `workspaceId` on every private table, raw SQL for pgvector and partial indexes) apply to everything below, and so do the Postgres conventions in §10 (snake_case names, `timestamptz`, UUIDv7 keys, CHECK constraints and the index list).
 
-**Totals:** 42 tables in the spec, plus 8 new ones, for 50. Twenty-two spec tables get new columns or constraints, and every table follows the conventions in §10. Organization units, their hierarchy and links between organizations are in §8; the MCP server plan is in §9; Postgres conventions, constraints, indexes and retention are in §10.
+**Totals:** 42 tables in the spec, plus 10 new ones, for 52 (`StoredFile` and `PostAttachment`, for uploads, are described in §11). Twenty-two spec tables get new columns or constraints, and every table follows the conventions in §10. Organization units, their hierarchy and links between organizations are in §8; the MCP server plan is in §9; Postgres conventions, constraints, indexes and retention are in §10; files and attachments are in §11.
 
 ## 1. How AI output is stored
 
@@ -273,7 +273,7 @@ model PostTopic {
 
 ## 7. ER diagrams
 
-All 50 tables, split into four views so each one stays readable. A table that appears in two views (for example `User` or `Paper`) is the same table; only its key columns are repeated. Columns marked `FK` that point at a table drawn in another view are labelled with that table's name.
+All 52 tables, split into four views so each one stays readable. A table that appears in two views (for example `User` or `Paper`) is the same table; only its key columns are repeated. Columns marked `FK` that point at a table drawn in another view are labelled with that table's name.
 
 Column names in the diagrams are the Prisma field names; the database uses snake_case (§10).
 
@@ -306,13 +306,29 @@ erDiagram
   User |o--o{ Achievement : "reviewed by"
   User ||--o{ CollaboratorSuggestion : "gets"
   User ||--o{ CollaboratorSuggestion : "is suggested as"
+  User ||--o{ StoredFile : "uploads"
+  StoredFile |o--o| User : "avatar of"
 
   User {
     uuid id PK
     text email UK "unique on lower(email); table user_account"
     text name
-    bool isSuperAdmin "platform moderation"
+    bool isPlatformAdmin "platform moderation"
+    uuid avatarFileId FK "nullable, unique: StoredFile"
+    timestamptz onboardedAt "null until the first-visit form"
     timestamptz createdAt
+  }
+  StoredFile {
+    uuid id PK
+    uuid ownerId FK "User"
+    uuid workspaceId FK "added with workspaces: PAPER_PDF, club post files"
+    text purpose "AVATAR, POST_ATTACHMENT, PAPER_PDF"
+    text status "PENDING, READY"
+    text objectKey UK "key in the bucket"
+    text contentType "checked against the first bytes"
+    int sizeBytes
+    text originalName
+    timestamptz uploadedAt "set when READY"
   }
   ResearcherProfile {
     uuid userId PK "FK User"
@@ -404,6 +420,7 @@ Every table here except `Paper`, `PaperAuthor` and `PaperSubtopic` is tenant dat
 
 ```mermaid
 erDiagram
+  StoredFile |o--o{ WorkspacePaper : "PDF of"
   Organization |o--o{ Workspace : "owns (labs)"
   OrganizationUnit |o--o{ Workspace : "houses (labs)"
   Workspace ||--o{ Membership : "has"
@@ -511,6 +528,7 @@ erDiagram
     uuid id PK
     uuid workspaceId FK
     uuid paperId FK "nullable: private drafts"
+    uuid pdfFileId FK "nullable: StoredFile PAPER_PDF"
     text indexStatus "QUEUED, INDEXING, INDEXED, FAILED"
     bool isDraft
   }
@@ -541,6 +559,8 @@ erDiagram
 
 ```mermaid
 erDiagram
+  Post ||--o{ PostAttachment : "has files"
+  StoredFile ||--o{ PostAttachment : "attached as"
   User |o--o{ Post : "writes"
   Organization |o--o{ Post : "writes"
   OrganizationUnit |o--o{ Post : "writes as unit"
@@ -578,6 +598,11 @@ erDiagram
     uuid attachedAchievementId FK
     bool aiAssisted "NEW column"
     timestamptz createdAt "partial feed indexes, see §10"
+  }
+  PostAttachment {
+    uuid postId PK "FK Post"
+    uuid fileId PK "FK StoredFile, unique"
+    smallint position "0..3"
   }
   PostComment {
     uuid id PK
@@ -757,6 +782,8 @@ erDiagram
 ```
 
 ## 8. Organizations and their units
+
+> **Built (2026-12-06):** `organization`, `organization_unit`, `organization_admin` and `affiliation` exist in `schema.prisma` and the migration `20261206220000_cedarscholar_identity_and_institutions`. The starter's tenant `Organization` became this public institution; `User.organizationId` and the global role are gone, and `User.isPlatformAdmin` covers moderation. Built endpoints: `GET /institutions` (any signed-in user, active only) and the platform admin console `GET /organizations`, `GET /organizations/:id`, `PATCH /organizations/:id/approve|reject`. Unit and admin management endpoints are still to come.
 
 An **Organization** is the institution people recognise: a university, company, research centre, NGO or government body. Its faculties, schools, departments and divisions are **units**: parts of that one organization, never organizations of their own. Units nest, so each organization has its own tree.
 
@@ -1116,3 +1143,100 @@ The page's posts, authors, attachments and counts are then loaded in batches wit
 
 - Retention jobs delete in batches of 1,000 rows, so no long transaction holds back vacuum.
 - No table is partitioned yet. **Trigger:** `ai_run`, `audit_log` or `notification` passing about 10 million rows or 50 GB. They are then partitioned by month on `created_at`, the primary key becomes `(id, created_at)`, and old months are dropped instead of deleted. Nothing references these tables, so no foreign key blocks that change.
+
+## 11. Files and attachments
+
+> **Built (2026-12-07):** `stored_file`, `user_account.avatar_file_id`, the upload endpoints, profile photos and the hourly cleanup. `post_attachment` and `workspace_paper.pdf_file_id` are designs: they arrive with the `post` and `workspace_paper` tables.
+
+Files live in one S3-compatible bucket: RustFS in local Docker, **Cloudflare R2** in production (no egress fees, which matters for PDFs read many times). Postgres keeps one `stored_file` row per object; the rows that use a file point at it.
+
+### Upload flow
+
+The bytes never pass through the API, so API instances stay small, stateless and fast.
+
+```
+browser                          API                                bucket
+   │ POST /files/uploads ───────▶ check purpose, type, size, rate
+   │                              insert stored_file (PENDING)
+   │ ◀── fileId + signed PUT URL (10 min, type and length signed)
+   │ PUT bytes ──────────────────────────────────────────────────▶ object
+   │ POST /files/:id/complete ──▶ HEAD object: size matches?
+   │                              GET first 16 bytes: real type matches?
+   │                              ok → READY · mismatch → delete object + row
+   │ ◀── FileResponse { id, url }
+   │ PUT /me/avatar { fileId } ─▶ must be own, READY, purpose AVATAR
+```
+
+Reading goes through `GET /files/:id/content`: the API checks who may read the file and answers with a 302 to a signed GET link (15 minutes), served with the stored content type and `Content-Disposition: inline`. Because the URL is stable, it works directly as an `<img src>`.
+
+### Rules per purpose
+
+| Purpose           | Types                | Max   | Who can read                                                                        | Used by                              |
+| :---------------- | :------------------- | :---- | :---------------------------------------------------------------------------------- | :----------------------------------- |
+| `AVATAR`          | JPEG, PNG, WebP      | 5 MB  | Every signed-in user                                                                | `user_account.avatar_file_id`        |
+| `POST_ATTACHMENT` | JPEG, PNG, WebP, PDF | 20 MB | Today the owner; with posts: anyone who can read the post (public, or club members) | `post_attachment` (up to 4 per post) |
+| `PAPER_PDF`       | PDF                  | 50 MB | Today the owner; with workspaces: members of `stored_file.workspace_id`             | `workspace_paper.pdf_file_id`        |
+
+The limits live in `packages/contracts` (`fileRules`): the web app checks them before uploading, the API enforces them. Each user may request 30 uploads per hour (Redis, the same `RateLimitService` as sign-in links); a request over the limit gets 429. SVG and HTML are never accepted, because a browser runs scripts inside them.
+
+### Tables
+
+```prisma
+model StoredFile {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  ownerId      String    @map("owner_id") @db.Uuid
+  purpose      String    // CHECK: AVATAR, POST_ATTACHMENT, PAPER_PDF
+  status       String    @default("PENDING") // CHECK: PENDING, READY
+  objectKey    String    @unique @map("object_key")
+  contentType  String    @map("content_type")
+  sizeBytes    Int       @map("size_bytes")
+  originalName String    @map("original_name")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  uploadedAt   DateTime? @map("uploaded_at") @db.Timestamptz(3)
+  // with workspaces: workspaceId String? @map("workspace_id") @db.Uuid, indexed
+  @@map("stored_file")
+}
+
+// Designed, built with posts: the files shown under a post
+model PostAttachment {
+  postId   String @map("post_id") @db.Uuid
+  fileId   String @unique @map("file_id") @db.Uuid // a file belongs to one post
+  position Int    @db.SmallInt // CHECK 0..3: at most four files
+  post     Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  file     StoredFile @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  @@id([postId, position])
+  @@map("post_attachment")
+}
+
+// Designed, built with workspaces: a private copy's PDF
+// WorkspacePaper.pdfFileId String? @unique @map("pdf_file_id") @db.Uuid
+//   → StoredFile, onDelete: SetNull; the file's workspace_id equals the paper's
+```
+
+Database rules (appended to the migration, see §10): `stored_file_purpose_check`, `stored_file_status_check`, `stored_file_size_check` (positive), `stored_file_ready_check` (`READY` exactly when `uploaded_at` is set), and a partial index on `created_at WHERE status = 'PENDING'` for the cleanup job. `post_attachment` is separate from `post.attachment_type`: that column links one paper, session or achievement; files are a list next to it.
+
+### Keys, names and deletion
+
+- **Object keys** are `<purpose>/<random uuid>.<ext>` (`avatars/…`, `post-attachments/…`, `paper-pdfs/…`). They never contain a user id or file name, so a leaked key reveals nothing and names cannot collide or escape a folder.
+- **The original name** is kept only for display and downloads, with path parts and control characters removed.
+- **Deleting** removes the object first, then the row. If the object delete fails the row stays, and the cleanup job retries.
+- **Cleanup** (BullMQ `files` queue, one job scheduler shared by every API instance, hourly): deletes `PENDING` rows older than 24 hours and `READY` avatars that no user points at after 24 hours (uploaded but never used, or replaced when the delete failed). Batches of 200.
+- **Account deletion** cascades the rows; a retention job must delete their objects first (built with account deletion).
+
+### Production setup (R2)
+
+1. Create the bucket and an API token limited to it (Object Read and Write).
+2. CORS rule: origin = the web app's URL, methods `GET` and `PUT`, header `content-type`. In development the API sets this rule itself.
+3. Set `S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com`, `S3_REGION=auto`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`; leave `S3_PUBLIC_ENDPOINT` unset and `S3_FORCE_PATH_STYLE=false`.
+4. Keep the bucket private. Every read goes through the API's access check.
+
+Locally the same variables point at the `storage` container (see `apps/api/.env.example`): path-style URLs and region `us-east-1`, because RustFS refuses R2's `auto` region when creating the bucket. In Docker, `S3_ENDPOINT` is `http://storage:9000` for the API and `S3_PUBLIC_ENDPOINT` is `http://localhost:9000` for links the browser opens.
+
+### Later, each with its trigger
+
+| Addition                                     | Trigger                                                              |
+| :------------------------------------------- | :------------------------------------------------------------------- |
+| Resized avatar variants (a job with `sharp`) | Feed pages loading full-size photos show up in page-weight checks    |
+| Malware scanning of PDFs                     | Files shared beyond their owner (club posts, workspace PDFs)         |
+| CDN caching of avatars                       | Avatar redirects showing up as a top API route                       |
+| Per-user storage quota                       | Any user above about 1 GB, or storage cost growing faster than users |

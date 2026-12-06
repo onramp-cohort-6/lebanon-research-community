@@ -2,7 +2,7 @@
 
 Every page of the web app, taken on 2026-12-06 from the `web` container running on the mock API (`NEXT_PUBLIC_API_MOCKS=true`), signed in as the seeded member account. Desktop shots are 1440 px wide and show the whole page; mobile shots are 390 px wide at 2x.
 
-`/organizations` is the starter's super-admin page, so the member account used for these shots sees "Access Denied" there. The same pages seen by each kind of user are under [By role](#by-role).
+Mocked pages look the same for every account. `/organizations` (the platform admin console) and `/welcome` (first visit after sign-up) call the real API and were retaken after the identity change: the first as `admin@cedarscholar.local`, the second as a new address. The pages that change by account are under [By role](#by-role).
 
 | Page                                   | Path                       | Desktop                                   | Mobile                                  |
 | :------------------------------------- | :------------------------- | :---------------------------------------- | :-------------------------------------- |
@@ -24,10 +24,12 @@ Every page of the web app, taken on 2026-12-06 from the `web` container running 
 | Achievement ledger                     | `/achievements`            | [desktop](desktop/15-achievements.png)    | [mobile](mobile/15-achievements.png)    |
 | Verification queue (institution admin) | `/verification`            | [desktop](desktop/16-verification.png)    | [mobile](mobile/16-verification.png)    |
 | Settings                               | `/settings`                | [desktop](desktop/17-settings.png)        | [mobile](mobile/17-settings.png)        |
-| Organizations (starter admin page)     | `/organizations`           | [desktop](desktop/18-organizations.png)   | [mobile](mobile/18-organizations.png)   |
+| Institutions (platform admin)          | `/organizations`           | [desktop](desktop/18-organizations.png)   | [mobile](mobile/18-organizations.png)   |
 | About                                  | `/about`                   | [desktop](desktop/19-about.png)           | [mobile](mobile/19-about.png)           |
 | Privacy and AI                         | `/privacy`                 | [desktop](desktop/20-privacy.png)         | [mobile](mobile/20-privacy.png)         |
 | Page not found                         | `any unknown path`         | [desktop](desktop/21-not-found.png)       | [mobile](mobile/21-not-found.png)       |
+| First visit after sign-up              | `/welcome`                 | [desktop](desktop/22-welcome.png)         | [mobile](mobile/22-welcome.png)         |
+| Settings after uploading a photo       | `/settings`                | [desktop](desktop/23-settings-photo.png)  | –                                       |
 
 ## Sign in
 
@@ -101,9 +103,9 @@ Every page of the web app, taken on 2026-12-06 from the `web` container running 
 
 <img src="desktop/17-settings.png" width="720" alt="Settings, desktop"> <img src="mobile/17-settings.png" width="195" alt="Settings, mobile">
 
-## Organizations (starter admin page)
+## Institutions (platform admin)
 
-<img src="desktop/18-organizations.png" width="720" alt="Organizations (starter admin page), desktop"> <img src="mobile/18-organizations.png" width="195" alt="Organizations (starter admin page), mobile">
+<img src="desktop/18-organizations.png" width="720" alt="Institutions console, desktop"> <img src="mobile/18-organizations.png" width="195" alt="Institutions console, mobile">
 
 ## About
 
@@ -119,40 +121,40 @@ Every page of the web app, taken on 2026-12-06 from the `web` container running 
 
 ## By role
 
-The seeded accounts, signed in one at a time. Desktop, 1440 px wide.
+Taken after the 2026-12-06 identity change. There are no global roles any more; these are the seeded accounts:
 
-| Account            | Who                                                                               |
-| :----------------- | :-------------------------------------------------------------------------------- |
-| Super admin        | `admin@bootcamp-starter.local`, platform role `SUPER_ADMIN`                       |
-| Organization admin | `admin@techcorp.example.com` (Sarah Chen), role `ORG_ADMIN` of TechCorp Solutions |
-| Member             | `member@techcorp.example.com` (Maya Member), role `MEMBER`                        |
+| Account           | Email                         | Rights                                          |
+| :---------------- | :---------------------------- | :---------------------------------------------- |
+| Platform admin    | `admin@cedarscholar.local`    | `isPlatformAdmin`: reviews institution requests |
+| Institution admin | `research.office@aub.example` | `OrganizationAdmin` of all of AUB               |
+| Researcher        | `elie.saad@aub.example`       | Affiliated with AUB, no admin rights            |
 
-| Page                                  | What changes by role                                                    | Super admin                                    | Organization admin                           | Member                                    |
-| :------------------------------------ | :---------------------------------------------------------------------- | :--------------------------------------------- | :------------------------------------------- | :---------------------------------------- |
-| Account menu                          | The super admin also gets "Platform admin"                              | [view](roles/super-admin/01-account-menu.png)  | [view](roles/org-admin/01-account-menu.png)  | [view](roles/member/01-account-menu.png)  |
-| Organizations                         | Super admins only                                                       | [view](roles/super-admin/02-organizations.png) | [view](roles/org-admin/02-organizations.png) | [view](roles/member/02-organizations.png) |
-| One organization (TechCorp Solutions) | Super admins only                                                       | [view](roles/super-admin/03-organization.png)  | [view](roles/org-admin/03-organization.png)  | [view](roles/member/03-organization.png)  |
-| Settings                              | The same for everyone, with their own sign-in details                   | [view](roles/super-admin/04-settings.png)      | [view](roles/org-admin/04-settings.png)      | [view](roles/member/04-settings.png)      |
-| Verification queue                    | Mocked: every account sees AUB's queue until the API decides with a 403 | [view](roles/super-admin/05-verification.png)  | [view](roles/org-admin/05-verification.png)  | [view](roles/member/05-verification.png)  |
+| Page                  | What changes                                           | Platform admin                                    | Institution admin                                    | Researcher                                    |
+| :-------------------- | :----------------------------------------------------- | :------------------------------------------------ | :--------------------------------------------------- | :-------------------------------------------- |
+| Account menu          | Platform admins get a "Platform admin" link            | [view](roles/platform-admin/01-account-menu.png)  | [view](roles/institution-admin/01-account-menu.png)  | [view](roles/researcher/01-account-menu.png)  |
+| Institutions console  | Platform admins only                                   | [view](roles/platform-admin/02-organizations.png) | [view](roles/institution-admin/02-organizations.png) | [view](roles/researcher/02-organizations.png) |
+| One institution (AUB) | Platform admins only                                   | [view](roles/platform-admin/03-organization.png)  | [view](roles/institution-admin/03-organization.png)  | [view](roles/researcher/03-organization.png)  |
+| Settings              | Same for everyone                                      | [view](roles/platform-admin/04-settings.png)      | [view](roles/institution-admin/04-settings.png)      | [view](roles/researcher/04-settings.png)      |
+| Verification queue    | Mocked, the same for everyone until the endpoint ships | [view](roles/platform-admin/05-verification.png)  | [view](roles/institution-admin/05-verification.png)  | [view](roles/researcher/05-verification.png)  |
 
-The organizations pages come from the bootcamp starter and are not mocked: they call the real API, which allows only super admins. The organization admin and the member are refused there by design.
+The platform admin's console also has a [Listed tab](roles/platform-admin/02b-organizations-listed.png). The institutions pages call the real API, which allows only platform admins.
 
 ### Account menu
 
-<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/01-account-menu.png" width="300" alt="Account menu, Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/01-account-menu.png" width="300" alt="Account menu, Organization admin"></td><td><b>Member</b><br><img src="roles/member/01-account-menu.png" width="300" alt="Account menu, Member"></td></tr></table>
+<table><tr><td><b>Platform admin</b><br><img src="roles/platform-admin/01-account-menu.png" width="300" alt="Account menu, Platform admin"></td><td><b>Institution admin</b><br><img src="roles/institution-admin/01-account-menu.png" width="300" alt="Account menu, Institution admin"></td><td><b>Researcher</b><br><img src="roles/researcher/01-account-menu.png" width="300" alt="Account menu, Researcher"></td></tr></table>
 
-### Organizations
+### Institutions console
 
-<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/02-organizations.png" width="300" alt="Organizations, Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/02-organizations.png" width="300" alt="Organizations, Organization admin"></td><td><b>Member</b><br><img src="roles/member/02-organizations.png" width="300" alt="Organizations, Member"></td></tr></table>
+<table><tr><td><b>Platform admin</b><br><img src="roles/platform-admin/02-organizations.png" width="300" alt="Institutions console, Platform admin"></td><td><b>Institution admin</b><br><img src="roles/institution-admin/02-organizations.png" width="300" alt="Institutions console, Institution admin"></td><td><b>Researcher</b><br><img src="roles/researcher/02-organizations.png" width="300" alt="Institutions console, Researcher"></td></tr></table>
 
-### One organization (TechCorp Solutions)
+### One institution (AUB)
 
-<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/03-organization.png" width="300" alt="One organization (TechCorp Solutions), Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/03-organization.png" width="300" alt="One organization (TechCorp Solutions), Organization admin"></td><td><b>Member</b><br><img src="roles/member/03-organization.png" width="300" alt="One organization (TechCorp Solutions), Member"></td></tr></table>
+<table><tr><td><b>Platform admin</b><br><img src="roles/platform-admin/03-organization.png" width="300" alt="One institution (AUB), Platform admin"></td><td><b>Institution admin</b><br><img src="roles/institution-admin/03-organization.png" width="300" alt="One institution (AUB), Institution admin"></td><td><b>Researcher</b><br><img src="roles/researcher/03-organization.png" width="300" alt="One institution (AUB), Researcher"></td></tr></table>
 
 ### Settings
 
-<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/04-settings.png" width="300" alt="Settings, Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/04-settings.png" width="300" alt="Settings, Organization admin"></td><td><b>Member</b><br><img src="roles/member/04-settings.png" width="300" alt="Settings, Member"></td></tr></table>
+<table><tr><td><b>Platform admin</b><br><img src="roles/platform-admin/04-settings.png" width="300" alt="Settings, Platform admin"></td><td><b>Institution admin</b><br><img src="roles/institution-admin/04-settings.png" width="300" alt="Settings, Institution admin"></td><td><b>Researcher</b><br><img src="roles/researcher/04-settings.png" width="300" alt="Settings, Researcher"></td></tr></table>
 
 ### Verification queue
 
-<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/05-verification.png" width="300" alt="Verification queue, Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/05-verification.png" width="300" alt="Verification queue, Organization admin"></td><td><b>Member</b><br><img src="roles/member/05-verification.png" width="300" alt="Verification queue, Member"></td></tr></table>
+<table><tr><td><b>Platform admin</b><br><img src="roles/platform-admin/05-verification.png" width="300" alt="Verification queue, Platform admin"></td><td><b>Institution admin</b><br><img src="roles/institution-admin/05-verification.png" width="300" alt="Verification queue, Institution admin"></td><td><b>Researcher</b><br><img src="roles/researcher/05-verification.png" width="300" alt="Verification queue, Researcher"></td></tr></table>

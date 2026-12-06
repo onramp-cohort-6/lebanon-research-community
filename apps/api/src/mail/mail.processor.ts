@@ -2,12 +2,13 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { MailService } from './mail.service';
-import { MAIL_QUEUE, MAIL_JOBS } from './mail.constants';
+import { MAIL_QUEUE, MAIL_JOBS, DEFAULT_MAIL_FROM } from './mail.constants';
 
 interface SendMagicLinkJobData {
   email: string;
   magicLink: string;
   userName?: string;
+  isNewAccount?: boolean;
 }
 
 // Add more job payloads to this union as you add jobs
@@ -34,15 +35,20 @@ export class MailProcessor extends WorkerHost {
   }
 
   private async handleSendMagicLink(data: SendMagicLinkJobData): Promise<void> {
-    const { email, magicLink, userName } = data;
+    const { email, magicLink, userName, isNewAccount } = data;
 
     const greeting = userName ? `Hello ${userName},` : 'Hello,';
-    const text = `${greeting}\n\nClick the link below to sign in to your account:\n\n${magicLink}\n\nThis link will expire in 15 minutes.\n\nIf you didn't request this link, you can safely ignore this email.`;
+    const intro = isNewAccount
+      ? 'Welcome to CedarScholar, the research community of Lebanon and its diaspora. Open this link to create your account:'
+      : 'Open this link to sign in to CedarScholar:';
+    const text = `${greeting}\n\n${intro}\n\n${magicLink}\n\nThe link works once and expires in 15 minutes.\n\nIf you did not ask for it, ignore this email and nothing will happen.`;
 
     const success = await this.mailService.sendEmail({
       to: email,
-      from: 'no-reply@bootcamp-starter.local',
-      subject: 'Sign in to Bootcamp Starter',
+      from: process.env.MAIL_FROM || DEFAULT_MAIL_FROM,
+      subject: isNewAccount
+        ? 'Create your CedarScholar account'
+        : 'Sign in to CedarScholar',
       text,
     });
 

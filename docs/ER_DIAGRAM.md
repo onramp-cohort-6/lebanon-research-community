@@ -1,6 +1,6 @@
 # CedarScholar ER diagram
 
-All 50 tables of the data model in one diagram. It is generated from the four views in [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §7, which stay the source of truth: change a table there, then regenerate this file. The reasons behind each table and column are in that document.
+All 52 tables of the data model in one diagram. It is generated from the four views in [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §7, which stay the source of truth: change a table there, then regenerate this file. The reasons behind each table and column are in that document.
 
 How to read it:
 
@@ -9,12 +9,18 @@ How to read it:
 - Faculties, schools, departments and divisions are `OrganizationUnit`s that nest through `parentId`; `Organization.parentId` links one real organization under another, such as a subsidiary (`DATABASE_DESIGN.md` §8).
 - Column names are the Prisma field names; the database uses singular snake_case table and column names (`DATABASE_DESIGN.md` §10).
 - The MCP tables are planned for the stretch goal (`DATABASE_DESIGN.md` §9).
+- `StoredFile` holds metadata for every uploaded object; the bytes live in the S3-compatible bucket (`DATABASE_DESIGN.md` §11). `StoredFile` and the avatar column exist today; `PostAttachment` and `WorkspacePaper.pdfFileId` arrive with posts and workspaces.
 
 GitHub draws the diagram below. On a large screen, open it full screen with the button in its top-right corner.
 
 ```mermaid
 erDiagram
   User ||--o| ResearcherProfile : "has"
+  User ||--o{ StoredFile : "uploads"
+  StoredFile |o--o| User : "avatar of"
+  StoredFile ||--o{ PostAttachment : "attached as"
+  Post ||--o{ PostAttachment : "has files"
+  StoredFile |o--o{ WorkspacePaper : "PDF of"
   User ||--o{ Affiliation : "holds"
   Organization ||--o{ Affiliation : "employs"
   Organization |o--o{ Organization : "parent of"
@@ -103,8 +109,27 @@ erDiagram
     uuid id PK
     text email UK "unique on lower(email); table user_account"
     text name
-    bool isSuperAdmin "platform moderation"
+    bool isPlatformAdmin "platform moderation"
+    uuid avatarFileId FK "nullable, unique: StoredFile"
+    timestamptz onboardedAt "null until the first-visit form"
     timestamptz createdAt
+  }
+  StoredFile {
+    uuid id PK
+    uuid ownerId FK "User"
+    uuid workspaceId FK "added with workspaces: PAPER_PDF, club post files"
+    text purpose "AVATAR, POST_ATTACHMENT, PAPER_PDF"
+    text status "PENDING, READY"
+    text objectKey UK "key in the bucket"
+    text contentType "checked against the first bytes"
+    int sizeBytes
+    text originalName
+    timestamptz uploadedAt "set when READY"
+  }
+  PostAttachment {
+    uuid postId PK "FK Post"
+    uuid fileId PK "FK StoredFile, unique"
+    smallint position "0..3"
   }
   ResearcherProfile {
     uuid userId PK "FK User"
@@ -269,6 +294,7 @@ erDiagram
     uuid subtopicId PK "FK Subtopic"
   }
   WorkspacePaper {
+    uuid pdfFileId FK "nullable: StoredFile PAPER_PDF"
     uuid id PK
     uuid workspaceId FK
     uuid paperId FK "nullable: private drafts"

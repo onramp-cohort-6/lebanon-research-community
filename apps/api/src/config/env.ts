@@ -8,6 +8,17 @@ const envSchema = z.object({
   REDIS_URL: z.string().min(1),
   APP_URL: z.url(),
   MAILPIT_URL: z.url().optional(),
+  MAIL_FROM: z.email().optional(),
+  // S3-compatible object storage: RustFS locally, Cloudflare R2 in production
+  S3_BUCKET: z.string().min(3),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_REGION: z.string().min(1).default('auto'), // R2: auto; local storage: us-east-1
+  S3_ENDPOINT: z.url().optional(), // unset = AWS S3
+  // Host the browser uses for signed links when it differs from S3_ENDPOINT
+  // (in Docker the API reaches storage:9000, the browser localhost:9000)
+  S3_PUBLIC_ENDPOINT: z.url().optional(),
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
 });
 
 /**

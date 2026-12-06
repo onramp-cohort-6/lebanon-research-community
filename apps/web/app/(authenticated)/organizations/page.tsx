@@ -1,226 +1,155 @@
 'use client';
 
+import Link from 'next/link';
+import { useState } from 'react';
+import { ChevronRight, Shield } from 'lucide-react';
+import type { OrganizationStatus } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import { useOrganizations } from '@/hooks/use-organizations';
-import { useRouter } from 'next/navigation';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/page-header';
+import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Building2, ShieldX } from 'lucide-react';
-import { useState } from 'react';
-import type { OrganizationStatus } from '@repo/contracts';
+import { OrganizationStatusChip } from '@/components/organization-status-chip';
+import { formatDate, organizationKindLabel } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
-type StatusFilter =
-  'all' | 'PENDING' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED' | 'INACTIVE';
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: 'Pending',
-  ACTIVE: 'Active',
-  REJECTED: 'Rejected',
-  SUSPENDED: 'Suspended',
-  INACTIVE: 'Inactive',
-};
-
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: 'bg-yellow-100 text-yellow-800',
-  ACTIVE: 'bg-green-100 text-green-800',
-  REJECTED: 'bg-red-100 text-red-800',
-  SUSPENDED: 'bg-orange-100 text-orange-800',
-  INACTIVE: 'bg-gray-100 text-gray-800',
-};
-
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLORS[status] || 'bg-gray-100 text-gray-800'}`}
-    >
-      {STATUS_LABELS[status] || status}
-    </span>
-  );
-}
-
-function ForbiddenPage() {
-  return (
-    <div className="flex flex-col items-center justify-center py-20">
-      <ShieldX className="h-16 w-16 text-red-400 mb-4" />
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">Access Denied</h1>
-      <p className="text-gray-500 text-center max-w-md">
-        You don&apos;t have permission to access this page. Only Super Admins
-        can manage organizations.
-      </p>
-    </div>
-  );
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className="space-y-4">
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-10 w-40" />
-      <div className="space-y-2">
-        {[...Array(5)].map((_, i) => (
-          <Skeleton key={i} className="h-16 w-full" />
-        ))}
-      </div>
-    </div>
-  );
-}
+const TABS: { value: OrganizationStatus | 'ALL'; label: string }[] = [
+  { value: 'PENDING', label: 'Requests' },
+  { value: 'ACTIVE', label: 'Listed' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'SUSPENDED', label: 'Suspended' },
+  { value: 'ALL', label: 'All' },
+];
 
 export default function OrganizationsPage() {
-  const router = useRouter();
   const { user, isLoading: userLoading } = useUser();
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [tab, setTab] = useState<OrganizationStatus | 'ALL'>('PENDING');
+  const isPlatformAdmin = user?.isPlatformAdmin === true;
 
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-
-  const {
-    organizations,
-    total,
-    isLoading: orgsLoading,
-    error,
-  } = useOrganizations({
-    status:
-      statusFilter === 'all' ? undefined : (statusFilter as OrganizationStatus),
-    enabled: isSuperAdmin,
+  const { organizations, total, isLoading, error } = useOrganizations({
+    status: tab === 'ALL' ? undefined : tab,
+    enabled: isPlatformAdmin,
   });
 
-  if (userLoading) {
-    return <LoadingSkeleton />;
-  }
+  if (userLoading) return <Skeleton className="h-64 rounded-2xl" />;
 
-  // Show 403 for non-super admins
-  if (user?.role !== 'SUPER_ADMIN') {
-    return <ForbiddenPage />;
-  }
+  if (!isPlatformAdmin)
+    return (
+      <StatePanel kind="error" title="Platform admins only">
+        This console reviews requests to add institutions. Institution admins
+        manage their own people from the verification queue.
+      </StatePanel>
+    );
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Organizations</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Manage organization registrations and approvals
-          </p>
-        </div>
-        <div className="flex items-center gap-4">
-          <Select
-            value={statusFilter}
-            onValueChange={(value) => setStatusFilter(value as StatusFilter)}
+      <PageHeader
+        eyebrow={
+          <span className="flex items-center gap-1.5">
+            <Shield className="h-3.5 w-3.5" /> Platform admin
+          </span>
+        }
+        title="Institutions"
+        description="Universities, companies and research centres listed on CedarScholar. Approve a request only after checking that the institution exists and the requester works there."
+      />
+
+      <div
+        role="tablist"
+        aria-label="Status"
+        className="flex w-fit flex-wrap rounded-full border border-border p-0.5"
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.value}
+            role="tab"
+            aria-selected={tab === t.value}
+            onClick={() => setTab(t.value)}
+            className={cn(
+              'rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
+              tab === t.value
+                ? 'bg-foreground text-background'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
           >
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Filter by status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              <SelectItem value="PENDING">Pending</SelectItem>
-              <SelectItem value="ACTIVE">Active</SelectItem>
-              <SelectItem value="REJECTED">Rejected</SelectItem>
-              <SelectItem value="SUSPENDED">Suspended</SelectItem>
-              <SelectItem value="INACTIVE">Inactive</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* Organizations Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-5 w-5" />
-            Organizations
-            {total !== undefined && (
-              <span className="text-sm font-normal text-gray-500">
-                ({total} total)
-              </span>
-            )}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {orgsLoading ? (
-            <div className="space-y-2">
-              {[...Array(5)].map((_, i) => (
-                <Skeleton key={i} className="h-14 w-full" />
-              ))}
-            </div>
-          ) : error ? (
-            <div className="py-10 text-center text-red-500">
-              Failed to load organizations
-            </div>
-          ) : !organizations?.length ? (
-            <div className="py-10 text-center text-gray-500">
-              No organizations found
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Organization</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created By</TableHead>
-                  <TableHead>Members</TableHead>
-                  <TableHead>Registered</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {organizations.map((org) => (
-                  <TableRow
-                    key={org.id}
-                    className="cursor-pointer"
-                    onClick={() => router.push(`/organizations/${org.id}`)}
-                  >
-                    <TableCell>
-                      <div>
-                        <div className="font-medium text-gray-900">
-                          {org.name}
-                        </div>
-                        {org.website && (
-                          <div className="text-sm text-gray-500">
-                            {org.website}
-                          </div>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={org.status} />
-                    </TableCell>
-                    <TableCell>
-                      <div>
-                        <div className="text-sm text-gray-900">
-                          {org.createdBy.name}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {org.createdBy.email}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-gray-600">
-                      {org._count.users}
-                    </TableCell>
-                    <TableCell className="text-gray-500 text-sm">
-                      {new Date(org.createdAt).toLocaleDateString()}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      {error ? (
+        <ErrorPanel error={error} />
+      ) : isLoading && !organizations ? (
+        <div className="space-y-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-16 rounded-2xl" />
+          ))}
+        </div>
+      ) : organizations?.length ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {total} {total === 1 ? 'institution' : 'institutions'}
+          </p>
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+            {organizations.map((org) => (
+              <li key={org.id}>
+                <Link
+                  href={`/organizations/${org.id}`}
+                  className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border font-mono text-[11px] font-semibold text-ink">
+                    {org.shortName.slice(0, 4)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-medium text-ink">
+                        {org.name}
+                      </span>
+                      <OrganizationStatusChip status={org.status} />
+                    </div>
+                    <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                      {organizationKindLabel[org.kind]}
+                      {org.city && ` · ${org.city}`}
+                      {org.parent && ` · under ${org.parent.shortName}`}
+                      {org.requestedBy
+                        ? ` · requested by ${org.requestedBy.name || org.requestedBy.email} on ${formatDate(org.createdAt)}`
+                        : ` · added ${formatDate(org.createdAt)}`}
+                    </p>
+                  </div>
+                  <dl className="hidden shrink-0 gap-5 text-right text-[13px] sm:flex">
+                    <div>
+                      <dt className="text-muted-foreground">People</dt>
+                      <dd className="font-medium tabular-nums">
+                        {org.counts.affiliations}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Units</dt>
+                      <dd className="font-medium tabular-nums">
+                        {org.counts.units}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Admins</dt>
+                      <dd className="font-medium tabular-nums">
+                        {org.counts.admins}
+                      </dd>
+                    </div>
+                  </dl>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <StatePanel
+          title={tab === 'PENDING' ? 'No requests waiting' : 'None here'}
+        >
+          {tab === 'PENDING'
+            ? 'When someone asks to add their institution, the request appears here.'
+            : 'No institution has this status.'}
+        </StatePanel>
+      )}
     </div>
   );
 }

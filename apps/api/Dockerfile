@@ -24,10 +24,19 @@ FROM builder AS migrate
 ENV DATABASE_URL=
 CMD ["sh", "-c", "npm run db:deploy && npm run db:seed"]
 
+# Production dependencies only. Cached until a package.json or the lockfile
+# changes, so a code change never reinstalls or re-chowns node_modules.
+FROM base AS prod-deps
+COPY --from=pruner /app/out/json/ .
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev
+
 FROM base AS runner
 ENV NODE_ENV=production
-COPY --from=builder /app ./
-RUN npm prune --omit=dev && chown -R node:node /app
+COPY --from=prod-deps --chown=node:node /app ./
+# Only the compiled output of the api and the workspace packages it imports
+COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=node:node /app/packages/database/dist ./packages/database/dist
+COPY --from=builder --chown=node:node /app/packages/contracts/dist ./packages/contracts/dist
 USER node
 EXPOSE 3001
 CMD ["node", "apps/api/dist/main.js"]
