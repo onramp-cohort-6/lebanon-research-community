@@ -2,15 +2,20 @@ name: bootcamp-starter
 
 # Ports are bound to 127.0.0.1 so these dev-only, weakly-authenticated services
 # are not reachable from other machines on the network.
+#
+# Default (`npm run services:init`): postgres, redis, mailpit for `npm run dev`.
+# Full stack in containers (`npm run docker:up`): adds migrate, api and web
+# through the `app` profile.
 services:
   postgres:
-    image: postgres:18
+    # Postgres 18 with the pgvector extension available (paper embeddings)
+    image: pgvector/pgvector:pg18
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: bootcamp_starter
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       # Postgres 18+ keeps its data in /var/lib/postgresql/<major>/docker, so the
       # volume has to be mounted one level up from where older images expected it.
@@ -24,7 +29,7 @@ services:
   redis:
     image: redis:8
     ports:
-      - "127.0.0.1:6380:6379"
+      - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -42,6 +47,74 @@ services:
       MP_MAX_MESSAGES: 5000
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+  # One-shot: apply migrations and seed, then exit 0
+  migrate:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/bootcamp_starter
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runner
+    init: true
+    environment:
+      # development keeps magic-link emails flowing to Mailpit (production disables it)
+      NODE_ENV: development
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/bootcamp_starter
+      REDIS_URL: redis://redis:6379
+      MAILPIT_URL: http://mailpit:8025
+      APP_URL: http://localhost:3000
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/ >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # The browser calls the API directly, so this is the host-side URL
+        NEXT_PUBLIC_API_URL: http://localhost:3001
+        NEXT_PUBLIC_API_MOCKS: "true"
+    init: true
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
 
 volumes:
   postgres_data:
