@@ -2,7 +2,7 @@
 
 Every page of the web app, taken on 2026-12-06 from the `web` container running on the mock API (`NEXT_PUBLIC_API_MOCKS=true`), signed in as the seeded member account. Desktop shots are 1440 px wide and show the whole page; mobile shots are 390 px wide at 2x.
 
-`/organizations` is the starter's super-admin page, so a regular member sees "Access Denied" there.
+`/organizations` is the starter's super-admin page, so the member account used for these shots sees "Access Denied" there. The same pages seen by each kind of user are under [By role](#by-role).
 
 | Page                                   | Path                       | Desktop                                   | Mobile                                  |
 | :------------------------------------- | :------------------------- | :---------------------------------------- | :-------------------------------------- |
@@ -116,3 +116,43 @@ Every page of the web app, taken on 2026-12-06 from the `web` container running 
 ## Page not found
 
 <img src="desktop/21-not-found.png" width="720" alt="Page not found, desktop"> <img src="mobile/21-not-found.png" width="195" alt="Page not found, mobile">
+
+## By role
+
+The seeded accounts, signed in one at a time. Desktop, 1440 px wide.
+
+| Account            | Who                                                                               |
+| :----------------- | :-------------------------------------------------------------------------------- |
+| Super admin        | `admin@bootcamp-starter.local`, platform role `SUPER_ADMIN`                       |
+| Organization admin | `admin@techcorp.example.com` (Sarah Chen), role `ORG_ADMIN` of TechCorp Solutions |
+| Member             | `member@techcorp.example.com` (Maya Member), role `MEMBER`                        |
+
+| Page                                  | What changes by role                                                    | Super admin                                    | Organization admin                           | Member                                    |
+| :------------------------------------ | :---------------------------------------------------------------------- | :--------------------------------------------- | :------------------------------------------- | :---------------------------------------- |
+| Account menu                          | The super admin also gets "Platform admin"                              | [view](roles/super-admin/01-account-menu.png)  | [view](roles/org-admin/01-account-menu.png)  | [view](roles/member/01-account-menu.png)  |
+| Organizations                         | Super admins only                                                       | [view](roles/super-admin/02-organizations.png) | [view](roles/org-admin/02-organizations.png) | [view](roles/member/02-organizations.png) |
+| One organization (TechCorp Solutions) | Super admins only                                                       | [view](roles/super-admin/03-organization.png)  | [view](roles/org-admin/03-organization.png)  | [view](roles/member/03-organization.png)  |
+| Settings                              | The same for everyone, with their own sign-in details                   | [view](roles/super-admin/04-settings.png)      | [view](roles/org-admin/04-settings.png)      | [view](roles/member/04-settings.png)      |
+| Verification queue                    | Mocked: every account sees AUB's queue until the API decides with a 403 | [view](roles/super-admin/05-verification.png)  | [view](roles/org-admin/05-verification.png)  | [view](roles/member/05-verification.png)  |
+
+The organizations pages come from the bootcamp starter and are not mocked: they call the real API, which allows only super admins. The organization admin and the member are refused there by design.
+
+### Account menu
+
+<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/01-account-menu.png" width="300" alt="Account menu, Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/01-account-menu.png" width="300" alt="Account menu, Organization admin"></td><td><b>Member</b><br><img src="roles/member/01-account-menu.png" width="300" alt="Account menu, Member"></td></tr></table>
+
+### Organizations
+
+<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/02-organizations.png" width="300" alt="Organizations, Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/02-organizations.png" width="300" alt="Organizations, Organization admin"></td><td><b>Member</b><br><img src="roles/member/02-organizations.png" width="300" alt="Organizations, Member"></td></tr></table>
+
+### One organization (TechCorp Solutions)
+
+<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/03-organization.png" width="300" alt="One organization (TechCorp Solutions), Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/03-organization.png" width="300" alt="One organization (TechCorp Solutions), Organization admin"></td><td><b>Member</b><br><img src="roles/member/03-organization.png" width="300" alt="One organization (TechCorp Solutions), Member"></td></tr></table>
+
+### Settings
+
+<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/04-settings.png" width="300" alt="Settings, Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/04-settings.png" width="300" alt="Settings, Organization admin"></td><td><b>Member</b><br><img src="roles/member/04-settings.png" width="300" alt="Settings, Member"></td></tr></table>
+
+### Verification queue
+
+<table><tr><td><b>Super admin</b><br><img src="roles/super-admin/05-verification.png" width="300" alt="Verification queue, Super admin"></td><td><b>Organization admin</b><br><img src="roles/org-admin/05-verification.png" width="300" alt="Verification queue, Organization admin"></td><td><b>Member</b><br><img src="roles/member/05-verification.png" width="300" alt="Verification queue, Member"></td></tr></table>
