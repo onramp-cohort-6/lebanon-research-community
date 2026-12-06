@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.7
 # Build from the repo root: docker build -f apps/web/Dockerfile .
 
-FROM node:24-alpine AS base
+# Pinned by digest too: a tag can move, a digest cannot (README, "Updating images")
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS base
 WORKDIR /app
 
 FROM base AS pruner

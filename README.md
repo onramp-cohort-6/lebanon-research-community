@@ -139,6 +139,16 @@ npm run db:migrate -- --name add_projects
 | `npm run db:reset`    | Delete **all** local data, re-apply migrations and seed                |
 | `npm run db:generate` | Regenerate the Prisma client                                           |
 
+Slow queries are found with `pg_stat_statements`, ranked by total time: see [docs/DATABASE_DESIGN.md §10](docs/DATABASE_DESIGN.md#finding-slow-queries).
+
+### Updating images
+
+Every image is pinned by tag **and** digest (`redis:8.12.1@sha256:…`), so a build never changes underneath you, but security fixes do not arrive by themselves either. Once a month, or for a security advisory:
+
+1. `docker pull <image>:<new tag>`, then read its digest with `docker image inspect -f '{{index .RepoDigests 0}}' <image>:<new tag>`.
+2. Replace tag and digest in `docker-compose.yml` (services) or the two Dockerfiles (`node`, keep it in step with `.nvmrc`).
+3. Run `npm run docker:up` and the quality gates, then open a PR with only that change.
+
 ## Troubleshooting
 
 When something looks off, run `npm run setup` again first. It fixes most of these.
