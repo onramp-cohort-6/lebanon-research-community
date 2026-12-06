@@ -1,0 +1,12 @@
+import { z } from 'zod';
+import { joinPolicySchema } from './join-policy.schema';
+
+// Query for GET /clubs
+export const clubListRequestSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  subtopic: z.string().optional(),
+  joinPolicy: joinPolicySchema.optional(),
+  sort: z.enum(['score', 'members', 'newest']).default('score'),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type ClubListRequest = z.input<typeof clubListRequestSchema>;
