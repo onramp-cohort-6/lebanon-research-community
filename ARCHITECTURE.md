@@ -95,3 +95,5 @@ An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official 
 - 2026-12-07 — The bucket stays private; `GET /files/:id/content` checks access and redirects to a 15-minute signed link — every read follows the same rules as the data that owns the file (post visibility, workspace membership).
 - 2026-12-07 — Abandoned uploads and unused avatars are deleted by an hourly BullMQ job scheduler instead of a bucket lifecycle rule — the job deletes the row and the object together, and works the same on RustFS and R2.
 - 2026-12-07 — No image resizing, malware scanning or CDN yet — each waits for its trigger, listed in `docs/DATABASE_DESIGN.md` §11.
+- 2026-12-07 — Every Docker service except the one-shot `migrate` uses `restart: unless-stopped`, and storage has a healthcheck the API waits on — after a Docker or machine restart the stack comes back by itself, and the API never starts before storage answers.
+- 2026-12-07 — Rate-limited requests answer 429 with a `Retry-After` header (a `TooManyRequestsException` plus a global filter), and the same seconds in the body — clients and proxies read the standard header; the web app shows the body's message.

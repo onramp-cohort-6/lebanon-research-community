@@ -104,11 +104,13 @@ describe('AuthService', () => {
         `magic-link:email:${user.email}`,
         3,
         900,
+        expect.stringContaining('sign-in'),
       );
       expect(rateLimit.consume).toHaveBeenCalledWith(
         'magic-link:ip:10.0.0.1',
         20,
         3600,
+        expect.stringContaining('sign-in'),
       );
     });
 

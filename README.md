@@ -81,15 +81,15 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 
 ## Everyday commands
 
-| Command                         | What it does                                              |
-| ------------------------------- | --------------------------------------------------------- |
-| `npm run dev`                   | Run web + api with hot reload (`Ctrl+C` to stop)          |
-| `npm run services:init`         | Start Postgres, Redis, Mailpit and storage (after reboot) |
-| `npm run services:stop`         | Stop them, keeping your data                              |
-| `npm run setup`                 | Re-run after pulling changes that touch deps or database  |
-| `npm run format`                | Format code                                               |
-| `npm run lint:fix`              | Auto-fix API lint issues                                  |
-| `npm test` / `npm run test:e2e` | Unit tests / API e2e tests (e2e needs the services)       |
+| Command                         | What it does                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `npm run dev`                   | Run web + api with hot reload (`Ctrl+C` to stop)                                                |
+| `npm run services:init`         | Start Postgres, Redis, Mailpit and storage. They then restart with Docker until `services:stop` |
+| `npm run services:stop`         | Stop them, keeping your data                                                                    |
+| `npm run setup`                 | Re-run after pulling changes that touch deps or database                                        |
+| `npm run format`                | Format code                                                                                     |
+| `npm run lint:fix`              | Auto-fix API lint issues                                                                        |
+| `npm test` / `npm run test:e2e` | Unit tests / API e2e tests (e2e needs the services)                                             |
 
 ## Monorepo layout
 

@@ -89,6 +89,7 @@ describe('FilesService', () => {
         'uploads:user:user-1',
         30,
         3600,
+        expect.any(String),
       );
     });
 

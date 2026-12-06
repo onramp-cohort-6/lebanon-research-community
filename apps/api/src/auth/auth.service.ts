@@ -15,6 +15,8 @@ const MAGIC_LINK_EXPIRY_MINUTES = 15;
 // caller are limited: a stranger cannot flood someone's inbox or our mailer.
 const LIMIT_PER_EMAIL = { limit: 3, windowSeconds: 15 * 60 };
 const LIMIT_PER_IP = { limit: 20, windowSeconds: 60 * 60 };
+const TOO_MANY_SIGN_INS =
+  'Too many sign-in requests. Try again in a few minutes.';
 
 @Injectable()
 export class AuthService {
@@ -42,12 +44,14 @@ export class AuthService {
       `magic-link:email:${email}`,
       LIMIT_PER_EMAIL.limit,
       LIMIT_PER_EMAIL.windowSeconds,
+      TOO_MANY_SIGN_INS,
     );
     if (ip) {
       await this.rateLimit.consume(
         `magic-link:ip:${ip}`,
         LIMIT_PER_IP.limit,
         LIMIT_PER_IP.windowSeconds,
+        TOO_MANY_SIGN_INS,
       );
     }
 

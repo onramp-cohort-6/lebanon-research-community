@@ -1177,7 +1177,7 @@ Reading goes through `GET /files/:id/content`: the API checks who may read the f
 | `POST_ATTACHMENT` | JPEG, PNG, WebP, PDF | 20 MB | Today the owner; with posts: anyone who can read the post (public, or club members) | `post_attachment` (up to 4 per post) |
 | `PAPER_PDF`       | PDF                  | 50 MB | Today the owner; with workspaces: members of `stored_file.workspace_id`             | `workspace_paper.pdf_file_id`        |
 
-The limits live in `packages/contracts` (`fileRules`): the web app checks them before uploading, the API enforces them. Each user may request 30 uploads per hour (Redis, the same `RateLimitService` as sign-in links); a request over the limit gets 429. SVG and HTML are never accepted, because a browser runs scripts inside them.
+The limits live in `packages/contracts` (`fileRules`): the web app checks them before uploading, the API enforces them. Each user may request 30 uploads per hour (Redis, the same `RateLimitService` as sign-in links); a request over the limit gets 429 with a `Retry-After` header. SVG and HTML are never accepted, because a browser runs scripts inside them.
 
 ### Tables
 

@@ -1,4 +1,4 @@
-import { HttpException } from '@nestjs/common';
+import { TooManyRequestsException } from '../common/exceptions';
 import type Redis from 'ioredis';
 import { RateLimitService } from './rate-limit.service';
 
@@ -32,10 +32,8 @@ describe('RateLimitService', () => {
     ]);
 
     const error = await service.consume('k', 3, 900).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(HttpException);
-    expect((error as HttpException).getStatus()).toBe(429);
-    expect((error as HttpException).getResponse()).toMatchObject({
-      retryAfterSeconds: 120,
-    });
+    expect(error).toBeInstanceOf(TooManyRequestsException);
+    expect((error as TooManyRequestsException).getStatus()).toBe(429);
+    expect((error as TooManyRequestsException).retryAfterSeconds).toBe(120);
   });
 });

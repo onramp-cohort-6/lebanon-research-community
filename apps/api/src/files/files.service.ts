@@ -78,6 +78,7 @@ export class FilesService {
       `uploads:user:${ownerId}`,
       UPLOADS_PER_HOUR,
       3600,
+      'You have uploaded a lot of files in the last hour. Try again later.',
     );
 
     const objectKey = `${KEY_PREFIX[body.purpose]}/${randomUUID()}${EXTENSION[body.contentType]}`;
