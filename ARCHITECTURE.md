@@ -13,9 +13,9 @@ The product, the tenant model and the privacy rules are described in [`PROJECT_C
 | `api`      | `apps/api/Dockerfile`, NestJS (`app` profile)             | 3001        |
 | `web`      | `apps/web/Dockerfile`, Next.js standalone (`app` profile) | 3000        |
 
-## Organizations and units
+## Organization tree
 
-Organizations (universities, companies, research centres) are public identities, not tenants. Their faculties, schools, departments and divisions are `OrganizationUnit` rows: parts of one organization that nest up to four levels. An organization admin can be scoped to a unit, and the scope covers everything below it. Units can post, verify achievements and house labs. Full rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §8.
+Organizations (universities, companies, research centres) are public identities, not tenants. They form a tree in one self-referencing `Organization` table. A child flagged `isPartOfParent` (a faculty, school, department or division) is part of its parent and is shown with it, as in "Dept. of Computer Science · FAS · AUB". A child without the flag is an organization in its own right under another, such as a subsidiary. An admin manages their node and every part below it; the walk stops at a node that is its own organization. Any node can post, verify achievements and house labs. Full rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §8.
 
 ## MCP server (planned, stretch)
 
@@ -49,12 +49,11 @@ An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official 
 - 2026-12-06 — CV text for achievement extraction is processed in memory and never stored; extracted rows are marked `source = AI_EXTRACTED` — the most personal input in the product leaves no copy.
 - 2026-12-06 — The verification queue is its own page (`/verification`), shown only to institution admins and decided by a 403 from `GET /achievements/verification-queue` — it is a separate job from keeping your own ledger, and a 403 keeps the rule ("only an admin of the named institution verifies") in the API rather than in the UI.
 - 2026-12-06 — The queue lists waiting entries oldest first and keeps a Verified/Rejected history with who decided — first-come order is fair to researchers, and named decisions make verification accountable.
-- 2026-12-06 — Faculties, schools, departments and divisions are nested `OrganizationUnit`s (`parentId`, max depth 3), not child organizations — a unit has no identity outside its organization, and one organization stays the single body people search, follow and get verified by.
-- 2026-12-06 — Unit references are composite foreign keys `(unitId, organizationId)` — the database itself stops a unit of one organization being attached to another.
-- 2026-12-06 — `OrganizationAdmin.unitId` scopes an admin to a unit and everything below it; null means the whole organization — a faculty can run its own posts and verification without university-wide rights.
-- 2026-12-06 — Unit trees use `parentId` and recursive SQL, no closure table or `ltree` — trees are at most four levels and tens of rows; trigger to revisit: subtree queries showing in slow-query logs.
-- 2026-12-06 — No parent/child link between organizations — trigger to add `Organization.parentId`: a real case of separately accredited bodies that belong together.
 - 2026-12-06 — The MCP server is a module in the API, not a separate service — tools reuse the REST services and their tenant filters, and the stateless API already scales.
 - 2026-12-06 — MCP sign-in is OAuth with PKCE; authorization codes live in Redis for 60 seconds and tokens are stored only as SHA-256 hashes in `private.McpToken` — no API keys in assistant config files, and a database leak exposes no usable token.
 - 2026-12-06 — A lab admin blocks external AI tools with `Workspace.externalAiBlocked`, replacing `McpWorkspaceGrant.blockedByAdmin` — one switch per workspace instead of editing every member's grant, and a block always wins over a grant.
 - 2026-12-06 — MCP tool calls write `AuditLog` rows with ids, tool, status and duration, never arguments or results — calls are traceable without copying private research text into logs.
+- 2026-12-06 — Organizations form one tree (`Organization.parentId`, max depth 5), and the spec's `OrganizationUnit` table is folded into it — one table and one rule set cover every level, and any node can post, verify and house labs.
+- 2026-12-06 — `isPartOfParent` marks faculties, schools, departments and divisions as parts of their parent rather than separate organizations — they are shown with their parent's name, listed on its page, and managed by its admins; nodes without the flag (subsidiaries) keep their own identity and admins.
+- 2026-12-06 — Admin rights flow down through part-of links only and stop at a node that is its own organization — a university admin manages its faculties, but a holding company's admin does not run its subsidiaries.
+- 2026-12-06 — The tree uses `parentId` and recursive SQL, no closure table or `ltree` — at most six levels and tens of nodes per organization; trigger to revisit: subtree queries showing in slow-query logs.
