@@ -2,7 +2,7 @@
 
 This extends the data model in `PROJECT_CONTEXT.md` §6 (42 tables) with the tables and columns the current frontend relies on. Every shape referenced here already exists as a Zod schema in `packages/contracts`, and every endpoint already has a mock in `apps/web/lib/mock-api/`. Nothing is migrated yet: this is the plan the backend implements against. Read `docs/schema-review.md` first; its rules (scoped repositories, `workspaceId` on every private table, raw SQL for pgvector and partial indexes) apply to everything below.
 
-**Totals:** 42 tables in the spec, plus 7 new ones, for 49. Nine spec tables get new columns.
+**Totals:** 42 tables in the spec, plus 8 new ones, for 50. Fifteen spec tables get new columns or constraints. Organization units and their hierarchy are in §8; the MCP server plan is in §9.
 
 ## 1. How AI output is stored
 
@@ -76,38 +76,44 @@ Indexes: `(workspaceId, createdAt)` for the monthly meter, `(userId, createdAt)`
 
 ## 3. Changes to spec tables
 
-| Table                    | Change                                                                                                                                                      | Why                                                                                                                                                                                                                                 |
-| :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Paper` (public catalog) | Add `takeaway` text, `citationCount` int (nullable), and `embedding vector(1024)` with an HNSW cosine index                                                 | Plain-words search, similar papers and recommendations run on the public catalog. They use one abstract-level vector per paper, never the private `PaperChunk` rows.                                                                |
-| `ResearcherProfile`      | Add `embedding vector(1024)` with an HNSW index                                                                                                             | Collaborator matching. Built from interests and verified achievements only.                                                                                                                                                         |
-| `Workspace`              | Add `aiMonthlyLimit` int, default 1000                                                                                                                      | The club quota shown in the usage meter. Hourly per-member limits stay in Redis, as the spec says.                                                                                                                                  |
-| `PaperChat`              | Add `scope` (`PAPER`, `LIBRARY`); `workspacePaperId` becomes nullable; `CHECK (scope = 'PAPER') = (workspacePaperId IS NOT NULL)`                           | "Ask the library" is a chat across all of a club's papers, not just one.                                                                                                                                                            |
-| `ChatCitation`           | Add `workspacePaperId`                                                                                                                                      | In a library chat, the citations in one answer can point at different papers.                                                                                                                                                       |
-| `ChatMessage`            | Add `grounded` boolean                                                                                                                                      | Records answers where no passage was close enough. The UI labels these "No source found".                                                                                                                                           |
-| `Post`                   | Add `aiAssisted` boolean                                                                                                                                    | Records when the author used AI writing help.                                                                                                                                                                                       |
-| `Achievement`            | Add `source` (`MANUAL`, `AI_EXTRACTED`), `submittedAt`, `reviewedById` (FK → User, SetNull) and `reviewedAt`; index `(organizationId, status, submittedAt)` | `source` records entries filled from a CV; **the pasted CV text is never stored.** The review columns power the verification queue (oldest first) and its history (who decided, when). Each decision also writes an `AuditLog` row. |
-| `Collection`             | Partial unique index `(userId) WHERE isDefault`                                                                                                             | One default "Reading list" per user.                                                                                                                                                                                                |
+| Table                    | Change                                                                                                                                                                                                     | Why                                                                                                                                                                                                                                 |
+| :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Paper` (public catalog) | Add `takeaway` text, `citationCount` int (nullable), and `embedding vector(1024)` with an HNSW cosine index                                                                                                | Plain-words search, similar papers and recommendations run on the public catalog. They use one abstract-level vector per paper, never the private `PaperChunk` rows.                                                                |
+| `ResearcherProfile`      | Add `embedding vector(1024)` with an HNSW index                                                                                                                                                            | Collaborator matching. Built from interests and verified achievements only.                                                                                                                                                         |
+| `Workspace`              | Add `aiMonthlyLimit` int, default 1000; `unitId` (nullable, same organization as `organizationId`); `externalAiBlocked` boolean, default false                                                             | The club quota shown in the usage meter (hourly per-member limits stay in Redis). A lab can sit in a faculty or department (§8). A lab admin blocks MCP clients for the whole workspace with one flag (§9).                         |
+| `PaperChat`              | Add `scope` (`PAPER`, `LIBRARY`); `workspacePaperId` becomes nullable; `CHECK (scope = 'PAPER') = (workspacePaperId IS NOT NULL)`                                                                          | "Ask the library" is a chat across all of a club's papers, not just one.                                                                                                                                                            |
+| `ChatCitation`           | Add `workspacePaperId`                                                                                                                                                                                     | In a library chat, the citations in one answer can point at different papers.                                                                                                                                                       |
+| `ChatMessage`            | Add `grounded` boolean                                                                                                                                                                                     | Records answers where no passage was close enough. The UI labels these "No source found".                                                                                                                                           |
+| `Post`                   | Add `aiAssisted` boolean; `authorUnitId` (nullable, requires `authorOrganizationId`, same organization)                                                                                                    | Records when the author used AI writing help. A faculty or department posts as itself, shown as "Faculty of Arts and Sciences · AUB" (§8).                                                                                          |
+| `Achievement`            | Add `source` (`MANUAL`, `AI_EXTRACTED`), `submittedAt`, `reviewedById` (FK → User, SetNull), `reviewedAt` and `unitId` (nullable, the unit asked to verify); index `(organizationId, status, submittedAt)` | `source` records entries filled from a CV; **the pasted CV text is never stored.** The review columns power the verification queue (oldest first) and its history (who decided, when). Each decision also writes an `AuditLog` row. |
+| `Collection`             | Partial unique index `(userId) WHERE isDefault`                                                                                                                                                            | One default "Reading list" per user.                                                                                                                                                                                                |
+| `OrganizationUnit`       | Add `parentId` (self FK, nullable), `kind`, `shortName`, `depth`; `UNIQUE (id, organizationId)`; parent must be in the same organization                                                                   | Faculties and departments are parts of one organization, not organizations of their own, and they nest (§8).                                                                                                                        |
+| `OrganizationAdmin`      | Add `unitId` (nullable: null means the whole organization); surrogate `id` PK; `UNIQUE NULLS NOT DISTINCT (organizationId, userId, unitId)`                                                                | A dean's office can administer its faculty without administering the university (§8).                                                                                                                                               |
+| `Affiliation`            | `unitId` gets a composite FK `(unitId, organizationId)`                                                                                                                                                    | A researcher's unit must belong to the organization of the same affiliation.                                                                                                                                                        |
+| `McpClient`              | Add `oauthClientId` (unique), `redirectUris` text[], `lastUsedAt`                                                                                                                                          | The OAuth registration of a connected assistant (§9).                                                                                                                                                                               |
+| `McpWorkspaceGrant`      | Drop `blockedByAdmin`                                                                                                                                                                                      | Replaced by `Workspace.externalAiBlocked`: a lab admin should not have to edit every member's grant.                                                                                                                                |
+| `AuditLog`               | Add `mcpClientId` (nullable, SetNull)                                                                                                                                                                      | Records which assistant made a tool call.                                                                                                                                                                                           |
 
 ## 4. Endpoint to table map
 
 AI endpoints, plus the verification queue that needed new columns.
 
-| Endpoint (mocked today)                  | Contract                                | Reads                                                                                                                        | Writes                                                                                                |
-| :--------------------------------------- | :-------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
-| `GET /papers/:id/ai/:mode`               | `paper-summary.response`                | `PublicPaperSummary`                                                                                                         | `PublicPaperSummary` on a cache miss, `AiRun`                                                         |
-| `GET /papers/:id/ai/terms`               | `key-term-list.response`                | `PublicPaperSummary` (kind `KEY_TERMS`)                                                                                      | as above                                                                                              |
-| `POST /papers/semantic-search`           | `paper-semantic-search.*`               | `Paper.embedding`                                                                                                            | `AiRun` (embedding call)                                                                              |
-| `GET /me/digest`                         | `feed-digest.response`                  | `FeedDigest`                                                                                                                 | (job) `FeedDigest`, `AiRun`                                                                           |
-| `GET /me/recommendations`                | `recommendation-list.response`          | `Recommendation`, `Paper`                                                                                                    | (job) `Recommendation`                                                                                |
-| `GET /me/collaborators`                  | `collaborator-suggestion-list.response` | `CollaboratorSuggestion`, `ResearcherProfile`                                                                                | (job) `CollaboratorSuggestion`                                                                        |
-| `POST /ai/post-assist`                   | `post-assist.*`                         | `Paper` (FROM_PAPER only)                                                                                                    | `AiRun`                                                                                               |
-| `POST /ai/post-tags`                     | `post-tag-suggestion.*`                 | `Topic`                                                                                                                      | `AiRun`                                                                                               |
-| `GET /workspaces/:id/sessions/:sid/prep` | `session-prep.response`                 | `SessionPrep`, `ClubSession`, `PaperChunk`                                                                                   | `SessionPrep`, `AiRun`                                                                                |
-| `POST /workspaces/:id/ask`               | `library-ask.*`                         | `PaperChunk` (filtered by `workspaceId`)                                                                                     | `PaperChat`, `ChatMessage`, `ChatCitation`, `AiRun`                                                   |
-| `GET /workspaces/:id/ai/usage`           | `ai-usage.response`                     | `AiRun`, `Workspace.aiMonthlyLimit`                                                                                          | —                                                                                                     |
-| `GET /achievements/verification-queue`   | `verification-queue.*`                  | `Achievement` filtered by an `organizationId` the caller holds in `OrganizationAdmin` (403 otherwise), `User`, `Affiliation` | —                                                                                                     |
-| `PATCH /achievements/:id/review`         | `achievement-review.request`            | `OrganizationAdmin`, `Achievement`                                                                                           | `Achievement` (status, `reviewedById`, `reviewedAt`, reason), `AuditLog`, `Notification` to the owner |
-| `POST /me/achievements/extract`          | `achievement-extract.*`                 | —                                                                                                                            | `AiRun` only                                                                                          |
+| Endpoint (mocked today)                  | Contract                                | Reads                                                                                                                                                | Writes                                                                                                |
+| :--------------------------------------- | :-------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
+| `GET /papers/:id/ai/:mode`               | `paper-summary.response`                | `PublicPaperSummary`                                                                                                                                 | `PublicPaperSummary` on a cache miss, `AiRun`                                                         |
+| `GET /papers/:id/ai/terms`               | `key-term-list.response`                | `PublicPaperSummary` (kind `KEY_TERMS`)                                                                                                              | as above                                                                                              |
+| `POST /papers/semantic-search`           | `paper-semantic-search.*`               | `Paper.embedding`                                                                                                                                    | `AiRun` (embedding call)                                                                              |
+| `GET /me/digest`                         | `feed-digest.response`                  | `FeedDigest`                                                                                                                                         | (job) `FeedDigest`, `AiRun`                                                                           |
+| `GET /me/recommendations`                | `recommendation-list.response`          | `Recommendation`, `Paper`                                                                                                                            | (job) `Recommendation`                                                                                |
+| `GET /me/collaborators`                  | `collaborator-suggestion-list.response` | `CollaboratorSuggestion`, `ResearcherProfile`                                                                                                        | (job) `CollaboratorSuggestion`                                                                        |
+| `POST /ai/post-assist`                   | `post-assist.*`                         | `Paper` (FROM_PAPER only)                                                                                                                            | `AiRun`                                                                                               |
+| `POST /ai/post-tags`                     | `post-tag-suggestion.*`                 | `Topic`                                                                                                                                              | `AiRun`                                                                                               |
+| `GET /workspaces/:id/sessions/:sid/prep` | `session-prep.response`                 | `SessionPrep`, `ClubSession`, `PaperChunk`                                                                                                           | `SessionPrep`, `AiRun`                                                                                |
+| `POST /workspaces/:id/ask`               | `library-ask.*`                         | `PaperChunk` (filtered by `workspaceId`)                                                                                                             | `PaperChat`, `ChatMessage`, `ChatCitation`, `AiRun`                                                   |
+| `GET /workspaces/:id/ai/usage`           | `ai-usage.response`                     | `AiRun`, `Workspace.aiMonthlyLimit`                                                                                                                  | —                                                                                                     |
+| `GET /achievements/verification-queue`   | `verification-queue.*`                  | `Achievement` in the units the caller administers, or the whole organization for an organization-wide admin (403 if none; §8), `User`, `Affiliation` | —                                                                                                     |
+| `PATCH /achievements/:id/review`         | `achievement-review.request`            | `OrganizationAdmin`, `Achievement`                                                                                                                   | `Achievement` (status, `reviewedById`, `reviewedAt`, reason), `AuditLog`, `Notification` to the owner |
+| `POST /me/achievements/extract`          | `achievement-extract.*`                 | —                                                                                                                                                    | `AiRun` only                                                                                          |
 
 ## 5. Privacy rules that are specific to AI
 
@@ -264,7 +270,7 @@ Some columns typed as `String` above (`kind`, `source`) should become Prisma enu
 
 ## 7. ER diagrams
 
-All 49 tables, split into four views so each one stays readable. A table that appears in two views (for example `User` or `Paper`) is the same table; only its key columns are repeated. Columns marked `FK` that point at a table drawn in another view are labelled with that table's name.
+All 50 tables, split into four views so each one stays readable. A table that appears in two views (for example `User` or `Paper`) is the same table; only its key columns are repeated. Columns marked `FK` that point at a table drawn in another view are labelled with that table's name.
 
 Notation: `||--o{` is one-to-many, `||--o|` is one-to-zero-or-one, `}o--o{` is many-to-many through a join table. Tables new in this document are tagged `NEW` in their first column comment.
 
@@ -278,9 +284,12 @@ erDiagram
   User ||--o{ Affiliation : "holds"
   Organization ||--o{ Affiliation : "employs"
   Organization ||--o{ OrganizationUnit : "contains"
+  OrganizationUnit |o--o{ OrganizationUnit : "parent of"
   OrganizationUnit |o--o{ Affiliation : "in unit"
   User ||--o{ OrganizationAdmin : "administers via"
   Organization ||--o{ OrganizationAdmin : "has admins"
+  OrganizationUnit |o--o{ OrganizationAdmin : "scoped to"
+  OrganizationUnit |o--o{ Achievement : "asked to verify"
   User ||--o{ Connection : "requests"
   User ||--o{ Connection : "receives"
   User ||--o{ ResearcherInterest : "lists"
@@ -312,7 +321,7 @@ erDiagram
     uuid id PK
     uuid userId FK
     uuid organizationId FK
-    uuid unitId FK "nullable"
+    uuid unitId FK "nullable, deepest unit, same organization"
     bool isPrimary "one primary per user"
   }
   Organization {
@@ -324,11 +333,17 @@ erDiagram
   OrganizationUnit {
     uuid id PK
     uuid organizationId FK
-    text name "faculty or department"
+    uuid parentId FK "NEW column: null = directly under the organization"
+    text kind "NEW column: FACULTY, SCHOOL, DEPARTMENT, DIVISION, CENTRE, OTHER"
+    text name
+    text shortName "NEW column"
+    smallint depth "NEW column: 0 to 3"
   }
   OrganizationAdmin {
-    uuid organizationId PK "FK Organization"
-    uuid userId PK "FK User"
+    uuid id PK "NEW surrogate key"
+    uuid organizationId FK
+    uuid userId FK
+    uuid unitId FK "NEW column: null = whole organization"
   }
   Connection {
     uuid id PK
@@ -354,6 +369,7 @@ erDiagram
     uuid id PK
     uuid userId FK
     uuid organizationId FK "nullable: self-reported"
+    uuid unitId FK "NEW column: nullable, unit asked to verify"
     text type
     text title
     int year
@@ -381,6 +397,7 @@ Every table here except `Paper`, `PaperAuthor` and `PaperSubtopic` is tenant dat
 ```mermaid
 erDiagram
   Organization |o--o{ Workspace : "owns (labs)"
+  OrganizationUnit |o--o{ Workspace : "houses (labs)"
   Workspace ||--o{ Membership : "has"
   User ||--o{ Membership : "joins"
   Workspace ||--o{ JoinRequest : "receives"
@@ -409,8 +426,10 @@ erDiagram
     text kind "PERSONAL, CLUB, LAB"
     text joinPolicy "OPEN, REQUEST, INVITE"
     uuid organizationId FK "required when LAB"
+    uuid unitId FK "NEW column: nullable, same organization"
     text city
     int aiMonthlyLimit "NEW column"
+    bool externalAiBlocked "NEW column: blocks MCP clients"
   }
   Membership {
     uuid workspaceId PK "FK Workspace"
@@ -516,6 +535,7 @@ erDiagram
 erDiagram
   User |o--o{ Post : "writes"
   Organization |o--o{ Post : "writes"
+  OrganizationUnit |o--o{ Post : "writes as unit"
   Workspace |o--o{ Post : "club-only posts"
   Post ||--o{ PostComment : "has"
   PostComment |o--o{ PostComment : "replies (one level)"
@@ -539,6 +559,7 @@ erDiagram
     uuid id PK
     uuid authorUserId FK "one of user or organization"
     uuid authorOrganizationId FK
+    uuid authorUnitId FK "NEW column: nullable, same organization"
     text category
     text visibility "PUBLIC, WORKSPACE"
     uuid workspaceId FK "required when WORKSPACE"
@@ -593,8 +614,9 @@ erDiagram
     uuid id PK
     uuid actorId FK
     uuid workspaceId FK "nullable"
-    text action "e.g. ACHIEVEMENT_VERIFIED"
-    jsonb detail
+    uuid mcpClientId FK "NEW column: nullable"
+    text action "e.g. ACHIEVEMENT_VERIFIED, MCP_TOOL_CALL"
+    jsonb detail "ids and counts only, never content"
   }
 ```
 
@@ -619,6 +641,7 @@ erDiagram
   Workspace |o--o{ AiRun : "billed to"
   User ||--o{ McpClient : "connects"
   McpClient ||--o{ McpToolSetting : "configures"
+  McpClient ||--o{ McpToken : "holds"
   McpClient ||--o{ McpWorkspaceGrant : "granted"
   Workspace ||--o{ McpWorkspaceGrant : "allows"
 
@@ -693,6 +716,18 @@ erDiagram
     uuid id PK
     uuid userId FK
     text name
+    text oauthClientId UK "NEW column"
+    text redirectUris "NEW column: array"
+    timestamptz lastUsedAt "NEW column"
+    timestamptz revokedAt
+  }
+  McpToken {
+    uuid id PK "NEW"
+    uuid clientId FK
+    text kind "ACCESS, REFRESH"
+    text tokenHash UK "SHA-256, never the token"
+    text scopes "array"
+    timestamptz expiresAt
     timestamptz revokedAt
   }
   McpToolSetting {
@@ -703,6 +738,229 @@ erDiagram
   McpWorkspaceGrant {
     uuid clientId PK "FK McpClient"
     uuid workspaceId PK "FK Workspace"
-    bool blockedByAdmin
   }
 ```
+
+## 8. Organizations and their units
+
+An **Organization** is the institution people recognise: a university, company, research centre, NGO or government body. Its faculties, schools, departments and divisions are **units**: parts of that one organization, never organizations of their own. Units nest, so each organization has its own tree.
+
+```
+AUB (Organization, kind UNIVERSITY)
+├── Faculty of Arts and Sciences      (unit, FACULTY, depth 0)
+│   ├── Dept. of Computer Science     (unit, DEPARTMENT, depth 1)
+│   └── Dept. of Physics              (unit, DEPARTMENT, depth 1)
+└── Faculty of Medicine               (unit, FACULTY, depth 0)
+
+Cedar Analytics (Organization, kind COMPANY, example)
+└── Research and Development          (unit, DIVISION, depth 0)
+    └── Quant Research                (unit, DEPARTMENT, depth 1)
+```
+
+**Why units and not child organizations:** a faculty has no identity outside its university. It is always shown with it ("Dept. of Computer Science · AUB"), it is found through it, and the university stays the single body that researchers, search and following point to. Units also cannot be created on their own; they are added by the organization's admins.
+
+### What a unit can do
+
+| Need                    | How                                                                                                                                                                             |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Post as a faculty       | `Post.authorOrganizationId` = AUB and `Post.authorUnitId` = the faculty. The card reads "Faculty of Arts and Sciences · AUB".                                                   |
+| Faculty or dept. admins | An `OrganizationAdmin` row with `unitId` set. A row with `unitId = null` is an organization-wide admin.                                                                         |
+| Verify achievements     | A researcher can ask a unit to verify (`Achievement.unitId`). The mark reads "Verified by Dept. of Computer Science, AUB". The organization stays `Achievement.organizationId`. |
+| Affiliation             | `Affiliation.unitId` points at the deepest unit that applies. "Everyone at AUB" is still `organizationId = AUB`; "everyone in FAS" is the FAS subtree.                          |
+| Labs                    | A `LAB` workspace keeps `organizationId` and may set `unitId` ("AUB AI & Data Science Lab", in Computer Science).                                                               |
+
+### The admin rule
+
+An admin's scope covers their unit **and every unit below it**. An organization-wide admin covers the whole tree. So:
+
+- An AUB-wide admin can post as AUB or as any faculty or department, verify anything sent to AUB, and add or rename units anywhere.
+- An FAS admin can post as FAS, Computer Science or Physics, verify entries sent to any of them, and add units under FAS. They cannot post as AUB or act for the Faculty of Medicine.
+- The verification queue shows each admin the entries inside their scope. An entry sent to AUB with no unit is seen by organization-wide admins only.
+
+### Integrity rules
+
+- **Same organization.** `OrganizationUnit` has `UNIQUE (id, organizationId)`. Every reference to a unit (`parentId`, `Affiliation.unitId`, `OrganizationAdmin.unitId`, `Post.authorUnitId`, `Achievement.unitId`, `Workspace.unitId`) is a composite foreign key `(unitId, organizationId) → OrganizationUnit (id, organizationId)`. A unit of LAU can never be attached to AUB, even through a bug.
+- **Depth.** `CHECK (depth BETWEEN 0 AND 3)`: up to four levels of units under an organization. The service sets `depth = parent.depth + 1`.
+- **No cycles.** Moving a unit runs in one transaction: lock the unit (`SELECT … FOR UPDATE`), check that the new parent is not inside its own subtree, then update `parentId` and the subtree's `depth`.
+- **Unique names among siblings:** `UNIQUE NULLS NOT DISTINCT (organizationId, parentId, name)` (Postgres 15 and later).
+- **Deleting.** `onDelete: Restrict` everywhere a unit is referenced. A unit with child units, people, posts or labs is moved or renamed, not deleted.
+
+### Queries
+
+Trees are shallow (four levels at most, tens of units per organization), so plain recursive SQL is enough; no closure table or `ltree`.
+
+```sql
+-- The units an admin covers: their unit and everything below it
+WITH RECURSIVE scope AS (
+  SELECT id FROM organization_unit
+  WHERE id = $unitId AND organization_id = $orgId
+  UNION ALL
+  SELECT u.id FROM organization_unit u
+  JOIN scope s ON u.parent_id = s.id
+  WHERE u.organization_id = $orgId
+)
+SELECT id FROM scope;
+```
+
+The reverse check ("may this user post as this unit?") walks up from the unit through `parentId` and looks for an `OrganizationAdmin` row on any ancestor, or an organization-wide row. Index: `(organizationId, parentId)` on `OrganizationUnit`, `(userId)` on `OrganizationAdmin`.
+
+### Endpoints and contracts (not built yet)
+
+| Endpoint                                  | Who                       | Does                                                   |
+| :---------------------------------------- | :------------------------ | :----------------------------------------------------- |
+| `GET /organizations/:id/units`            | Anyone                    | The unit tree, as a flat list with `parentId`          |
+| `POST /organizations/:id/units`           | Admin covering the parent | Adds a unit                                            |
+| `PATCH /organizations/:id/units/:unitId`  | Admin covering the unit   | Renames, or moves it under another unit it also covers |
+| `DELETE /organizations/:id/units/:unitId` | Admin covering the unit   | Only when nothing references it                        |
+| `PUT /organizations/:id/admins`           | Organization-wide admin   | Grants or removes admins, with an optional `unitId`    |
+
+Contract changes, when built: a new `organization-unit.response` (`id`, `parentId`, `kind`, `name`, `shortName`); `unit: { id, name, shortName } | null` on the organization variant of `PostAuthor`, on achievement institutions and on affiliations; an optional `unitId` on `post-create.request` and `achievement-create.request`. The frontend does not show units yet.
+
+### Hierarchy between organizations
+
+Not modelled: two organizations are never parent and child. **Trigger to add it:** a real case of independent bodies that each need their own identity but belong together (a university system with separately accredited campuses, a holding company with subsidiaries). The change then is `Organization.parentId` with the same integrity rules, and units stay as they are.
+
+### Prisma draft
+
+```prisma
+enum OrganizationUnitKind {
+  FACULTY
+  SCHOOL
+  DEPARTMENT
+  DIVISION
+  CENTRE
+  OTHER
+
+  @@schema("public")
+}
+
+model OrganizationUnit {
+  id             String               @id @default(uuid())
+  organizationId String
+  parentId       String?
+  kind           OrganizationUnitKind
+  name           String
+  shortName      String?
+  depth          Int                  @db.SmallInt // CHECK 0..3, in the migration
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  parent       OrganizationUnit?  @relation("UnitTree", fields: [parentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  children     OrganizationUnit[] @relation("UnitTree")
+
+  @@unique([id, organizationId]) // target of every composite FK
+  @@index([organizationId, parentId])
+  @@schema("public")
+}
+
+model OrganizationAdmin {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  unitId         String? // null = the whole organization
+  createdAt      DateTime @default(now())
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  // UNIQUE NULLS NOT DISTINCT (organization_id, user_id, unit_id) is added in the migration
+  @@index([userId])
+  @@index([organizationId, unitId])
+  @@schema("public")
+}
+```
+
+The `CHECK` on `depth`, the sibling-name unique index and the `NULLS NOT DISTINCT` index are not expressible in Prisma; they go in the migration the same way as the pgvector and partial indexes in `docs/schema-review.md`.
+
+## 9. MCP server
+
+CedarScholar runs an MCP server so a researcher's own assistant (Claude Desktop, VS Code and others) can work with their library, as `PROJECT_CONTEXT.md` §4.9 describes. It is a stretch goal. Nothing is built yet: the only MCP server configured in the repo today is shadcn's, which is a development tool for adding UI components and is unrelated.
+
+### Where it runs
+
+- An `mcp` module inside the NestJS API (`apps/api/src/mcp/`), served at `POST /mcp` over the Streamable HTTP transport, using the official MCP TypeScript SDK (`@modelcontextprotocol/sdk`).
+- Tools call the **same services** as the REST API. The `workspaceId` filters, membership checks and privacy rules exist once, so a tool can never see more than the same user sees on the site.
+- No separate service: the API is stateless, so the MCP endpoint scales with it.
+- SDK versions and the exact authorization flow are checked against the current MCP specification when the module is built.
+
+### Signing in (OAuth)
+
+| Step               | What happens                                                                                                                       | Stored in                                     |
+| :----------------- | :--------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------- |
+| Client registers   | The assistant registers itself (dynamic client registration)                                                                       | `McpClient` (`oauthClientId`, `redirectUris`) |
+| User approves      | Consent screen on the site: client name, the tools it asks for, and which workspaces to share. The user must already be signed in. | `McpToolSetting`, `McpWorkspaceGrant`         |
+| Authorization code | Single use, with PKCE, valid 60 seconds                                                                                            | Redis `mcp:code:{code}`, never Postgres       |
+| Tokens             | Access token valid 1 hour; refresh token valid 30 days and rotated on every use                                                    | `McpToken`, **SHA-256 hash only**             |
+| Revoke             | From Settings: sets `McpClient.revokedAt` and revokes every token at once                                                          | `McpClient`, `McpToken`                       |
+
+An expired or revoked token returns 401 with a `WWW-Authenticate` header, so the assistant asks the user to sign in again. That is the "expired MCP sign-in" state in the spec.
+
+### Tools (from the spec)
+
+| Tool               | Kind  | Reads                                                              | Extra rule                                                          |
+| :----------------- | :---- | :----------------------------------------------------------------- | :------------------------------------------------------------------ |
+| `search_papers`    | read  | `Paper` (public), `WorkspacePaper` in granted workspaces           | Keyword or semantic; private results only from granted workspaces   |
+| `read_paper`       | read  | `Paper`, `WorkspacePaper`, `PaperChunk`                            | Full text only for a copy in a granted workspace                    |
+| `analyze_pdf`      | read  | `PaperChunk`                                                       | Writes `AiRun`; counts toward the AI quota                          |
+| `explore_codebase` | read  | The public repository linked to a paper                            | Public data only                                                    |
+| `find_authors`     | read  | `User`, `ResearcherProfile`, `Affiliation`, verified `Achievement` | Public profile fields only                                          |
+| `read_notes`       | read  | Notes in granted workspaces                                        | Only notes the user can see on the site                             |
+| `manage_library`   | write | `WorkspacePaper`, `Collection`                                     | Off by default; can require approval on the site before each change |
+
+### Every tool call, in order
+
+1. The token hash exists in `McpToken`, is not expired and not revoked; its client is not revoked.
+2. The tool is switched on in `McpToolSetting`.
+3. For workspace data: the workspace is in `McpWorkspaceGrant`, the user is still a member, and `Workspace.externalAiBlocked` is false. A block always wins over a grant.
+4. Rate limit: 60 calls per minute per client, in Redis (`mcp:rl:{clientId}`); over the limit returns 429 with `Retry-After`.
+5. The service runs with the user's normal permissions.
+6. One `AuditLog` row: `action = MCP_TOOL_CALL`, `mcpClientId`, tool name, workspace, result status and duration. **Never the arguments' text or the returned content.** Model calls also write `AiRun`.
+7. `McpClient.lastUsedAt` is updated (at most once a minute, to avoid a write per call).
+
+### Endpoints for the AI tools settings page
+
+| Endpoint                                      | Does                                                    |
+| :-------------------------------------------- | :------------------------------------------------------ |
+| `GET /me/mcp-clients`                         | Connected clients, their tools, workspaces and last use |
+| `PATCH /me/mcp-clients/:id/tools`             | Switches tools on or off                                |
+| `PUT /me/mcp-clients/:id/workspaces`          | Replaces the list of shared workspaces                  |
+| `DELETE /me/mcp-clients/:id`                  | Revokes the client and its tokens                       |
+| `PATCH /workspaces/:id` (`externalAiBlocked`) | Workspace admin blocks or allows external tools         |
+
+### Build order
+
+1. `search_papers` and `read_paper` on public data only, with OAuth and the settings page. This proves sign-in, revoke, the rate limit and audit rows.
+2. Workspace grants and the admin block; `read_paper` and `read_notes` on private copies. Add the isolation e2e test from the spec: a client granted workspace A cannot reach anything in workspace B.
+3. `analyze_pdf`, `find_authors`, `explore_codebase`.
+4. `manage_library` with per-change approval.
+
+### Prisma draft for the new table
+
+```prisma
+enum McpTokenKind {
+  ACCESS
+  REFRESH
+
+  @@schema("private")
+}
+
+model McpToken {
+  id        String       @id @default(uuid())
+  clientId  String
+  kind      McpTokenKind
+  tokenHash String       @unique // SHA-256 of the token; the token itself is never stored
+  scopes    String[]
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime     @default(now())
+
+  client McpClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@schema("private")
+}
+```
+
+`McpToken` lives in the `private` schema next to `Session` and `MagicLink`, because it holds credentials.

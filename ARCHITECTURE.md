@@ -13,6 +13,14 @@ The product, the tenant model and the privacy rules are described in [`PROJECT_C
 | `api`      | `apps/api/Dockerfile`, NestJS (`app` profile)             | 3001        |
 | `web`      | `apps/web/Dockerfile`, Next.js standalone (`app` profile) | 3000        |
 
+## Organizations and units
+
+Organizations (universities, companies, research centres) are public identities, not tenants. Their faculties, schools, departments and divisions are `OrganizationUnit` rows: parts of one organization that nest up to four levels. An organization admin can be scoped to a unit, and the scope covers everything below it. Units can post, verify achievements and house labs. Full rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §8.
+
+## MCP server (planned, stretch)
+
+An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official TypeScript SDK) so a user's own assistant can search and read their library. Clients sign in with OAuth (PKCE, codes in Redis, hashed tokens in `private.McpToken`). Every tool call checks the client, the tool switch, the workspace grant and the admin block, is rate-limited at 60 per minute per client, and writes an `AuditLog` row without content. Tools call the same services as the REST API, so tenant filters exist once. Full plan and build order: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §9. The shadcn MCP server in `.mcp.json` is a development tool and unrelated.
+
 ## Decision Log
 
 - 2026-12-05 — Web screens use `packages/contracts` shapes with an in-browser mock API (`NEXT_PUBLIC_API_MOCKS`) until each endpoint ships — the frontend and API can be built in parallel against one contract; auth is never mocked.
@@ -41,3 +49,12 @@ The product, the tenant model and the privacy rules are described in [`PROJECT_C
 - 2026-12-06 — CV text for achievement extraction is processed in memory and never stored; extracted rows are marked `source = AI_EXTRACTED` — the most personal input in the product leaves no copy.
 - 2026-12-06 — The verification queue is its own page (`/verification`), shown only to institution admins and decided by a 403 from `GET /achievements/verification-queue` — it is a separate job from keeping your own ledger, and a 403 keeps the rule ("only an admin of the named institution verifies") in the API rather than in the UI.
 - 2026-12-06 — The queue lists waiting entries oldest first and keeps a Verified/Rejected history with who decided — first-come order is fair to researchers, and named decisions make verification accountable.
+- 2026-12-06 — Faculties, schools, departments and divisions are nested `OrganizationUnit`s (`parentId`, max depth 3), not child organizations — a unit has no identity outside its organization, and one organization stays the single body people search, follow and get verified by.
+- 2026-12-06 — Unit references are composite foreign keys `(unitId, organizationId)` — the database itself stops a unit of one organization being attached to another.
+- 2026-12-06 — `OrganizationAdmin.unitId` scopes an admin to a unit and everything below it; null means the whole organization — a faculty can run its own posts and verification without university-wide rights.
+- 2026-12-06 — Unit trees use `parentId` and recursive SQL, no closure table or `ltree` — trees are at most four levels and tens of rows; trigger to revisit: subtree queries showing in slow-query logs.
+- 2026-12-06 — No parent/child link between organizations — trigger to add `Organization.parentId`: a real case of separately accredited bodies that belong together.
+- 2026-12-06 — The MCP server is a module in the API, not a separate service — tools reuse the REST services and their tenant filters, and the stateless API already scales.
+- 2026-12-06 — MCP sign-in is OAuth with PKCE; authorization codes live in Redis for 60 seconds and tokens are stored only as SHA-256 hashes in `private.McpToken` — no API keys in assistant config files, and a database leak exposes no usable token.
+- 2026-12-06 — A lab admin blocks external AI tools with `Workspace.externalAiBlocked`, replacing `McpWorkspaceGrant.blockedByAdmin` — one switch per workspace instead of editing every member's grant, and a block always wins over a grant.
+- 2026-12-06 — MCP tool calls write `AuditLog` rows with ids, tool, status and duration, never arguments or results — calls are traceable without copying private research text into logs.
