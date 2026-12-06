@@ -1101,7 +1101,27 @@ Postgres does not index foreign keys by itself. Every foreign key is covered by 
 | `mcp_workspace_grant` | Primary key `(client_id, workspace_id)`; `(workspace_id)`                                                               | Grants for a workspace; the foreign key                 |
 | `audit_log`           | `(actor_id, created_at)`; `(workspace_id, created_at)`; `(mcp_client_id)`                                               | Audit views; foreign keys                               |
 
-Each index is checked with `EXPLAIN ANALYZE` on seeded data before it ships. An index that turns out unused is reported, never dropped without the team agreeing.
+Each index is checked with `EXPLAIN (ANALYZE, BUFFERS)` on seeded data before it ships, and the plan before and after goes in the PR. An index that turns out unused is reported, never dropped without the team agreeing.
+
+### Finding slow queries
+
+Indexes are added for two reasons only: preventive (foreign keys, columns every query filters or sorts on) or evidence. The evidence is `pg_stat_statements`, preloaded in Docker and created by migration `20261207120000_pg_stat_statements`. Rank by **total** time, because a 5 ms query run 10,000 times costs more than one slow report:
+
+```sql
+SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time, 1) AS mean_ms, query
+FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;
+
+-- Indexes never used since the statistics were reset
+SELECT relname, indexrelname FROM pg_stat_user_indexes WHERE idx_scan = 0;
+```
+
+Fix in this order and stop at the first step that is enough: the query itself (only needed columns, no N+1), an index, pagination, more compute, materialized views, read replicas, partitioning, sharding.
+
+### Pagination and migrations
+
+- **Keyset pagination for every list that grows:** the feed, a workspace's papers, comments, notifications, the audit log. Order by `(created_at, id)` and page with `WHERE (created_at, id) < ($cursor_at, $cursor_id)`. `OFFSET` gets slower with every page and skips or repeats rows when new ones arrive, so it is kept for small, admin-only lists such as institutions.
+- **Lock timeout:** every migration starts with `SET lock_timeout = '5s'`. An `ALTER TABLE` waiting for a lock blocks every query that arrives after it; with the timeout the deploy fails fast and is rerun.
+- **Breaking changes once live:** expand and contract across deploys (add the new column, write both, backfill, read the new one, stop writing the old, drop it). Until the first production deploy, migrations may still recreate tables.
 
 ### The feed query
 

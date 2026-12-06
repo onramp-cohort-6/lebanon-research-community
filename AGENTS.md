@@ -77,6 +77,7 @@ An `Organization` is a **public institution** (AUB, LAU, CNRS-L), not a tenant. 
 - Cascade for owned children, `SetNull` for soft refs.
 - Never hand-edit the SQL Prisma generates. Edit the schema, then run `npm run db:migrate -- --name <change>` (also regenerates the client).
 - Exception, for what Prisma cannot express (`CHECK` constraints, partial or expression indexes, pgvector, RLS): generate with `--create-only`, **append** the raw SQL to the end of the generated file under a comment, then apply. The PR needs a reviewer's approval for it. Write "unique, NULL counts as a value" as two partial unique indexes, not `NULLS NOT DISTINCT`: Prisma ignores partial indexes when diffing but would drop the other kind. Check with `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`, which must print an empty migration.
+- Every new migration starts with `SET lock_timeout = '5s';`, the only line ever added **above** Prisma's SQL: a DDL statement waiting for a lock would otherwise queue every query behind it. If a deploy times out, rerun it at a quieter time.
 - Database names are snake_case through `@map`/`@@map`; keys are `@default(uuid(7)) @db.Uuid`; timestamps are `@db.Timestamptz(3)` (`docs/DATABASE_DESIGN.md` §10).
 - Migrations and `prisma generate` are interactive — when scripting, always pass `--name <name>` explicitly to avoid hangs.
 

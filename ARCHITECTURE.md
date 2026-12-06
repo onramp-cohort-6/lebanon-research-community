@@ -97,3 +97,8 @@ An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official 
 - 2026-12-07 — No image resizing, malware scanning or CDN yet — each waits for its trigger, listed in `docs/DATABASE_DESIGN.md` §11.
 - 2026-12-07 — Every Docker service except the one-shot `migrate` uses `restart: unless-stopped`, and storage has a healthcheck the API waits on — after a Docker or machine restart the stack comes back by itself, and the API never starts before storage answers.
 - 2026-12-07 — Rate-limited requests answer 429 with a `Retry-After` header (a `TooManyRequestsException` plus a global filter), and the same seconds in the body — clients and proxies read the standard header; the web app shows the body's message.
+- 2026-12-07 — Docker images are pinned by tag and digest and updated on purpose (README, "Updating images") — a tag can be moved to another image; the trade-off is that security fixes need a monthly update PR.
+- 2026-12-07 — Every compose service has a `mem_limit`, a few times its normal use — limits belong at run time, and a leak should stop one container, not the machine. No CPU limits yet: nothing competes for CPU on a dev box.
+- 2026-12-07 — `pg_stat_statements` is preloaded and created by migration; indexes are added preventively or on its evidence, ranked by total time — evidence over guessing, per the database performance handbook.
+- 2026-12-07 — Every migration starts with `SET lock_timeout = '5s'`, the one line allowed above Prisma's SQL — a blocked DDL statement must fail fast instead of queueing all traffic behind it.
+- 2026-12-07 — Lists that grow page with a `(created_at, id)` keyset cursor; `OFFSET` only on small admin lists — offset pages slow down and drift as rows arrive.
