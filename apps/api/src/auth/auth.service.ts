@@ -4,11 +4,19 @@ import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
 import { PrismaService } from '../database/prisma.service';
 import { SessionService } from './session.service';
+import { RateLimitService } from './rate-limit.service';
 import { MAIL_QUEUE, MAIL_JOBS } from '../mail/mail.constants';
-import { toUserResponse } from './to-user-response';
+import { toUserResponse, userResponseInclude } from './user-response';
 import type { UserResponse } from '@repo/contracts';
 
 const MAGIC_LINK_EXPIRY_MINUTES = 15;
+
+// Sign-in links can be requested for any address, so both the address and the
+// caller are limited: a stranger cannot flood someone's inbox or our mailer.
+const LIMIT_PER_EMAIL = { limit: 3, windowSeconds: 15 * 60 };
+const LIMIT_PER_IP = { limit: 20, windowSeconds: 60 * 60 };
+const TOO_MANY_SIGN_INS =
+  'Too many sign-in requests. Try again in a few minutes.';
 
 @Injectable()
 export class AuthService {
@@ -17,89 +25,91 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessionService: SessionService,
+    private readonly rateLimit: RateLimitService,
     @InjectQueue(MAIL_QUEUE) private readonly mailQueue: Queue,
   ) {}
 
   /**
-   * Request a magic link for the given email
-   * Creates a magic link token and queues an email to be sent
+   * Sends a sign-in link. Works for new addresses too: the account is created
+   * when the link is used, so requesting a link never creates a user row.
+   * The response is the same either way, so it reveals nothing about accounts.
    */
-  async requestMagicLink(email: string): Promise<{ success: boolean }> {
-    // Find user by email
-    const user = await this.prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
-    });
+  async requestMagicLink(
+    rawEmail: string,
+    ip: string | undefined,
+  ): Promise<{ success: boolean }> {
+    const email = rawEmail.toLowerCase();
 
-    if (!user) {
-      // Don't reveal if user exists - still return success
-      this.logger.warn(`Magic link requested for non-existent email: ${email}`);
-      return { success: true };
+    await this.rateLimit.consume(
+      `magic-link:email:${email}`,
+      LIMIT_PER_EMAIL.limit,
+      LIMIT_PER_EMAIL.windowSeconds,
+      TOO_MANY_SIGN_INS,
+    );
+    if (ip) {
+      await this.rateLimit.consume(
+        `magic-link:ip:${ip}`,
+        LIMIT_PER_IP.limit,
+        LIMIT_PER_IP.windowSeconds,
+        TOO_MANY_SIGN_INS,
+      );
     }
 
-    // Generate secure token
+    const user = await this.prisma.user.findUnique({ where: { email } });
     const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(
-      Date.now() + MAGIC_LINK_EXPIRY_MINUTES * 60 * 1000,
-    );
+    const now = new Date();
 
-    // Invalidate any existing magic links for this user
-    await this.prisma.magicLink.updateMany({
-      where: {
-        userId: user.id,
-        usedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      data: { usedAt: new Date() }, // Mark as used to invalidate
-    });
+    await this.prisma.$transaction([
+      // Only the newest link for an address works
+      this.prisma.magicLink.updateMany({
+        where: { email, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      }),
+      this.prisma.magicLink.create({
+        data: {
+          email,
+          userId: user?.id ?? null,
+          token,
+          expiresAt: new Date(
+            now.getTime() + MAGIC_LINK_EXPIRY_MINUTES * 60 * 1000,
+          ),
+        },
+      }),
+    ]);
 
-    // Create new magic link
-    await this.prisma.magicLink.create({
-      data: {
-        userId: user.id,
-        token,
-        expiresAt,
-      },
-    });
-
-    // Build magic link URL
-    const appUrl = process.env.APP_URL;
-    const magicLinkUrl = `${appUrl}/auth/verify?token=${token}`;
-
-    // Queue email
     await this.mailQueue.add(MAIL_JOBS.SEND_MAGIC_LINK, {
-      email: user.email,
-      magicLink: magicLinkUrl,
-      userName: user.name,
+      email,
+      magicLink: `${process.env.APP_URL}/auth/verify?token=${token}`,
+      userName: user?.name || undefined,
+      isNewAccount: !user,
     });
 
-    this.logger.log(`Magic link queued for user ${user.id}`);
+    this.logger.log(
+      user
+        ? `Magic link queued for user ${user.id}`
+        : 'Magic link queued for a new address',
+    );
     return { success: true };
   }
 
   /**
-   * Verify a magic link token and create a session
-   * Returns the session ID on success
+   * Verifies a sign-in link and starts a session. A link for a new address
+   * creates the account here; the user then completes the first-visit form.
    */
   async verifyMagicLink(token: string): Promise<{
     sessionId: string;
     user: UserResponse;
   }> {
-    // Find the magic link
     const magicLink = await this.prisma.magicLink.findUnique({
       where: { token },
-      include: { user: true },
     });
 
     if (!magicLink) {
       throw new NotFoundException('Invalid or expired magic link');
     }
-
-    // Check if already used
     if (magicLink.usedAt) {
       throw new NotFoundException('This magic link has already been used');
     }
-
-    // Check if expired
     if (magicLink.expiresAt < new Date()) {
       throw new NotFoundException('This magic link has expired');
     }
@@ -110,33 +120,34 @@ export class AuthService {
       where: { id: magicLink.id, usedAt: null },
       data: { usedAt: new Date() },
     });
-
     if (claimed.count === 0) {
       throw new NotFoundException('This magic link has already been used');
     }
 
-    // Confirm user email if not already confirmed
-    const user = magicLink.user.isConfirmed
-      ? magicLink.user
-      : await this.prisma.user.update({
-          where: { id: magicLink.user.id },
-          data: { isConfirmed: true },
-        });
+    // Using the link proves the address, so the account is confirmed. upsert
+    // also covers an account created by another link in the meantime.
+    const user = await this.prisma.user.upsert({
+      where: { email: magicLink.email },
+      create: { email: magicLink.email, isConfirmed: true },
+      update: { isConfirmed: true },
+      include: userResponseInclude,
+    });
 
-    // Create session
-    const sessionId = await this.sessionService.createSession(magicLink.userId);
+    const sessionId = await this.sessionService.createSession(user.id);
+    this.logger.log(`User ${user.id} authenticated via magic link`);
 
-    this.logger.log(`User ${magicLink.userId} authenticated via magic link`);
-
-    return {
-      sessionId,
-      user: toUserResponse(user),
-    };
+    return { sessionId, user: toUserResponse(user) };
   }
 
-  /**
-   * Logout user by deleting their session
-   */
+  /** The signed-in user, with their primary affiliation. */
+  async me(userId: string): Promise<UserResponse> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      include: userResponseInclude,
+    });
+    return toUserResponse(user);
+  }
+
   async logout(sessionId: string): Promise<void> {
     await this.sessionService.deleteSession(sessionId);
   }

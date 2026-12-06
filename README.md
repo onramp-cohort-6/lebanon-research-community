@@ -23,10 +23,11 @@ This project starts from [chrisshaddad/bootcamp-starter](https://github.com/chri
 | Database    | PostgreSQL 18 via Prisma                                           |
 | Queue       | Redis + BullMQ                                                     |
 | Email (dev) | Mailpit                                                            |
+| Files       | S3-compatible bucket: RustFS locally, Cloudflare R2 in production  |
 | Build       | Turborepo                                                          |
 | AI guidance | Single [`AGENTS.md`](AGENTS.md) for Claude / Cursor / Codex / etc. |
 
-Pre-built: cookie-based magic-link auth, multi-tenant organization model (`SUPER_ADMIN` / `ORG_ADMIN` / `MEMBER` roles), BullMQ-backed email sending.
+Pre-built: cookie-based magic-link sign-in that also creates accounts, a first-visit profile form, public institutions with nested faculties and departments, institution admins, a platform admin console, profile photos and PDF uploads straight to S3-compatible storage, and BullMQ-backed email sending.
 
 ## Prerequisites
 
@@ -45,30 +46,50 @@ npm run dev
 - Web: <http://localhost:3000>
 - API: <http://localhost:3001>
 - Mailpit (catches every email the app sends): <http://localhost:8025>
+- Storage console (uploaded photos and PDFs): <http://localhost:9001>, user `cedarscholar`, password `cedarscholar-dev-secret`
 
-`npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Mailpit, applies the migrations and seeds sample data. It is safe to re-run, and it never overwrites your `.env` files.
+`npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Mailpit + storage, applies the migrations and seeds sample data. It is safe to re-run, and it never overwrites your `.env` files.
+
+### Run everything in Docker
+
+To test the whole app without Node installed, build and start every service in containers:
+
+```bash
+npm run docker:up     # builds api + web images, runs migrations and seed, waits until healthy
+npm run docker:logs   # follow api and web logs
+npm run docker:down   # stop (data volumes are kept)
+```
+
+The URLs are the same as above. Stop `npm run dev` first, because both use ports 3000 and 3001. If another project already uses 5433 or 6380, override the host ports: `POSTGRES_HOST_PORT=5434 REDIS_HOST_PORT=6381 npm run docker:up`.
+
+### Mock API mode
+
+The web app has screens for clubs, papers, AI reading help and achievements before their API endpoints exist. With `NEXT_PUBLIC_API_MOCKS=true` (the default in `apps/web/.env.example` and the Docker image), the browser answers those endpoints from `apps/web/lib/mock-api`. Sign-in is always real. When an endpoint ships in `apps/api`, delete its route from the mock router.
 
 ### Signing in
 
-There are no passwords. Request a link at <http://localhost:3000/login>, then open it from Mailpit. The seed creates one account per role:
+There are no passwords. Request a link at <http://localhost:3000/login>, then open it from Mailpit. Any new address works too: the link creates the account and opens the first-visit form. The seed creates Lebanese institutions (AUB, LAU, USJ, LU, UOB, CNRS-L and its marine centre, plus one pending request) and these accounts:
 
-| Role          | Email                          |
-| ------------- | ------------------------------ |
-| `SUPER_ADMIN` | `admin@bootcamp-starter.local` |
-| `ORG_ADMIN`   | `admin@techcorp.example.com`   |
-| `MEMBER`      | `member@techcorp.example.com`  |
+| Account                       | What it can do                                               |
+| ----------------------------- | ------------------------------------------------------------ |
+| `admin@cedarscholar.local`    | Platform admin: reviews institution requests                 |
+| `research.office@aub.example` | Admin of all of AUB                                          |
+| `layla.haddad@aub.example`    | Researcher at AUB, admin of its Faculty of Arts and Sciences |
+| `karim.nassar@cnrs.example`   | Admin of the CNRS-L marine centre                            |
+| `elie.saad@aub.example`       | Researcher, no admin rights                                  |
+| `omar.itani@example.com`      | Researcher abroad (Montreal), affiliated with USJ            |
 
 ## Everyday commands
 
-| Command                         | What it does                                             |
-| ------------------------------- | -------------------------------------------------------- |
-| `npm run dev`                   | Run web + api with hot reload (`Ctrl+C` to stop)         |
-| `npm run services:init`         | Start Postgres + Redis + Mailpit (after a reboot)        |
-| `npm run services:stop`         | Stop them, keeping your data                             |
-| `npm run setup`                 | Re-run after pulling changes that touch deps or database |
-| `npm run format`                | Format code                                              |
-| `npm run lint:fix`              | Auto-fix API lint issues                                 |
-| `npm test` / `npm run test:e2e` | Unit tests / API e2e tests (e2e needs the services)      |
+| Command                         | What it does                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `npm run dev`                   | Run web + api with hot reload (`Ctrl+C` to stop)                                                |
+| `npm run services:init`         | Start Postgres, Redis, Mailpit and storage. They then restart with Docker until `services:stop` |
+| `npm run services:stop`         | Stop them, keeping your data                                                                    |
+| `npm run setup`                 | Re-run after pulling changes that touch deps or database                                        |
+| `npm run format`                | Format code                                                                                     |
+| `npm run lint:fix`              | Auto-fix API lint issues                                                                        |
+| `npm test` / `npm run test:e2e` | Unit tests / API e2e tests (e2e needs the services)                                             |
 
 ## Monorepo layout
 
@@ -123,10 +144,10 @@ npm run db:migrate -- --name add_projects
 When something looks off, run `npm run setup` again first. It fixes most of these.
 
 - **Docker is not running** — start Docker Desktop and wait until it says it is ready.
-- **Port already in use** — postgres uses :5433, redis :6380, mailpit :8025/:1025, web :3000, api :3001. Stop the conflicting process.
+- **Port already in use** — postgres uses :5433, redis :6380, mailpit :8025/:1025, storage :9000/:9001, web :3000, api :3001. Storage's port can be moved with `STORAGE_HOST_PORT`. Stop the conflicting process.
 - **`Can't reach database server`** — the services are not running. `npm run services:init`.
 - **`@repo/contracts` types not found** — run `npx tsc -p packages/contracts` once.
 - **Prisma client out of date** — `npm run db:generate`.
-- **`Invalid environment variables` on API startup** — compare `apps/api/.env` with `apps/api/.env.example`.
+- **`Invalid environment variables` on API startup** — compare `apps/api/.env` with `apps/api/.env.example`. Since file uploads, an older `.env` needs the `S3_*` lines copied over.
 - **Start over** — `docker compose down -v` (wipes local DB data), then `npm run setup`.
 - **Database is empty after pulling** — older versions of `docker-compose.yml` did not store Postgres data in the named volume. Run `npm run setup`.

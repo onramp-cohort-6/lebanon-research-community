@@ -260,7 +260,9 @@ The repository is built on the course starter kit: a Turborepo monorepo. Read `R
 
 **Auth:** the starter's cookie-session **magic-link** sign-in, with no passwords. Sessions and magic links live in Prisma's `private` schema.
 
-### Fitting the design onto the starter (team decision needed)
+### Fitting the design onto the starter (decided 2026-12-06)
+
+> Done in migration `20261206220000_cedarscholar_identity_and_institutions`: `User.organizationId` and the global role are gone, `User.isPlatformAdmin` covers moderation, the starter's `Organization` is now the public institution (with units, admins and affiliations), `UserProfile` became `ResearcherProfile`, and the tenant rule in `AGENTS.md` names `workspaceId`. `Workspace` and `Membership` arrive with the clubs work. The original analysis follows.
 
 The starter's tenant is `Organization`. Each `User` has one `organizationId` and one of the roles `SUPER_ADMIN`, `ORG_ADMIN` or `MEMBER`. Organizations are approved by a super admin. CedarScholar needs three things the starter doesn't have:
 

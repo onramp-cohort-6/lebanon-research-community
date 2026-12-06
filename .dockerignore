@@ -1,0 +1,16 @@
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+.vscode
+packages/database/src/generated
+# Not needed to build any image; keeps the build context small
+docs
+.agents
+.claude

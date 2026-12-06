@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import type Redis from 'ioredis';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
 
@@ -17,6 +18,12 @@ describe('App (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
+
+    // The sign-in limits count per IP, and every test run comes from the
+    // same address: start each run with fresh counters
+    const redis = app.get<Redis>('REDIS_CLIENT');
+    const keys = await redis.keys('ratelimit:magic-link:*');
+    if (keys.length) await redis.del(...keys);
   });
 
   afterAll(async () => {
@@ -37,11 +44,11 @@ describe('App (e2e)', () => {
   it('GET /auth/me clears a stale session cookie', async () => {
     const response = await request(app.getHttpServer())
       .get('/auth/me')
-      .set('Cookie', 'bootcamp_starter_session=stale')
+      .set('Cookie', 'cedarscholar_session=stale')
       .expect(401);
 
     expect(response.headers['set-cookie']?.[0]).toMatch(
-      /^bootcamp_starter_session=;.*Expires=Thu, 01 Jan 1970/,
+      /^cedarscholar_session=;.*Expires=Thu, 01 Jan 1970/,
     );
   });
 
@@ -52,10 +59,34 @@ describe('App (e2e)', () => {
       .expect(400);
   });
 
-  it('POST /auth/magic-link accepts an unknown email', () => {
+  it.each(['/institutions', '/organizations'])(
+    'GET %s requires a session',
+    (path) => request(app.getHttpServer()).get(path).expect(401),
+  );
+
+  it('PATCH /me requires a session', () => {
+    return request(app.getHttpServer())
+      .patch('/me')
+      .send({ name: 'Layla Haddad' })
+      .expect(401);
+  });
+
+  it('POST /auth/magic-link accepts an unknown email (sign-up)', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
       .send({ email: '  Nobody@Example.com ' })
       .expect(200, { success: true });
+  });
+
+  it('POST /auth/magic-link answers 429 with Retry-After past the limit', async () => {
+    const email = `limit-${Date.now()}@example.com`;
+    const send = () =>
+      request(app.getHttpServer()).post('/auth/magic-link').send({ email });
+
+    for (let i = 0; i < 3; i++) await send().expect(200);
+    const res = await send().expect(429);
+
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    expect(res.body).toMatchObject({ statusCode: 429 });
   });
 });

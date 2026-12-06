@@ -1,0 +1,226 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import {
+  fileRules,
+  type FilePurpose,
+  type FileResponse,
+  type UploadCreateRequest,
+  type UploadCreateResponse,
+} from '@repo/contracts';
+import type { StoredFile } from '@repo/db';
+import { PrismaService } from '../database/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import { sniffContentType } from '../storage/sniff-content-type';
+import { RateLimitService } from '../auth/rate-limit.service';
+import { fileContentPath } from './file-paths';
+import {
+  ABANDONED_AFTER_MS,
+  DOWNLOAD_URL_TTL_SECONDS,
+  EXTENSION,
+  KEY_PREFIX,
+  UPLOAD_URL_TTL_SECONDS,
+  UPLOADS_PER_HOUR,
+} from './files.constants';
+
+// Drops path parts and control characters; the name is only ever displayed
+function cleanFileName(name: string) {
+  const base = name.split(/[\\/]/).pop() ?? 'file';
+  // eslint-disable-next-line no-control-regex
+  return base.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) || 'file';
+}
+
+export function toFileResponse(file: StoredFile): FileResponse {
+  return {
+    id: file.id,
+    purpose: file.purpose as FilePurpose, // guaranteed by stored_file_purpose_check
+    contentType: file.contentType,
+    sizeBytes: file.sizeBytes,
+    originalName: file.originalName,
+    url: fileContentPath(file.id),
+  };
+}
+
+@Injectable()
+export class FilesService {
+  private readonly logger = new Logger(FilesService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    private readonly rateLimit: RateLimitService,
+  ) {}
+
+  /**
+   * Step 1 of an upload: records a PENDING file and returns a signed URL the
+   * browser PUTs the bytes to. Type and size are checked against the purpose.
+   */
+  async createUpload(
+    ownerId: string,
+    body: UploadCreateRequest,
+  ): Promise<UploadCreateResponse> {
+    const rules = fileRules[body.purpose];
+    if (!rules.contentTypes.includes(body.contentType)) {
+      throw new BadRequestException(
+        `This file type is not accepted here. Use ${rules.contentTypes.map((t) => EXTENSION[t]).join(', ')}.`,
+      );
+    }
+    if (body.sizeBytes > rules.maxBytes) {
+      throw new BadRequestException(
+        `The file is too large. The limit is ${rules.maxBytes / (1024 * 1024)} MB.`,
+      );
+    }
+    await this.rateLimit.consume(
+      `uploads:user:${ownerId}`,
+      UPLOADS_PER_HOUR,
+      3600,
+      'You have uploaded a lot of files in the last hour. Try again later.',
+    );
+
+    const objectKey = `${KEY_PREFIX[body.purpose]}/${randomUUID()}${EXTENSION[body.contentType]}`;
+    const file = await this.prisma.storedFile.create({
+      data: {
+        ownerId,
+        purpose: body.purpose,
+        objectKey,
+        contentType: body.contentType,
+        sizeBytes: body.sizeBytes,
+        originalName: cleanFileName(body.fileName),
+      },
+    });
+
+    const { url, headers } = await this.storage.presignUpload(
+      objectKey,
+      body.contentType,
+      body.sizeBytes,
+      UPLOAD_URL_TTL_SECONDS,
+    );
+    return {
+      fileId: file.id,
+      uploadUrl: url,
+      headers,
+      expiresAt: new Date(
+        Date.now() + UPLOAD_URL_TTL_SECONDS * 1000,
+      ).toISOString(),
+    };
+  }
+
+  /**
+   * Step 2: checks what was uploaded and marks the file READY. The object must
+   * exist, match the declared size, and really be the declared type (first
+   * bytes). A file that fails is deleted. Calling it again is harmless.
+   */
+  async complete(ownerId: string, fileId: string): Promise<FileResponse> {
+    const file = await this.prisma.storedFile.findFirst({
+      where: { id: fileId, ownerId },
+    });
+    if (!file) throw new NotFoundException('File not found');
+    if (file.status === 'READY') return toFileResponse(file);
+
+    const size = await this.storage.sizeOf(file.objectKey);
+    if (size === null) {
+      throw new BadRequestException(
+        'Nothing was uploaded for this file yet. Upload it, then try again.',
+      );
+    }
+
+    const actualType = sniffContentType(
+      await this.storage.readHead(file.objectKey, 16),
+    );
+    if (size !== file.sizeBytes || actualType !== file.contentType) {
+      await this.remove(file);
+      throw new BadRequestException(
+        size !== file.sizeBytes
+          ? 'The uploaded file does not match its declared size. Upload it again.'
+          : 'The file content does not match its type. Upload a real PDF or image.',
+      );
+    }
+
+    const ready = await this.prisma.storedFile.update({
+      where: { id: file.id },
+      data: { status: 'READY', uploadedAt: new Date() },
+    });
+    return toFileResponse(ready);
+  }
+
+  /**
+   * A short-lived signed link to a READY file, after checking who may read it.
+   * Avatars are visible to every signed-in user. Attachments and paper PDFs
+   * stay with their owner until posts and workspaces exist; then the post's
+   * visibility or workspace membership decides (docs/DATABASE_DESIGN.md §11).
+   */
+  async downloadUrl(viewerId: string, fileId: string): Promise<string> {
+    const file = await this.prisma.storedFile.findFirst({
+      where: { id: fileId, status: 'READY' },
+    });
+    const visible =
+      file && (file.purpose === 'AVATAR' || file.ownerId === viewerId);
+    // 404 for both "missing" and "not yours", so ids cannot be probed
+    if (!visible) throw new NotFoundException('File not found');
+
+    return this.storage.presignDownload(file.objectKey, {
+      contentType: file.contentType,
+      fileName: file.originalName,
+      expiresIn: DOWNLOAD_URL_TTL_SECONDS,
+    });
+  }
+
+  /** A READY file of this owner and purpose, for attaching it somewhere. */
+  async requireReady(ownerId: string, fileId: string, purpose: FilePurpose) {
+    const file = await this.prisma.storedFile.findFirst({
+      where: { id: fileId, ownerId, purpose, status: 'READY' },
+    });
+    if (!file) {
+      throw new BadRequestException('Upload the file first, then use it here.');
+    }
+    return file;
+  }
+
+  /**
+   * Deletes the object, then the row. If the object delete fails the row
+   * stays, so the cleanup job retries instead of leaving an orphan object.
+   */
+  async remove(file: Pick<StoredFile, 'id' | 'objectKey'>): Promise<void> {
+    await this.storage.delete(file.objectKey);
+    await this.prisma.storedFile.deleteMany({ where: { id: file.id } });
+  }
+
+  /**
+   * Deletes uploads never completed and avatars never used or replaced.
+   * Runs from the files queue every hour, in batches.
+   */
+  async cleanupAbandoned(batchSize = 200): Promise<number> {
+    const cutoff = new Date(Date.now() - ABANDONED_AFTER_MS);
+    const files = await this.prisma.storedFile.findMany({
+      where: {
+        OR: [
+          { status: 'PENDING', createdAt: { lt: cutoff } },
+          {
+            status: 'READY',
+            purpose: 'AVATAR',
+            uploadedAt: { lt: cutoff },
+            avatarOf: null,
+          },
+        ],
+      },
+      select: { id: true, objectKey: true },
+      take: batchSize,
+    });
+
+    let removed = 0;
+    for (const file of files) {
+      try {
+        await this.remove(file);
+        removed++;
+      } catch (error) {
+        this.logger.warn(`Could not remove file ${file.id}: ${String(error)}`);
+      }
+    }
+    if (removed) this.logger.log(`Removed ${removed} abandoned files`);
+    return removed;
+  }
+}

@@ -1,5 +1,7 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// CedarScholar data model. Conventions (docs/DATABASE_DESIGN.md §10):
+// singular snake_case names through @map/@@map, UUIDv7 keys, timestamptz,
+// and text + CHECK for lists that will grow. CHECKs and expression or
+// partial indexes Prisma cannot express are appended to the migration SQL.
 
 generator client {
   provider = "prisma-client"
@@ -11,112 +13,219 @@ datasource db {
   schemas  = ["public", "private"]
 }
 
-enum UserRole {
-  SUPER_ADMIN // Manages all organizations (can also accept org registrations)
-  ORG_ADMIN // Manages a single organization (can also invite members to their org)
-  MEMBER
-
-  @@schema("public")
-}
-
 enum OrganizationStatus {
-  PENDING // Awaiting super admin approval
-  ACTIVE // Approved and operational
-  REJECTED // Denied by super admin
-  SUSPENDED
-  INACTIVE
+  PENDING // A request to add the institution, waiting for a platform admin
+  ACTIVE // Listed and able to verify
+  REJECTED // Request refused by a platform admin
+  SUSPENDED // Hidden and unable to verify until restored
 
+  @@map("organization_status")
   @@schema("public")
 }
+
+// ---------------------------------------------------------------- people
 
 model User {
-  id             String   @id @default(uuid())
-  email          String   @unique
-  isConfirmed    Boolean  @default(false)
-  name           String
-  role           UserRole @default(MEMBER)
-  organizationId String? // null for SUPER_ADMIN users
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              String    @id @default(uuid(7)) @db.Uuid
+  email           String    @unique(map: "user_account_email_key") // always lowercase: CHECK user_account_email_lowercase_check
+  name            String    @default("") // set during onboarding
+  isConfirmed     Boolean   @default(false) @map("is_confirmed")
+  isPlatformAdmin Boolean   @default(false) @map("is_platform_admin")
+  onboardedAt     DateTime? @map("onboarded_at") @db.Timestamptz(3)
+  avatarFileId    String?   @unique(map: "user_account_avatar_file_id_key") @map("avatar_file_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions              Session[]
-  magicLinks            MagicLink[]
-  profile               UserProfile?
-  organization          Organization?  @relation("OrganizationMembers", fields: [organizationId], references: [id], onDelete: SetNull)
-  createdOrganization   Organization?  @relation("OrganizationCreator")
-  approvedOrganizations Organization[] @relation("OrganizationApprover")
+  sessions               Session[]
+  magicLinks             MagicLink[]
+  profile                ResearcherProfile?
+  affiliations           Affiliation[]
+  adminOf                OrganizationAdmin[]
+  requestedOrganizations Organization[]      @relation("OrganizationRequester")
+  approvedOrganizations  Organization[]      @relation("OrganizationApprover")
+  avatarFile             StoredFile?         @relation("UserAvatar", fields: [avatarFileId], references: [id], onDelete: SetNull)
+  files                  StoredFile[]        @relation("FileOwner")
 
-  @@index([organizationId])
+  @@map("user_account")
   @@schema("public")
 }
 
-model UserProfile {
-  id          String    @id @default(uuid())
-  userId      String    @unique
-  dateOfBirth DateTime? @db.Date
-  bio         String?   @db.Text
-  phoneNumber String?
-
-  // Address fields
-  street1    String?
-  street2    String?
+model ResearcherProfile {
+  userId     String   @id @map("user_id") @db.Uuid
+  headline   String?
+  bio        String?
   city       String?
-  state      String?
-  postalCode String?
-  country    String?
-
-  profilePictureUrl String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  isAbroad   Boolean  @default(false) @map("is_abroad")
+  orcid      String?
+  websiteUrl String?  @map("website_url")
+  scholarUrl String?  @map("scholar_url")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@map("researcher_profile")
   @@schema("public")
 }
 
 model Session {
   id        String   @id
-  userId    String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
+  @@index([userId], map: "session_user_id_idx")
+  @@map("session")
   @@schema("private")
 }
 
+// A sign-in link. userId is null for an email with no account yet: the
+// account is created when the link is used, never when it is requested.
 model MagicLink {
-  id        String    @id @default(uuid())
-  userId    String
-  token     String    @unique // securely generated random token, not a UUID
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+  id        String    @id @default(uuid(7)) @db.Uuid
+  email     String
+  userId    String?   @map("user_id") @db.Uuid
+  token     String    @unique(map: "magic_link_token_key") // secure random token, not a UUID
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
+  @@index([userId], map: "magic_link_user_id_idx")
+  @@index([email], map: "magic_link_email_idx")
+  @@map("magic_link")
   @@schema("private")
 }
 
+// ---------------------------------------------------------------- institutions
+
+// A public institution: university, company, research centre, NGO or
+// government body. Not a tenant (workspaces are). Faculties and departments
+// are OrganizationUnits; parentId links one real organization under another.
 model Organization {
-  id           String             @id @default(uuid())
-  name         String
-  status       OrganizationStatus @default(PENDING)
-  description  String?            @db.Text
-  website      String?
-  createdById  String             @unique // User can only create one organization
-  approvedById String?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
-  approvedAt   DateTime? // When super admin approved
+  id            String             @id @default(uuid(7)) @db.Uuid
+  name          String
+  shortName     String             @map("short_name")
+  kind          String // CHECK organization_kind_check
+  status        OrganizationStatus @default(PENDING)
+  description   String?
+  website       String?
+  city          String?
+  parentId      String?            @map("parent_id") @db.Uuid
+  depth         Int                @default(0) @db.SmallInt // CHECK organization_depth_check: 0..2
+  requestedById String?            @map("requested_by_id") @db.Uuid
+  approvedById  String?            @map("approved_by_id") @db.Uuid
+  approvedAt    DateTime?          @map("approved_at") @db.Timestamptz(3)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  createdBy  User   @relation("OrganizationCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  approvedBy User?  @relation("OrganizationApprover", fields: [approvedById], references: [id], onDelete: SetNull)
-  users      User[] @relation("OrganizationMembers")
+  parent       Organization?       @relation("OrganizationLinks", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Organization[]      @relation("OrganizationLinks")
+  requestedBy  User?               @relation("OrganizationRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  approvedBy   User?               @relation("OrganizationApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  units        OrganizationUnit[]
+  admins       OrganizationAdmin[]
+  affiliations Affiliation[]
 
-  @@index([approvedById])
-  @@index([status])
+  @@index([status], map: "organization_status_idx")
+  @@index([parentId], map: "organization_parent_id_idx")
+  @@index([requestedById], map: "organization_requested_by_id_idx")
+  @@index([approvedById], map: "organization_approved_by_id_idx")
+  @@map("organization")
+  @@schema("public")
+}
+
+model OrganizationUnit {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  parentId       String?  @map("parent_id") @db.Uuid
+  kind           String // CHECK organization_unit_kind_check
+  name           String
+  shortName      String?  @map("short_name")
+  depth          Int      @default(0) @db.SmallInt // CHECK organization_unit_depth_check: 0..3
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  parent       OrganizationUnit?   @relation("UnitTree", fields: [parentId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "organization_unit_parent_fkey")
+  children     OrganizationUnit[]  @relation("UnitTree")
+  admins       OrganizationAdmin[]
+  affiliations Affiliation[]
+
+  // Sibling names are unique: two partial unique indexes in the migration
+  @@unique([id, organizationId], map: "organization_unit_id_organization_id_key") // target of every composite FK
+  @@index([organizationId, parentId], map: "organization_unit_organization_id_parent_id_idx")
+  @@map("organization_unit")
+  @@schema("public")
+}
+
+model OrganizationAdmin {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  unitId         String?  @map("unit_id") @db.Uuid // null = the whole organization
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "organization_admin_unit_fkey")
+
+  // One row per user and scope: two partial unique indexes in the migration
+  @@index([userId], map: "organization_admin_user_id_idx")
+  @@index([organizationId, unitId], map: "organization_admin_organization_id_unit_id_idx")
+  @@map("organization_admin")
+  @@schema("public")
+}
+
+model Affiliation {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  unitId         String?  @map("unit_id") @db.Uuid // the most specific unit
+  title          String? // e.g. "Associate Professor"
+  isPrimary      Boolean  @default(false) @map("is_primary") // partial unique: one primary per user
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "affiliation_unit_fkey")
+
+  @@unique([userId, organizationId], map: "affiliation_user_id_organization_id_key")
+  @@index([organizationId], map: "affiliation_organization_id_idx")
+  @@index([unitId, organizationId], map: "affiliation_unit_id_organization_id_idx")
+  @@map("affiliation")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------- files
+
+// Metadata for one object in the S3-compatible bucket. The bytes never pass
+// through the API: the browser uploads to a presigned URL, then the API checks
+// the object (size, first bytes) and marks it READY. Owning rows point here:
+// user_account.avatar_file_id now; post attachments and workspace paper PDFs
+// when those tables are built (docs/DATABASE_DESIGN.md §11).
+model StoredFile {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  ownerId      String    @map("owner_id") @db.Uuid
+  purpose      String // CHECK stored_file_purpose_check: AVATAR, POST_ATTACHMENT, PAPER_PDF
+  status       String    @default("PENDING") // CHECK stored_file_status_check: PENDING, READY
+  objectKey    String    @unique(map: "stored_file_object_key_key") @map("object_key")
+  contentType  String    @map("content_type")
+  sizeBytes    Int       @map("size_bytes") // declared at upload, checked against the object
+  originalName String    @map("original_name")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  uploadedAt   DateTime? @map("uploaded_at") @db.Timestamptz(3) // set when READY
+
+  owner    User  @relation("FileOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  avatarOf User? @relation("UserAvatar")
+
+  // Partial index on (created_at) WHERE status = 'PENDING' for the cleanup job
+  // is appended in the migration
+  @@index([ownerId], map: "stored_file_owner_id_idx")
+  @@map("stored_file")
   @@schema("public")
 }

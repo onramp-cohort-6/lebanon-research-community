@@ -17,7 +17,6 @@ import {
   SESSION_TTL_SECONDS,
   sessionCookieOptions,
 } from './session.constants';
-import { toUserResponse } from './to-user-response';
 import {
   magicLinkRequestSchema,
   magicLinkVerifyRequestSchema,
@@ -28,6 +27,7 @@ import {
   type MagicLinkVerifyResponse,
   type UserResponse,
 } from '@repo/contracts';
+import type { Request } from 'express';
 import type { User } from '@repo/db';
 import { ZodValidationPipe } from '../common/pipes';
 
@@ -40,8 +40,9 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async requestMagicLink(
     @Body(new ZodValidationPipe(magicLinkRequestSchema)) body: MagicLinkRequest,
+    @Req() request: Request,
   ): Promise<MagicLinkResponse> {
-    return this.authService.requestMagicLink(body.email);
+    return this.authService.requestMagicLink(body.email, request.ip);
   }
 
   @Public()
@@ -84,7 +85,7 @@ export class AuthController {
   }
 
   @Get('me')
-  getCurrentUser(@CurrentUser() user: User): UserResponse {
-    return toUserResponse(user);
+  getCurrentUser(@CurrentUser() user: User): Promise<UserResponse> {
+    return this.authService.me(user.id);
   }
 }

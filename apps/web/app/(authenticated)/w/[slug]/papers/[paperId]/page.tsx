@@ -1,0 +1,217 @@
+'use client';
+
+import Link from 'next/link';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ExternalLink, Lock, RotateCw } from 'lucide-react';
+import type { Citation } from '@repo/contracts';
+import { useWorkspaceBySlug } from '@/hooks/use-workspaces';
+import { usePaperText, useReindexPaper } from '@/hooks/use-papers';
+import { authorLine } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { DraftMark } from '@/components/provenance';
+import { IndexStatus } from '@/components/index-status';
+import { AiPanel } from '@/components/ai-panel';
+import { ErrorPanel, StatePanel } from '@/components/state-panel';
+
+const HIGHLIGHT_MS = 2400;
+
+export default function PaperReaderPage({
+  params,
+}: {
+  params: Promise<{ slug: string; paperId: string }>;
+}) {
+  const { slug, paperId } = use(params);
+  const { workspace, notFound } = useWorkspaceBySlug(slug);
+  const { reader, error, isLoading } = usePaperText(workspace?.id, paperId);
+  const reindex = useReindexPaper(workspace?.id, paperId);
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [mobileView, setMobileView] = useState<'paper' | 'ai'>('paper');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  // Clicking a citation scrolls the passage into view and highlights it
+  const showCitation = useCallback((c: Citation) => {
+    setMobileView('paper');
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`para-${c.paragraphId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    setHighlighted(c.paragraphId);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setHighlighted(null), HIGHLIGHT_MS);
+  }, []);
+
+  if (notFound) {
+    return (
+      <StatePanel kind="error" title="Not found in this workspace">
+        This paper belongs to a workspace you are not a member of, or it does
+        not exist.
+      </StatePanel>
+    );
+  }
+  if (error) return <ErrorPanel error={error} />;
+  if (isLoading || !reader || !workspace) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-5 w-1/2" />
+        <Skeleton className="h-96 rounded-lg" />
+      </div>
+    );
+  }
+
+  const { paper } = reader;
+  const sourceUrl = paper.arxivId
+    ? `https://arxiv.org/abs/${paper.arxivId}`
+    : paper.doi
+      ? `https://doi.org/${paper.doi}`
+      : null;
+
+  return (
+    <div className="space-y-4">
+      <Link
+        href={`/w/${slug}`}
+        className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-ink"
+      >
+        <ArrowLeft className="h-4 w-4" /> {workspace.name}
+      </Link>
+
+      <header className="space-y-3 border-b border-border pb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="eyebrow flex items-center gap-1">
+            <Lock className="h-3 w-3" /> {workspace.name}
+          </span>
+          {paper.isDraft && <DraftMark />}
+          <IndexStatus index={paper.index} />
+        </div>
+        <h1 className="max-w-4xl text-2xl md:text-[28px]">{paper.title}</h1>
+        <p className="text-sm text-gray-700">
+          {authorLine(paper.authors, 4)}
+          {paper.venue && (
+            <span className="text-gray-500">
+              {' '}
+              · {paper.venue}
+              {paper.year ? ` ${paper.year}` : ''}
+            </span>
+          )}
+          {sourceUrl && (
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 inline-flex items-center gap-1 font-mono text-xs text-cedar-700 hover:underline"
+            >
+              {paper.arxivId ? `arXiv:${paper.arxivId}` : paper.doi}{' '}
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+        </p>
+        {paper.index.status === 'FAILED' && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-md border border-error/20 bg-error-light p-3 text-sm sm:flex-row sm:items-center"
+          >
+            <p className="flex-1 text-error-dark">
+              <strong>Indexing failed.</strong> {paper.index.failureReason}{' '}
+              Upload a PDF with selectable text, or retry.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="bg-card"
+              onClick={reindex}
+            >
+              <RotateCw className="h-3.5 w-3.5" /> Retry indexing
+            </Button>
+          </div>
+        )}
+      </header>
+
+      {/* Mobile: one column at a time */}
+      <div
+        role="tablist"
+        aria-label="Reader view"
+        className="grid grid-cols-2 rounded-md border border-input bg-card p-0.5 lg:hidden"
+      >
+        {(['paper', 'ai'] as const).map((v) => (
+          <button
+            key={v}
+            role="tab"
+            aria-selected={mobileView === v}
+            onClick={() => setMobileView(v)}
+            className={cn(
+              'rounded py-2 text-sm font-medium',
+              mobileView === v ? 'bg-cedar-700 text-white' : 'text-gray-600',
+            )}
+          >
+            {v === 'paper' ? 'Paper' : 'AI reading help'}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-12">
+        <article
+          className={cn('min-w-0', mobileView !== 'paper' && 'hidden lg:block')}
+        >
+          <section className="mb-5 rounded-3xl bg-card p-4 ring-1 ring-border md:p-5">
+            <p className="eyebrow mb-2">Abstract</p>
+            <p className="font-display text-[17px] leading-[1.7] text-gray-800">
+              {reader.abstract}
+            </p>
+          </section>
+          <div className="space-y-5">
+            {reader.sections.map((s) => (
+              <section key={s.number} aria-labelledby={`sec-${s.number}`}>
+                <h2
+                  id={`sec-${s.number}`}
+                  className="mb-3 flex items-baseline gap-3 text-xl"
+                >
+                  <span className="font-mono text-sm font-medium text-gray-500">
+                    §{s.number}
+                  </span>
+                  {s.heading}
+                </h2>
+                <div className="space-y-4">
+                  {s.paragraphs.map((p) => (
+                    <p
+                      key={p.id}
+                      id={`para-${p.id}`}
+                      className={cn(
+                        '-mx-3 scroll-mt-24 rounded-md border-l-2 border-transparent px-3 py-1 font-display text-[17px] leading-[1.75] text-gray-800 transition-colors duration-500',
+                        highlighted === p.id && 'border-cedar-700 bg-cedar-50',
+                      )}
+                    >
+                      {p.text}
+                    </p>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        </article>
+
+        <div
+          className={cn(
+            'lg:sticky lg:top-20 lg:self-start',
+            mobileView !== 'ai' && 'hidden lg:block',
+          )}
+        >
+          <AiPanel
+            workspaceId={workspace.id}
+            paper={paper}
+            onCite={showCitation}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

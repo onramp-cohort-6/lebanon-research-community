@@ -1,21 +1,22 @@
-'use client';
+import { SiteHeader } from '@/components/site-header';
+import { MobileNav } from '@/components/mobile-nav';
+import { SiteFooter } from '@/components/site-footer';
+import { OnboardingGate } from '@/components/onboarding-gate';
 
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
-import { AppSidebar } from '@/components/app-sidebar';
-import { TopNavbar } from '@/components/top-navbar';
-
-export default function DashboardLayout({
+export default function AuthenticatedLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <TopNavbar />
-        <main className="flex-1 bg-gray-50 p-6">{children}</main>
-      </SidebarInset>
-    </SidebarProvider>
+    <div className="flex min-h-dvh flex-col">
+      <OnboardingGate />
+      <SiteHeader />
+      <main className="mx-auto w-full flex-1 max-w-7xl px-4 pt-4 pb-12 md:px-6 md:pt-5">
+        {children}
+      </main>
+      <SiteFooter />
+      <MobileNav />
+    </div>
   );
 }

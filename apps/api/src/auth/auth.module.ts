@@ -4,7 +4,8 @@ import Redis from 'ioredis';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './guards/auth.guard';
-import { RolesGuard } from './guards/roles.guard';
+import { PlatformAdminGuard } from './guards/platform-admin.guard';
+import { RateLimitService } from './rate-limit.service';
 import { SessionService } from './session.service';
 import { MailModule } from '../mail/mail.module';
 
@@ -13,6 +14,7 @@ import { MailModule } from '../mail/mail.module';
   providers: [
     AuthService,
     SessionService,
+    RateLimitService,
     {
       provide: 'REDIS_CLIENT',
       useFactory: () => {
@@ -25,10 +27,10 @@ import { MailModule } from '../mail/mail.module';
     },
     {
       provide: APP_GUARD,
-      useClass: RolesGuard,
+      useClass: PlatformAdminGuard,
     },
   ],
   controllers: [AuthController],
-  exports: [AuthService, SessionService],
+  exports: [AuthService, SessionService, RateLimitService],
 })
 export class AuthModule {}

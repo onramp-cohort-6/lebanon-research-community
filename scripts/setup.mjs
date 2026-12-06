@@ -76,6 +76,7 @@ console.log(`
 
     npm run dev
 
-Then open http://localhost:3000 and sign in as admin@bootcamp-starter.local.
+Then open http://localhost:3000 and sign in as admin@cedarscholar.local
+(or any new address: the link creates the account).
 The sign-in link arrives in Mailpit: http://localhost:8025
 `);

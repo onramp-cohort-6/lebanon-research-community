@@ -4,7 +4,7 @@ Instructions for AI coding assistants (Claude Code, Cursor, Codex, Aider, etc.) 
 
 ## What this repo is
 
-A generic full-stack bootcamp starter on Turborepo. Multi-tenant auth (orgs + roles) is pre-wired; everything domain-specific is left for the student to build.
+CedarScholar, the research community of Lebanon and its diaspora, built on a Turborepo full-stack starter. Product and tenancy rules: `PROJECT_CONTEXT.md`; architecture and Decision Log: `ARCHITECTURE.md`; data model: `docs/DATABASE_DESIGN.md`.
 
 ## Stack
 
@@ -12,7 +12,7 @@ A generic full-stack bootcamp starter on Turborepo. Multi-tenant auth (orgs + ro
 - **`apps/web`** — Next.js 16 (App Router) + React 19 + Tailwind v4 + shadcn/ui on port 3000
 - **`packages/database`** — Prisma 7 + PostgreSQL 18, exported as `@repo/db`
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
-- **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025
+- **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025, S3-compatible storage :9000 (console :9001)
 
 ## Dev workflow
 
@@ -31,20 +31,27 @@ Every request/response shape on the wire is a Zod schema in `packages/contracts/
 
 After changing contracts, run `npx tsc -p packages/contracts` to rebuild before downstream type-checking.
 
-### Multi-tenant auth
+### Tenancy and permissions
 
-Three roles: `SUPER_ADMIN` (platform), `ORG_ADMIN` (one org), `MEMBER` (regular user). Most tenant-scoped models will have an `organizationId` FK indexed with `@@index([organizationId])`.
+There are no global roles. Permissions come from three places:
 
-**Every Prisma query on a tenant-scoped model must filter by `organizationId`.** No exceptions. Even `findUnique` should be `findFirst({ where: { id, organizationId } })`. Cross-tenant leakage is the #1 security bug in multi-tenant SaaS.
+- `User.isPlatformAdmin`: platform moderation (reviewing institution requests). Restrict a route with `@PlatformAdmin()`.
+- `OrganizationAdmin` rows: rights over one institution, or one of its units (`unitId`; null means the whole institution). Check them in the service that owns the resource.
+- `Membership` rows (coming with workspaces): a role per club, lab or personal workspace.
+
+An `Organization` is a **public institution** (AUB, LAU, CNRS-L), not a tenant. The tenant is the **workspace**: tenant-scoped models carry a `workspaceId` FK indexed with `@@index([workspaceId])`.
+
+**Every Prisma query on a tenant-scoped model must filter by `workspaceId`.** No exceptions. Even `findUnique` should be `findFirst({ where: { id, workspaceId } })`. Cross-tenant leakage is the #1 security bug in multi-tenant SaaS.
 
 ### NestJS (`apps/api`)
 
 - One folder per feature: `src/<feature>/<feature>.{controller,service,module}.ts`. Register the module in `app.module.ts`.
 - Validate every request body / query with `ZodValidationPipe` from `src/common/pipes/`. Schemas come from `@repo/contracts`. Pass it to the parameter (`@Body(new ZodValidationPipe(schema))`), not `@UsePipes`, which would also run it on `@CurrentUser()` and route params.
 - Database access only through `PrismaService` (extends `PrismaClient`, in `src/database/`). Never `new PrismaClient()` outside `packages/database`.
-- Routes are protected by default (global `AuthGuard`). Use `@Public()` to opt out, `@Roles(...)` to restrict by role, `@CurrentUser()` to get the calling user.
-- Cookie-based sessions (`bootcamp_starter_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords.
+- Routes are protected by default (global `AuthGuard`). Use `@Public()` to opt out, `@PlatformAdmin()` to restrict to platform admins, `@CurrentUser()` to get the calling user.
+- Cookie-based sessions (`cedarscholar_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords. A link for an unknown address creates the account when it is used (never when it is requested); new accounts finish the `/welcome` form (`PATCH /me`). Magic-link requests are rate-limited per address and per IP in Redis (`RateLimitService`).
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
+- Files: never accept file bytes in the API. Use `FilesService` (presigned upload, `complete` checks size and real type) and point your row at `stored_file`; add a purpose to `fileRules` in contracts for a new kind of file. Only `StorageService` talks to the bucket. See `docs/DATABASE_DESIGN.md` §11.
 - Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
 - Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
 - Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.e2e-spec.ts` for e2e. CI runs both.
@@ -68,7 +75,9 @@ Three roles: `SUPER_ADMIN` (platform), `ORG_ADMIN` (one org), `MEMBER` (regular 
 - UUID primary keys (`@id @default(uuid())`), `createdAt`/`updatedAt` on every mutable model.
 - Index every FK with `@@index([fkField])`, unless the field is already `@unique`.
 - Cascade for owned children, `SetNull` for soft refs.
-- Never hand-edit migration SQL. Edit the schema, then run `npm run db:migrate -- --name <change>` (also regenerates the client).
+- Never hand-edit the SQL Prisma generates. Edit the schema, then run `npm run db:migrate -- --name <change>` (also regenerates the client).
+- Exception, for what Prisma cannot express (`CHECK` constraints, partial or expression indexes, pgvector, RLS): generate with `--create-only`, **append** the raw SQL to the end of the generated file under a comment, then apply. The PR needs a reviewer's approval for it. Write "unique, NULL counts as a value" as two partial unique indexes, not `NULLS NOT DISTINCT`: Prisma ignores partial indexes when diffing but would drop the other kind. Check with `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`, which must print an empty migration.
+- Database names are snake_case through `@map`/`@@map`; keys are `@default(uuid(7)) @db.Uuid`; timestamps are `@db.Timestamptz(3)` (`docs/DATABASE_DESIGN.md` §10).
 - Migrations and `prisma generate` are interactive — when scripting, always pass `--name <name>` explicitly to avoid hangs.
 
 ### Contracts (`packages/contracts`)
@@ -103,7 +112,7 @@ Run those commands locally before pushing if you want a pre-flight check.
 - Don't add Husky / lint-staged / pre-commit hooks. Quality gates live in CI.
 - Don't define DTOs in `apps/api` or `apps/web` — put them in `packages/contracts`.
 - Don't access Prisma directly from controllers — go through a service that uses `PrismaService`.
-- Don't filter tenant-scoped queries without `organizationId`.
+- Don't query tenant-scoped models without a `workspaceId` filter.
 - Don't hand-edit files under `apps/web/components/ui/`.
-- Don't hand-edit migration SQL.
+- Don't edit the SQL Prisma generated; only append raw SQL it cannot express (see Prisma above).
 - Don't run `prisma migrate dev` without `--name` in scripts — it prompts and will hang.

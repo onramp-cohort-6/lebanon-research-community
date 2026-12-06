@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const SESSION_COOKIE_NAME = 'bootcamp_starter_session';
+const SESSION_COOKIE_NAME = 'cedarscholar_session';
 
 // Public routes that don't require authentication
 const publicRoutes = ['/login', '/auth/verify'];
 
 // Default landing page for authenticated users
-const DEFAULT_AUTHENTICATED_ROUTE = '/dashboard';
+const DEFAULT_AUTHENTICATED_ROUTE = '/home';
 
 function isPublicRoute(pathname: string): boolean {
   return publicRoutes.some(
@@ -26,7 +26,7 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
     // Redirect authenticated users to dashboard
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    return NextResponse.redirect(new URL('/home', request.url));
   }
 
   // Redirect authenticated users away from public pages

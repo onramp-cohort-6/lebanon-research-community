@@ -1,35 +1,70 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Settings } from 'lucide-react';
+'use client';
+
+import { useUser } from '@/hooks/use-auth';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/page-header';
+import { Mark } from '@/components/provenance';
+import { AvatarEditor } from '@/components/avatar-editor';
+
+function Row({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid gap-1 px-4 py-4 sm:grid-cols-[200px_1fr] sm:gap-6">
+      <dt className="text-sm text-gray-600">{label}</dt>
+      <dd className="text-sm text-ink">{children}</dd>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
+  const { user, isLoading } = useUser();
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Manage your account and organization settings
-        </p>
-      </div>
-
-      <Card className="border-gray-200 bg-white shadow-sm">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg font-semibold text-gray-900">
-            <Settings className="h-5 w-5 text-gray-500" />
-            Account Settings
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex min-h-75 flex-col items-center justify-center">
-          <div className="text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
-              <Settings className="h-8 w-8 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-medium text-gray-900">Coming Soon</h3>
-            <p className="mt-1 text-sm text-gray-500">
-              Settings features are being developed.
-            </p>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Settings"
+        title="Account"
+        description="Your photo and sign-in details. Editing the rest of your profile and connecting AI tools arrive in later milestones."
+      />
+      <section className="space-y-3">
+        <h2 className="text-lg">Profile</h2>
+        {isLoading || !user ? (
+          <Skeleton className="h-24 rounded-lg" />
+        ) : (
+          <div className="rounded-3xl border border-border bg-card">
+            <AvatarEditor user={user} />
           </div>
-        </CardContent>
-      </Card>
+        )}
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-lg">Sign-in</h2>
+        {isLoading || !user ? (
+          <Skeleton className="h-32 rounded-lg" />
+        ) : (
+          <dl className="divide-y divide-gray-200 rounded-3xl border border-border bg-card">
+            <Row label="Name">{user.name}</Row>
+            <Row label="Email">{user.email}</Row>
+            <Row label="Sign-in method">Email link (no password)</Row>
+          </dl>
+        )}
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-lg">AI tools</h2>
+        <div className="rounded-3xl border border-border bg-card p-4 text-sm text-gray-700">
+          <Mark tone="neutral" className="mb-2">
+            Planned
+          </Mark>
+          <p>
+            Connect your own assistant, choose which workspaces it can read, and
+            revoke clients at any time. Lab admins can block external tools for
+            a whole workspace.
+          </p>
+        </div>
+      </section>
     </div>
   );
 }
