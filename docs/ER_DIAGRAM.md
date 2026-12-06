@@ -1,12 +1,13 @@
 # CedarScholar ER diagram
 
-All 49 tables of the data model in one diagram. It is generated from the four views in [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §7, which stay the source of truth: change a table there, then regenerate this file. The reasons behind each table and column are in that document.
+All 50 tables of the data model in one diagram. It is generated from the four views in [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §7, which stay the source of truth: change a table there, then regenerate this file. The reasons behind each table and column are in that document.
 
 How to read it:
 
 - `||--o{` is one-to-many, `||--o|` is one-to-zero-or-one, `|o--o{` is an optional one-to-many.
 - A column comment starting with `NEW` marks a table or column that the spec does not have.
-- Organizations form one tree through `Organization.parentId`; `isPartOfParent` marks faculties and departments (`DATABASE_DESIGN.md` §8).
+- Faculties, schools, departments and divisions are `OrganizationUnit`s that nest through `parentId`; `Organization.parentId` links one real organization under another, such as a subsidiary (`DATABASE_DESIGN.md` §8).
+- Column names are the Prisma field names; the database uses singular snake_case table and column names (`DATABASE_DESIGN.md` §10).
 - The MCP tables are planned for the stretch goal (`DATABASE_DESIGN.md` §9).
 
 GitHub draws the diagram below. On a large screen, open it full screen with the button in its top-right corner.
@@ -17,8 +18,13 @@ erDiagram
   User ||--o{ Affiliation : "holds"
   Organization ||--o{ Affiliation : "employs"
   Organization |o--o{ Organization : "parent of"
+  Organization ||--o{ OrganizationUnit : "contains"
+  OrganizationUnit |o--o{ OrganizationUnit : "parent of"
+  OrganizationUnit |o--o{ Affiliation : "in unit"
   User ||--o{ OrganizationAdmin : "administers via"
   Organization ||--o{ OrganizationAdmin : "has admins"
+  OrganizationUnit |o--o{ OrganizationAdmin : "scoped to"
+  OrganizationUnit |o--o{ Achievement : "asked to verify"
   User ||--o{ Connection : "requests"
   User ||--o{ Connection : "receives"
   User ||--o{ ResearcherInterest : "lists"
@@ -30,6 +36,7 @@ erDiagram
   User ||--o{ CollaboratorSuggestion : "gets"
   User ||--o{ CollaboratorSuggestion : "is suggested as"
   Organization |o--o{ Workspace : "owns (labs)"
+  OrganizationUnit |o--o{ Workspace : "houses (labs)"
   Workspace ||--o{ Membership : "has"
   User ||--o{ Membership : "joins"
   Workspace ||--o{ JoinRequest : "receives"
@@ -52,6 +59,7 @@ erDiagram
   WorkspacePaper ||--o{ PaperNote : "annotated"
   User |o--o{ Post : "writes"
   Organization |o--o{ Post : "writes"
+  OrganizationUnit |o--o{ Post : "writes as unit"
   Workspace |o--o{ Post : "club-only posts"
   Post ||--o{ PostComment : "has"
   PostComment |o--o{ PostComment : "replies (one level)"
@@ -93,7 +101,7 @@ erDiagram
 
   User {
     uuid id PK
-    text email UK
+    text email UK "unique on lower(email); table user_account"
     text name
     bool isSuperAdmin "platform moderation"
     timestamptz createdAt
@@ -111,20 +119,31 @@ erDiagram
     uuid id PK
     uuid userId FK
     uuid organizationId FK
+    uuid unitId FK "nullable, deepest unit, same organization"
     bool isPrimary "one primary per user"
   }
   Organization {
     uuid id PK
-    uuid parentId FK "NEW column: null = top of a tree"
+    uuid parentId FK "NEW column: nullable, another organization"
     text name
     text shortName
-    text kind "UNIVERSITY, COMPANY, RESEARCH_CENTRE, NGO, GOVERNMENT, FACULTY, SCHOOL, DEPARTMENT, DIVISION"
-    bool isPartOfParent "NEW column: true = part of its parent, not a separate organization"
-    smallint depth "NEW column: 0 to 5"
+    text kind "university, company, research centre, NGO, government"
+    smallint depth "NEW column: 0 to 2"
+  }
+  OrganizationUnit {
+    uuid id PK
+    uuid organizationId FK
+    uuid parentId FK "NEW column: null = directly under the organization"
+    text kind "NEW column: FACULTY, SCHOOL, DEPARTMENT, DIVISION, CENTRE, OTHER"
+    text name
+    text shortName "NEW column"
+    smallint depth "NEW column: 0 to 3"
   }
   OrganizationAdmin {
-    uuid organizationId PK "FK Organization, any node"
-    uuid userId PK "FK User"
+    uuid id PK "NEW surrogate key"
+    uuid organizationId FK
+    uuid userId FK
+    uuid unitId FK "NEW column: null = whole organization"
   }
   Connection {
     uuid id PK
@@ -150,6 +169,7 @@ erDiagram
     uuid id PK
     uuid userId FK
     uuid organizationId FK "nullable: self-reported"
+    uuid unitId FK "NEW column: nullable, unit asked to verify"
     text type
     text title
     int year
@@ -165,7 +185,7 @@ erDiagram
     uuid userId PK "NEW, FK User"
     uuid suggestedUserId PK "FK User"
     text reason
-    real score
+    float score "double precision"
     timestamptz dismissedAt
   }
   Workspace {
@@ -175,6 +195,7 @@ erDiagram
     text kind "PERSONAL, CLUB, LAB"
     text joinPolicy "OPEN, REQUEST, INVITE"
     uuid organizationId FK "required when LAB"
+    uuid unitId FK "NEW column: nullable, same organization"
     text city
     int aiMonthlyLimit "NEW column"
     bool externalAiBlocked "NEW column: blocks MCP clients"
@@ -279,6 +300,7 @@ erDiagram
     uuid id PK
     uuid authorUserId FK "one of user or organization"
     uuid authorOrganizationId FK
+    uuid authorUnitId FK "NEW column: nullable, same organization"
     text category
     text visibility "PUBLIC, WORKSPACE"
     uuid workspaceId FK "required when WORKSPACE"
@@ -288,7 +310,7 @@ erDiagram
     uuid attachedSessionId FK
     uuid attachedAchievementId FK
     bool aiAssisted "NEW column"
-    timestamptz createdAt "index DESC"
+    timestamptz createdAt "partial feed indexes, see §10"
   }
   PostComment {
     uuid id PK
@@ -296,19 +318,23 @@ erDiagram
     uuid parentId FK "nullable"
     uuid userId FK
     text body
+    timestamptz createdAt "NEW column"
   }
   PostReaction {
     uuid postId PK "FK Post"
     uuid userId PK "FK User"
     text type "LIKE, CONGRATULATE"
+    timestamptz createdAt "NEW column"
   }
   SavedPost {
+    uuid userId PK "FK User, first in the key"
     uuid postId PK "FK Post"
-    uuid userId PK "FK User"
+    timestamptz savedAt "NEW column"
   }
   PostTopic {
     uuid postId PK "NEW, FK Post"
     uuid topicId PK "FK Topic"
+    timestamptz createdAt
   }
   Collection {
     uuid id PK
@@ -328,6 +354,7 @@ erDiagram
     text href
     bool read
     text idempotencyKey UK
+    timestamptz createdAt "NEW column"
   }
   AuditLog {
     uuid id PK
@@ -385,7 +412,7 @@ erDiagram
     uuid userId PK "NEW, FK User"
     uuid paperId PK "FK Paper"
     text reason
-    real score
+    float score "double precision"
     text source
   }
   RecommendationFeedback {
@@ -426,9 +453,11 @@ erDiagram
     uuid clientId PK "FK McpClient"
     text tool PK
     bool enabled
+    timestamptz createdAt "NEW column"
   }
   McpWorkspaceGrant {
     uuid clientId PK "FK McpClient"
     uuid workspaceId PK "FK Workspace"
+    timestamptz createdAt "NEW column"
   }
 ```
