@@ -48,6 +48,22 @@ npm run dev
 
 `npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Mailpit, applies the migrations and seeds sample data. It is safe to re-run, and it never overwrites your `.env` files.
 
+### Run everything in Docker
+
+To test the whole app without Node installed, build and start every service in containers:
+
+```bash
+npm run docker:up     # builds api + web images, runs migrations and seed, waits until healthy
+npm run docker:logs   # follow api and web logs
+npm run docker:down   # stop (data volumes are kept)
+```
+
+The URLs are the same as above. Stop `npm run dev` first, because both use ports 3000 and 3001. If another project already uses 5433 or 6380, override the host ports: `POSTGRES_HOST_PORT=5434 REDIS_HOST_PORT=6381 npm run docker:up`.
+
+### Mock API mode
+
+The web app has screens for clubs, papers, AI reading help and achievements before their API endpoints exist. With `NEXT_PUBLIC_API_MOCKS=true` (the default in `apps/web/.env.example` and the Docker image), the browser answers those endpoints from `apps/web/lib/mock-api`. Sign-in is always real. When an endpoint ships in `apps/api`, delete its route from the mock router.
+
 ### Signing in
 
 There are no passwords. Request a link at <http://localhost:3000/login>, then open it from Mailpit. The seed creates one account per role:
