@@ -1,0 +1,25 @@
+project_name: "CedarScholar"
+default_status: "To Do"
+statuses: ["To Do", "In Progress", "Done"]
+labels: ["frontend", "backend", "infra", "ai", "docs", "testing"]
+definition_of_done:
+  - "CI green on the PR: lint, types, unit, format, build, e2e"
+  - "Tests cover the business logic this task adds"
+  - "Every query on a tenant table filters by workspaceId (AGENTS.md)"
+  - "Request and response shapes live in packages/contracts"
+  - "The mock routes this task replaces are deleted from apps/web/lib/mock-api"
+  - "New endpoints are listed in the API contract in ARCHITECTURE.md"
+  - "PR template filled, this task linked, under about 400 changed lines"
+  - "Approved by a teammate before merge"
+date_format: "yyyy-mm-dd"
+max_column_width: 20
+auto_open_browser: false
+default_port: 6420
+browser_hostname: "127.0.0.1"
+remote_operations: true
+auto_commit: false
+filesystem_only: false
+bypass_git_hooks: false
+check_active_branches: true
+active_branch_days: 30
+task_prefix: "task"

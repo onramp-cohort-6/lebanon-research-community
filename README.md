@@ -108,6 +108,21 @@ If you use Claude Code, Cursor, Codex, or another AI coding assistant: read [`AG
 
 The shadcn MCP server is pre-configured in `.mcp.json` if you want your AI assistant to add UI components directly.
 
+## How we work
+
+Tasks live as Markdown files in [`backlog/`](backlog/), one per task, in one-week sprints. Anyone takes any ready task. See the board with `npx backlog.md board` (terminal) or `npx backlog.md browser` (web).
+
+- **The rules:** [How we work](backlog/docs/doc-1%20-%20How-we-work.md): taking a task, reviews, the Definition of Done.
+- **The plan:** [Sprint plan](backlog/docs/doc-2%20-%20Sprint-plan.md): the five sprints to Jan 8, the critical path, where each pass-bar item is covered.
+
+### Branching strategy
+
+- `main` is protected: changes land only through a pull request with one teammate's approval and green CI. No direct pushes.
+- One short-lived branch per task, from `main`: `feat/`, `fix/`, `chore/`, `docs/` or `test/`, then `task-<n>-<short-name>` (for example `feat/task-6-workspaces-api`).
+- Claim a task on its branch and open a draft PR right away, so the team sees it is taken.
+- Conventional Commits with the package as scope: `feat(api): add join request approval`.
+- One concern per PR, under about 400 changed lines; the PR template filled, with the task ID linked.
+
 ## Quality gates
 
 There are **no local git hooks**. Quality is checked in CI (`.github/workflows/ci.yml`) on every PR. To run the same checks before pushing:

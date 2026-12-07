@@ -1,0 +1,81 @@
+---
+id: doc-2
+title: Sprint plan
+type: specification
+created_date: '2026-12-07T11:52:45Z'
+---
+
+# Sprint plan: Dec 7 to Jan 8
+
+## The finish line
+
+- **Deadline:** the end of the bootcamp (Moustafa, Nov 30; the exact day is to come). The course calendar's last sessions are Thu Jan 7 and Fri Jan 8, so we plan to **submit by Fri Jan 8**, with the **code frozen on Wed Jan 6** in the evening (fixes only after that).
+- **What we're graded on:** the guide's minimum passing bar (17 items, mapped to tasks below), then the rubric: code quality 20%, backend and data 20%, architecture 15%, frontend 10%, AI 10%, testing and CI 10%, Git discipline 10%, demo 5%. Each person's grade moves with their GitHub contributions and the peer reflections.
+- **What we demo:** the 5-minute script in PROJECT_CONTEXT.md section 9. Every sprint moves one part of it from mock to real.
+
+## Where we start (Dec 7)
+
+- **Done:** the starter fitted to our design (identity, institutions, sign-up, file uploads), the whole frontend on a mock API, the shared contracts for most resources, Docker with pgvector's image, CI with e2e.
+- **Not started:** the tenant (Workspace, Membership), every feature endpoint, embeddings and AI, the isolation tests.
+- **To fix:** PRs #1 to #4 were merged without a teammate's approval. From the next PR on, every PR gets one (task-1).
+
+## The sprints
+
+| Sprint | Dates | Sessions | Goal: done means |
+| :-- | :-- | :-- | :-- |
+| **1 Foundation** | Mon Dec 7 to Sun Dec 13 | Dec 7, 9, 10, 11 | The tenant exists and is enforced: workspaces and memberships, one central scope, the first isolation test green in CI. AI provider and pgvector on. Main protected, descoping asked. |
+| **2 Clubs and library** | Mon Dec 14 to Sun Dec 20 | Dec 14, 16, 17 | Slice 1 end to end: join a club, rate it, verify an achievement, add papers to its library. Profiles and connections real. |
+| **3 AI reading** | Mon Dec 21 to Sun Dec 27 | none (Dec 25 off) | Slice 2: a paper added to a club is indexed per workspace, read with the four AI modes and found by meaning. **The minimum passing bar is met.** |
+| **4 Ask the paper** | Mon Dec 28 to Sun Jan 3 | Dec 28, 30 | Ask this paper with citations, AI rate limits, the full isolation suite, realistic seed data. |
+| **5 Ship** | Mon Jan 4 to Fri Jan 8 | Jan 4, 7, 8 | A clean clone runs from the README, docs match the code, mocks gone, demo rehearsed, submitted. |
+
+**Sprint 1 is small on purpose:** Phase 2 is due Fri Dec 11 for all three of us. It holds only what everything else waits on, plus the rules. Anyone with spare hours takes a ready Sprint 2 task: profiles (task-10), connections (task-11) and achievements (task-12) don't depend on the tenant work.
+
+**Sprint 3 falls in the holiday week** with no sessions. It is the riskiest sprint, which is why the pass bar is planned there and not in Sprint 5: if it slips, Sprint 4 still has room.
+
+## The critical path
+
+Most of the board waits on one chain:
+
+**task-3** Workspace and Membership → **task-4** central scope → **task-17** club library → **task-20** embedding worker → **task-21** / **task-22** search and AI modes → **task-27** Ask this paper
+
+Rules for it: whoever has the most hours this week takes task-3 first; a PR on the chain gets reviewed the same day; task-7 (AI provider) runs in parallel so task-20 never waits for it.
+
+## Minimum passing bar: where each item is covered
+
+| # | Pass-bar item (guide) | Covered by |
+| :-- | :-- | :-- |
+| 1 | Submitted by the deadline, present at demo day | task-40, task-39 |
+| 2 | Runs locally from a clean clone | task-37 |
+| 3 | Multi-tenancy, enforced isolation, a test proving it | task-3, task-4, task-5, task-23, task-26 |
+| 4 | Auth with at least two roles | auth on main; workspace roles in task-4; task-19 |
+| 5 | A meaningful AI feature reachable from the UI | task-22, task-27 |
+| 6 | pgvector, embeddings scoped per tenant | task-7, task-20, task-21 |
+| 7 | PostgreSQL with a proper Prisma schema | task-3, task-12, task-17 and every feature task |
+| 8 | Architecture document | task-8, task-9, task-38 |
+| 9 | A unit test for real business logic | task-16 (ranking), task-13 (join rules), task-12 (verification) |
+| 10 | ESLint and Prettier passing | in CI already |
+| 11 | CI on every PR | in CI already |
+| 12 | Docker Compose brings up the environment | on main already; checked in task-37 |
+| 13 | Every PR approved by a teammate | task-1 and How we work (not yet true for PRs #1 to #4) |
+| 14 | PR template used | How we work |
+| 15 | `.env.example` complete | task-37, and task-7 for the AI key |
+| 16 | No secrets in the history | task-37 |
+| 17 | Peer reflections | task-40 |
+
+## Scope
+
+- **Core** (needed for the bar and the demo): Sprints 1 to 4.
+- **Stretch** (built only if Core is done): feed and posts, recommendations, MCP, session RSVP, nested units and unit admins, the AI extras in the screens, deployment, OpenAPI. The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
+
+## Risks
+
+| Risk | What we do |
+| :-- | :-- |
+| The tenant work (task-3, task-4) blocks most of the board | Taken first, kept small, reviewed the same day |
+| Phase 2 takes most of this week | Sprint 1 holds only the foundation and the rules |
+| The holiday week (Sprint 3) has no sessions | Thursday check-in still happens; the pass bar is planned early enough to slip a week |
+| The screens show features we won't build | Descope early (task-2), remove their screens (task-36) |
+| Unreviewed merges again | Protected main (task-1), reviews within 24 hours |
+| AI cost (each team pays its own) | Summaries cached per paper and mode, a spend cap, the fake provider in tests |
+| One person ends up in one area | The spread rule in How we work: everyone authors and reviews in all four areas |
