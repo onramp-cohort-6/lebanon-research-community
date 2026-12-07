@@ -29,7 +29,7 @@ created_date: '2026-12-07T11:52:45Z'
 | **4 Ask the paper** | Mon Dec 28 to Sun Jan 3 | Dec 28, 30 | Ask this paper with citations, AI rate limits, the full isolation suite, realistic seed data, notifications, the public paper catalog and reading lists, rate limits and safe errors on every route. |
 | **5 Ship** | Mon Jan 4 to Fri Jan 8 | Jan 4, 7, 8 | A clean clone runs from the README, docs match the code, mocks gone, demo rehearsed, submitted. |
 
-**Sprint 1 is small on purpose:** Phase 2 is due Fri Dec 11 for all three of us. It holds only what everything else waits on, plus the rules. Anyone with spare hours takes a ready Sprint 2 task: profiles (task-10), connections (task-11) and achievements (task-12) don't depend on the tenant work.
+**Sprint 1 is small on purpose:** Phase 2 is due Fri Dec 11 for all three of us. It holds only what everything else waits on, plus the rules. Anyone with spare hours takes a ready Sprint 2 task: connections (task-11) and the auth tests (task-19) don't depend on the tenant work, achievements (task-12) needs only the Workspace table (task-3), and profiles (task-10) follow achievements.
 
 **Sprint 3 falls in the holiday week** with no sessions. It is the riskiest sprint, which is why the pass bar is planned there and not in Sprint 5: if it slips, Sprint 4 still has room.
 
@@ -39,7 +39,7 @@ Most of the board waits on one chain:
 
 **task-3** Workspace and Membership → **task-4** central scope → **task-17** club library → **task-20** embedding worker → **task-21** / **task-22** search and AI modes → **task-27** Ask this paper
 
-Rules for it: whoever has the most hours this week takes task-3 first; a PR on the chain gets reviewed the same day; task-7 (AI provider) runs in parallel so task-20 never waits for it.
+Rules for it: whoever has the most hours this week takes task-3 first; a PR on the chain gets reviewed the same day; task-7 (AI provider) starts once task-3 lands and runs in parallel with task-4 and task-17, so task-20 never waits for it.
 
 ## Minimum passing bar: where each item is covered
 
@@ -66,7 +66,7 @@ Rules for it: whoever has the most hours this week takes task-3 first; a PR on t
 ## Scope
 
 - **Core** (needed for the bar and the demo): Sprints 1 to 4.
-- **Stretch** (built only if Core is done): feed and posts, recommendations, MCP (four steps, task-43 and task-56 to task-58), session RSVP, nested units and unit admins, links between organizations, labs created by organization admins, AI on public papers, the AI extras in the screens, retention jobs, deployment, OpenAPI. The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
+- **Stretch** (taken only when no Core task is ready): feed and posts, recommendations, MCP (four steps, task-43 and task-56 to task-58), session RSVP, nested units and unit admins, links between organizations, labs created by organization admins, AI on public papers, the AI extras in the screens, retention jobs, deployment, OpenAPI. The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
 
 ## Coverage check (Dec 7)
 
@@ -97,7 +97,7 @@ Before the first sprint we checked that the board covers the whole product, in t
 | `/me/notifications`, `/me/notifications/read` | task-52 |
 | `/papers/:id/ai/:mode`, `/papers/semantic-search` | Stretch: task-53 |
 
-What the screens lack, so a task builds it: a create-club form (task-6), an invite form and an accept page (task-14), club settings (task-49), a search by meaning box in a club's library (task-21; the only one today is on the public Papers page). From the guide, not the screens: an API-wide rate limit and a safe error handler (task-51).
+What the screens lack, so a task builds it: a create-club form (task-6), an invite form and an accept page (task-14), club settings (task-49), a keyword search box and a search by meaning box in a club's library (task-24, task-21; the only search by meaning box today is on the public Papers page), the institution leaderboard (task-35). From the guide, not the screens: an API-wide rate limit and a safe error handler (task-51).
 
 **Pass 2, the documents.** `PROJECT_CONTEXT.md`, the Decision Log in `ARCHITECTURE.md`, `docs/DATABASE_DESIGN.md` (all 52 tables, §1 to §11), `docs/schema-review.md`, `docs/screenshots/README.md` and the code's TODOs. Every table now has a task, and every design point a task's criteria or description names:
 

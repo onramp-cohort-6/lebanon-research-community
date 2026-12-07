@@ -4,12 +4,13 @@ title: Achievements and verification by the named organization
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:43Z'
-updated_date: '2026-12-07T12:53:38Z'
+updated_date: '2026-12-07T13:20:14Z'
 labels:
   - backend
   - frontend
 milestone: m-1
-dependencies: []
+dependencies:
+  - TASK-3
 priority: high
 type: feature
 ordinal: 12000
@@ -18,7 +19,7 @@ ordinal: 12000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PROJECT_CONTEXT.md 4.2. Status flow: SELF_REPORTED, PENDING, then VERIFIED or REJECTED with a reason. Only an admin of the named organization verifies (OrganizationAdmin exists). Independent of the tenant work.
+PROJECT_CONTEXT.md 4.2. Status flow: SELF_REPORTED, PENDING, then VERIFIED or REJECTED with a reason. Only an admin of the named organization verifies (OrganizationAdmin exists). Needs only the Workspace table (task-3), because AuditLog carries a workspace key; not the rest of the tenant work.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

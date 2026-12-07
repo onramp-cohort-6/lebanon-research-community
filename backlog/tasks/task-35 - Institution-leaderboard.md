@@ -4,6 +4,7 @@ title: Institution leaderboard
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:15Z'
+updated_date: '2026-12-07T13:19:40Z'
 labels:
   - backend
   - frontend
@@ -24,7 +25,7 @@ PROJECT_CONTEXT.md 4.1: institutions ranked by verified achievements in the last
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A nightly repeatable BullMQ job computes the ranking
-- [ ] #2 Shown on the organizations page
+- [ ] #2 Shown on the community page (researchers and institutions); no screen has a leaderboard yet
 <!-- AC:END -->
 
 ## Definition of Done

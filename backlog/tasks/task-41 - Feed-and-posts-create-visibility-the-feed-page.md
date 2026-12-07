@@ -4,7 +4,7 @@ title: 'Feed and posts: create, visibility, the feed page'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:24Z'
-updated_date: '2026-12-07T12:53:51Z'
+updated_date: '2026-12-07T13:19:40Z'
 labels:
   - backend
   - frontend
@@ -18,7 +18,7 @@ ordinal: 41000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PROJECT_CONTEXT.md 4.7; tables, CHECK constraints and the feed query in DATABASE_DESIGN.md sections 3 and 10. Built only if Core is done and Moustafa keeps it in scope (task-2).
+PROJECT_CONTEXT.md 4.7; tables, CHECK constraints and the feed query in DATABASE_DESIGN.md sections 3 and 10. Taken only when no Core task is ready, and only if Moustafa keeps it in scope (task-2).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

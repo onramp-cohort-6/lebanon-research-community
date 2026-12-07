@@ -4,6 +4,7 @@ title: Remove the mock API and dead code
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:17Z'
+updated_date: '2026-12-07T13:19:44Z'
 labels:
   - frontend
   - infra
@@ -22,9 +23,9 @@ Guide (software quality): no dead code, commented-out blocks or leftover debug l
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 apps/web/lib/mock-api is deleted; NEXT_PUBLIC_API_MOCKS is gone from .env.example, the Dockerfile and docker-compose.yml
-- [ ] #2 Screens of descoped features are removed
-- [ ] #3 No console.log and no commented-out blocks
+- [ ] #1 Screens of descoped features are removed
+- [ ] #2 No console.log and no commented-out blocks
+- [ ] #3 apps/web/lib/mock-api is deleted and NEXT_PUBLIC_API_MOCKS is gone everywhere (git grep finds nothing: today it is in .env.example, the Dockerfile, docker-compose.yml, turbo.json, lib/api.ts and the docs)
 <!-- AC:END -->
 
 ## Definition of Done

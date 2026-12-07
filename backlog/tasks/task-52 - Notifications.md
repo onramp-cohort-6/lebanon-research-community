@@ -4,13 +4,16 @@ title: Notifications
 status: To Do
 assignee: []
 created_date: '2026-12-07T12:41:09Z'
-updated_date: '2026-12-07T12:53:37Z'
+updated_date: '2026-12-07T13:19:41Z'
 labels:
   - backend
   - frontend
   - infra
 milestone: m-3
-dependencies: []
+dependencies:
+  - TASK-12
+  - TASK-13
+  - TASK-14
 priority: medium
 type: feature
 ordinal: 52000

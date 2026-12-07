@@ -4,11 +4,13 @@ title: Clean clone check, README setup guide and secret scan
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:18Z'
+updated_date: '2026-12-07T13:19:42Z'
 labels:
   - infra
   - docs
 milestone: m-4
-dependencies: []
+dependencies:
+  - TASK-29
 priority: high
 type: chore
 ordinal: 37000

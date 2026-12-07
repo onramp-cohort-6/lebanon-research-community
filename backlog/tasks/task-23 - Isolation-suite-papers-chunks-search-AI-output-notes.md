@@ -4,13 +4,17 @@ title: 'Isolation suite: papers, chunks, search, AI output, notes'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:58Z'
-updated_date: '2026-12-07T12:53:39Z'
+updated_date: '2026-12-07T13:19:35Z'
 labels:
   - testing
-milestone: m-2
+milestone: m-3
 dependencies:
   - TASK-21
   - TASK-22
+  - TASK-27
+  - TASK-31
+  - TASK-32
+  - TASK-34
 priority: high
 type: feature
 ordinal: 23000

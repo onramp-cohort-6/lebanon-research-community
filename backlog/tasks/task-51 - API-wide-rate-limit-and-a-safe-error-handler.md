@@ -4,6 +4,7 @@ title: API-wide rate limit and a safe error handler
 status: To Do
 assignee: []
 created_date: '2026-12-07T12:41:08Z'
+updated_date: '2026-12-07T13:19:39Z'
 labels:
   - backend
   - testing
@@ -17,7 +18,7 @@ ordinal: 51000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Guide (security): rate limiting, and a global error handler that never leaks stack traces or internal details. Today only magic links and AI questions are limited.
+Guide (security): rate limiting, and a global error handler that never leaks stack traces or internal details. Today only magic links and file uploads are limited.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

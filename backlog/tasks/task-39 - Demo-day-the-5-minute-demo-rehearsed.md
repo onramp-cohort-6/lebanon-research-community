@@ -4,10 +4,12 @@ title: 'Demo day: the 5-minute demo, rehearsed'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:21Z'
+updated_date: '2026-12-07T13:19:42Z'
 labels:
   - docs
 milestone: m-4
-dependencies: []
+dependencies:
+  - TASK-29
 priority: high
 type: docs
 ordinal: 39000

@@ -4,7 +4,7 @@ title: 'Connections: send, accept, decline, withdraw'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:42Z'
-updated_date: '2026-12-07T12:53:38Z'
+updated_date: '2026-12-07T13:19:38Z'
 labels:
   - backend
   - frontend
@@ -27,6 +27,7 @@ PROJECT_CONTEXT.md 4.1 and section 8 (tests that matter). Independent of the ten
 - [ ] #2 Nobody can connect to themselves (test)
 - [ ] #3 If A already asked B, B cannot send a separate request back (test)
 - [ ] #4 The connect button on a profile runs on the real API
+- [ ] #5 A profile lists the person's connections
 <!-- AC:END -->
 
 ## Definition of Done

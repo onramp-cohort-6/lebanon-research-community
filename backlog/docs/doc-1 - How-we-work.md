@@ -24,7 +24,7 @@ One board, one-week sprints, and anyone takes any task. Nobody is assigned work 
 3. Branch from main, named after the task: `feat/task-6-workspaces-api`, `fix/task-21-...`, `chore/...`, `docs/...`, `test/...`.
 4. On that branch, claim it: `backlog task edit task-6 -s "In Progress" -a @yourname`. Commit, push, and **open a draft PR straight away**. The claim now shows on everyone's board without anyone touching main.
 5. **One task in progress per person.** A second one only while the first is waiting for review.
-6. Nothing ready in the current sprint? Take a ready task from the next sprint. Stretch only when the whole current sprint is done or taken.
+6. Nothing ready in the current sprint? Take a ready task from the next sprint. Stretch only when no Core task (Sprint 1 to 5) is ready.
 
 ## Finishing a task
 

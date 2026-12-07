@@ -4,12 +4,13 @@ title: 'MCP 4: manage_library with approval'
 status: To Do
 assignee: []
 created_date: '2026-12-07T12:53:48Z'
+updated_date: '2026-12-07T13:19:45Z'
 labels:
   - backend
   - frontend
 milestone: m-5
 dependencies:
-  - TASK-56
+  - TASK-57
 priority: low
 type: feature
 ordinal: 58000

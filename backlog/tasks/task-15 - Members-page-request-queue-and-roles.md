@@ -4,11 +4,14 @@ title: 'Members page: request queue and roles'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:47Z'
+updated_date: '2026-12-07T13:19:41Z'
 labels:
   - frontend
   - backend
 milestone: m-1
 dependencies:
+  - TASK-11
+  - TASK-12
   - TASK-13
 priority: medium
 type: feature

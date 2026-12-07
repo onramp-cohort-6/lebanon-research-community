@@ -4,12 +4,15 @@ title: 'Seed data: Lebanese institutions, clubs, researchers, indexed papers'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:06Z'
+updated_date: '2026-12-07T13:19:41Z'
 labels:
   - infra
   - backend
 milestone: m-3
 dependencies:
+  - TASK-12
   - TASK-13
+  - TASK-16
   - TASK-17
   - TASK-20
 priority: high

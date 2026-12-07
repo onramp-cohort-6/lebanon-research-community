@@ -4,7 +4,7 @@ title: Workspace and Membership tables
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:32Z'
-updated_date: '2026-12-07T12:53:37Z'
+updated_date: '2026-12-07T13:19:43Z'
 labels:
   - backend
 milestone: m-0
@@ -24,11 +24,11 @@ The tenant. Nothing private can be built until it exists (PROJECT_CONTEXT.md sec
 <!-- AC:BEGIN -->
 - [ ] #1 The migration adds Workspace and Membership and starts with SET lock_timeout = '5s'
 - [ ] #2 Membership is unique per workspace and user, and indexed by workspaceId
-- [ ] #3 CHECK keeps a lab's unit inside its organization: unitId IS NULL OR organizationId IS NOT NULL
-- [ ] #4 Every new account gets its personal workspace when it finishes /welcome
-- [ ] #5 The seed creates two clubs and one lab with a member in each role
-- [ ] #6 CHECK: a LAB has an organizationId (PROJECT_CONTEXT.md section 6)
-- [ ] #7 One PERSONAL workspace per user (partial unique index)
+- [ ] #3 Every new account gets its personal workspace when it finishes /welcome
+- [ ] #4 The seed creates two clubs and one lab with a member in each role
+- [ ] #5 CHECK: a LAB has an organizationId (PROJECT_CONTEXT.md section 6)
+- [ ] #6 One PERSONAL workspace per user (partial unique index)
+- [ ] #7 A lab's unitId has the composite foreign key (unitId, organizationId), which keeps the unit inside the lab's organization, plus CHECK unitId IS NULL OR organizationId IS NOT NULL, because Postgres skips that key when organizationId is null (DATABASE_DESIGN.md section 8)
 <!-- AC:END -->
 
 ## Definition of Done

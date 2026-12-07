@@ -4,12 +4,14 @@ title: 'Club settings: edit details and join policy'
 status: To Do
 assignee: []
 created_date: '2026-12-07T12:41:05Z'
+updated_date: '2026-12-07T13:19:42Z'
 labels:
   - backend
   - frontend
 milestone: m-1
 dependencies:
   - TASK-6
+  - TASK-14
 priority: medium
 type: feature
 ordinal: 49000

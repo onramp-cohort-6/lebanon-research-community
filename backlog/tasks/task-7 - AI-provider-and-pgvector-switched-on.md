@@ -4,12 +4,13 @@ title: AI provider and pgvector switched on
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:37Z'
-updated_date: '2026-12-07T12:53:37Z'
+updated_date: '2026-12-07T13:19:38Z'
 labels:
   - ai
   - infra
 milestone: m-0
-dependencies: []
+dependencies:
+  - TASK-3
 priority: high
 type: feature
 ordinal: 7000

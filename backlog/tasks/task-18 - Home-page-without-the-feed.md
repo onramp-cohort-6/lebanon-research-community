@@ -4,11 +4,14 @@ title: Home page without the feed
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:51Z'
-updated_date: '2026-12-07T12:41:03Z'
+updated_date: '2026-12-07T13:19:36Z'
 labels:
   - frontend
 milestone: m-1
-dependencies: []
+dependencies:
+  - TASK-6
+  - TASK-12
+  - TASK-17
 priority: medium
 type: feature
 ordinal: 18000
@@ -24,7 +27,7 @@ Home is the posts feed today, and the feed is Stretch (PROJECT_CONTEXT.md sectio
 <!-- AC:BEGIN -->
 - [ ] #1 Home uses only Core data, on the real API
 - [ ] #2 No feed mock is left on home
-- [ ] #3 Home shows my upcoming sessions and what I was reading (GET /me/reading), from real data
+- [ ] #3 Home shows what I was reading (GET /me/reading), from real data
 <!-- AC:END -->
 
 ## Definition of Done

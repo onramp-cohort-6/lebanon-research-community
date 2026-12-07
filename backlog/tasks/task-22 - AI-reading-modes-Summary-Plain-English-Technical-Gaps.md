@@ -4,7 +4,7 @@ title: 'AI reading modes: Summary, Plain English, Technical, Gaps'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:57Z'
-updated_date: '2026-12-07T12:53:39Z'
+updated_date: '2026-12-07T13:19:35Z'
 labels:
   - ai
   - backend
@@ -13,6 +13,7 @@ milestone: m-2
 dependencies:
   - TASK-7
   - TASK-17
+  - TASK-20
 priority: high
 type: feature
 ordinal: 22000

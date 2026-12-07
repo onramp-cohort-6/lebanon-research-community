@@ -4,7 +4,7 @@ title: 'AI rate limit: 20 questions an hour per member per club'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:05Z'
-updated_date: '2026-12-07T12:53:39Z'
+updated_date: '2026-12-07T13:19:36Z'
 labels:
   - backend
   - infra
@@ -28,8 +28,8 @@ PROJECT_CONTEXT.md 4.6 (limits) and 4.10 (errors). Counted in Redis; a failed tr
 - [ ] #2 A failed AI call does not count (test)
 - [ ] #3 Cached summaries still open at the limit
 - [ ] #4 The UI shows the message
-- [ ] #5 The AI usage endpoint (GET /workspaces/:wid/ai/usage) shows questions left this hour, counted from recorded AI runs
-- [ ] #6 The club's monthly quota (Workspace.aiMonthlyLimit, default 1000) shows in the usage meter
+- [ ] #5 The AI usage endpoint (GET /workspaces/:wid/ai/usage) shows the club's model calls this month against its quota (Workspace.aiMonthlyLimit, default 1000), counted from AiRun rows
+- [ ] #6 Each answer returns the questions left this hour (remainingQuestions), counted in Redis
 <!-- AC:END -->
 
 ## Definition of Done

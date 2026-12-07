@@ -4,6 +4,7 @@ title: First tenant isolation test, in CI
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:34Z'
+updated_date: '2026-12-07T13:19:42Z'
 labels:
   - testing
   - backend
@@ -26,6 +27,7 @@ Pass-bar item 3: multi-tenancy with at least one test proving it. Written the da
 - [ ] #1 e2e test: a member of workspace A asks for a resource of workspace B and gets 404
 - [ ] #2 A list endpoint called by A never returns B's rows
 - [ ] #3 Runs in the CI e2e job
+- [ ] #4 The test hits a workspace-scoped route; if none exists yet, it adds GET /workspaces/:workspaceId (the workspace summary) behind the scope
 <!-- AC:END -->
 
 ## Definition of Done

@@ -4,12 +4,13 @@ title: Researcher directory and profiles on the real API
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:40Z'
-updated_date: '2026-12-07T12:53:38Z'
+updated_date: '2026-12-07T13:19:37Z'
 labels:
   - backend
   - frontend
 milestone: m-1
-dependencies: []
+dependencies:
+  - TASK-12
 priority: medium
 type: feature
 ordinal: 10000
@@ -18,17 +19,16 @@ ordinal: 10000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The public layer (PROJECT_CONTEXT.md 4.1). ResearcherProfile exists; contracts in packages/contracts/src/researchers. Independent of the tenant work, so anyone can take it in Sprint 1 when nothing there is Ready.
+The public layer (PROJECT_CONTEXT.md 4.1). ResearcherProfile exists; contracts in packages/contracts/src/researchers. It waits only on achievements (task-12), not on the tenant work. A profile's clubs come with task-6, its connections with task-11 and its interests and the field filter with task-25.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 List researchers with filters: field, city (including abroad), affiliation, has verified achievements
-- [ ] #2 One profile: headline, bio, links, affiliations, verified achievement count, clubs as directory cards only
-- [ ] #3 The community and profile pages run on the real API
-- [ ] #4 Unit test for the filters
-- [ ] #5 Search researchers by name (the search page)
-- [ ] #6 A profile shows interests and connections
+- [ ] #1 The community and profile pages run on the real API
+- [ ] #2 Unit test for the filters
+- [ ] #3 Search researchers by name (the search page)
+- [ ] #4 List researchers with filters: city (including abroad), affiliation, has verified achievements
+- [ ] #5 One profile: headline, bio, links, affiliations, verified achievement count
 <!-- AC:END -->
 
 ## Definition of Done

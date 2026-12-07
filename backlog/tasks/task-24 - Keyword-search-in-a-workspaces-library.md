@@ -4,6 +4,7 @@ title: Keyword search in a workspace's library
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:59Z'
+updated_date: '2026-12-07T13:19:40Z'
 labels:
   - backend
   - frontend
@@ -25,7 +26,7 @@ PROJECT_CONTEXT.md 4.5: PostgreSQL full-text search with snippets.
 <!-- AC:BEGIN -->
 - [ ] #1 Search within one workspace, with highlighted snippets
 - [ ] #2 Scoped by workspaceId (test)
-- [ ] #3 The search box on the library page uses it
+- [ ] #3 A keyword search box on the library page (the screens have none yet)
 <!-- AC:END -->
 
 ## Definition of Done
