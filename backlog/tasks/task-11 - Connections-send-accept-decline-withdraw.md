@@ -4,6 +4,7 @@ title: 'Connections: send, accept, decline, withdraw'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:42Z'
+updated_date: '2026-12-07T12:53:38Z'
 labels:
   - backend
   - frontend
@@ -17,7 +18,7 @@ ordinal: 11000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PROJECT_CONTEXT.md 4.1 and section 8 (tests that matter). Independent of the tenant work.
+PROJECT_CONTEXT.md 4.1 and section 8 (tests that matter). Independent of the tenant work. Design: canonical pair columns (userLowId, userHighId, requesterId) and one unique key block self-connections and requests in both directions (docs/schema-review.md section 5).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

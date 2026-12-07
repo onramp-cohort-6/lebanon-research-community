@@ -4,6 +4,7 @@ title: Achievements and verification by the named organization
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:43Z'
+updated_date: '2026-12-07T12:53:38Z'
 labels:
   - backend
   - frontend
@@ -28,6 +29,8 @@ PROJECT_CONTEXT.md 4.2. Status flow: SELF_REPORTED, PENDING, then VERIFIED or RE
 - [ ] #4 State machine tests for every allowed and refused move
 - [ ] #5 CHECK unitId IS NULL OR organizationId IS NOT NULL on Achievement
 - [ ] #6 The profile shows Verified by the organization; the achievements and verification pages run on the real API
+- [ ] #7 The AuditLog table; every verify or reject decision writes a row (DATABASE_DESIGN.md section 4)
+- [ ] #8 The queue lists waiting entries oldest first and keeps a history of who decided and when (reviewedById, reviewedAt)
 <!-- AC:END -->
 
 ## Definition of Done

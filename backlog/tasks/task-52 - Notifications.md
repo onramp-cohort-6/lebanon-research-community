@@ -4,13 +4,14 @@ title: Notifications
 status: To Do
 assignee: []
 created_date: '2026-12-07T12:41:09Z'
+updated_date: '2026-12-07T12:53:37Z'
 labels:
   - backend
   - frontend
   - infra
-milestone: m-5
+milestone: m-3
 dependencies: []
-priority: low
+priority: medium
 type: feature
 ordinal: 52000
 ---
@@ -18,7 +19,7 @@ ordinal: 52000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The screens call GET /me/notifications and PUT /me/notifications/read (coverage audit, Dec 7). Built only if Core is done and kept in scope (task-2); otherwise the bell comes out in task-36.
+PROJECT_CONTEXT.md sections 6 and 7 (idempotent notifications, a Core worker) and docs/schema-review.md (week 4). The screens call GET /me/notifications and PUT /me/notifications/read. Moved from Stretch to Core by the documents check (Dec 7): the spec's Stretch list does not name it.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -26,6 +27,8 @@ The screens call GET /me/notifications and PUT /me/notifications/read (coverage 
 - [ ] #1 Join decisions, invitations and verification results notify the person, through a BullMQ job that carries workspaceId
 - [ ] #2 Mark as read
 - [ ] #3 A notification never reveals data from a workspace the person is not in (test)
+- [ ] #4 A re-run job never notifies twice: UNIQUE(idempotencyKey) (test)
+- [ ] #5 The bell and the unread badge run on the real API
 <!-- AC:END -->
 
 ## Definition of Done

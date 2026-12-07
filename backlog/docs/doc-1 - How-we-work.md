@@ -59,6 +59,8 @@ Docs and setup tasks carry a shorter list.
 
 **How the mock layer goes away:** each feature task deletes the mock routes for the screens it makes real. The mock layer shrinks with every PR, and the last bit goes in Sprint 5 (task-36).
 
+**The design documents are part of every task.** A task's criteria name the main points, but the full design lives in `docs/DATABASE_DESIGN.md` (tables, constraints, endpoints, the MCP and unit plans), `docs/schema-review.md` (the week-1 decisions) and the Decision Log in `ARCHITECTURE.md`. Read the sections your task touches before you start. Two rules from `DATABASE_DESIGN.md` §10 apply to every PR: a list that grows pages with a `(created_at, id)` cursor, never `OFFSET`; and a new index ships with its `EXPLAIN (ANALYZE, BUFFERS)` plan, before and after, in the PR.
+
 ## The week
 
 | When | What | How long |

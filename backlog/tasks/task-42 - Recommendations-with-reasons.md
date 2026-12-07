@@ -4,6 +4,7 @@ title: Recommendations with reasons
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:25Z'
+updated_date: '2026-12-07T12:53:55Z'
 labels:
   - ai
   - backend
@@ -25,6 +26,8 @@ PROJECT_CONTEXT.md 4.8.
 <!-- AC:BEGIN -->
 - [ ] #1 Each suggestion says why
 - [ ] #2 Never uses private papers or notes from workspaces the user is not in (test)
+- [ ] #3 Not interested and add to library are stored (RecommendationFeedback); a dismissed paper is not suggested again
+- [ ] #4 A BullMQ job writes Recommendation rows from public data and the user's own clubs (DATABASE_DESIGN.md section 2)
 <!-- AC:END -->
 
 ## Definition of Done

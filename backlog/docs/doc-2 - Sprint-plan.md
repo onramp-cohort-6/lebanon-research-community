@@ -26,7 +26,7 @@ created_date: '2026-12-07T11:52:45Z'
 | **1 Foundation** | Mon Dec 7 to Sun Dec 13 | Dec 7, 9, 10, 11 | The tenant exists and is enforced: workspaces and memberships, one central scope, the first isolation test green in CI. AI provider and pgvector on. Main protected, descoping asked. |
 | **2 Clubs and library** | Mon Dec 14 to Sun Dec 20 | Dec 14, 16, 17 | Slice 1 end to end: create a club and run it (join, invite, settings), rate it, verify an achievement, add papers to its library. Profiles and connections real. |
 | **3 AI reading** | Mon Dec 21 to Sun Dec 27 | none (Dec 25 off) | Slice 2: a paper added to a club is indexed per workspace, read with the four AI modes and found by meaning from the club's library page. **The minimum passing bar is met.** |
-| **4 Ask the paper** | Mon Dec 28 to Sun Jan 3 | Dec 28, 30 | Ask this paper with citations, AI rate limits, the full isolation suite, realistic seed data, the public paper catalog and reading lists, rate limits and safe errors on every route. |
+| **4 Ask the paper** | Mon Dec 28 to Sun Jan 3 | Dec 28, 30 | Ask this paper with citations, AI rate limits, the full isolation suite, realistic seed data, notifications, the public paper catalog and reading lists, rate limits and safe errors on every route. |
 | **5 Ship** | Mon Jan 4 to Fri Jan 8 | Jan 4, 7, 8 | A clean clone runs from the README, docs match the code, mocks gone, demo rehearsed, submitted. |
 
 **Sprint 1 is small on purpose:** Phase 2 is due Fri Dec 11 for all three of us. It holds only what everything else waits on, plus the rules. Anyone with spare hours takes a ready Sprint 2 task: profiles (task-10), connections (task-11) and achievements (task-12) don't depend on the tenant work.
@@ -66,11 +66,13 @@ Rules for it: whoever has the most hours this week takes task-3 first; a PR on t
 ## Scope
 
 - **Core** (needed for the bar and the demo): Sprints 1 to 4.
-- **Stretch** (built only if Core is done): feed and posts, recommendations, notifications, MCP, session RSVP, nested units and unit admins, labs created by organization admins, AI on public papers, the AI extras in the screens, deployment, OpenAPI. The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
+- **Stretch** (built only if Core is done): feed and posts, recommendations, MCP (four steps, task-43 and task-56 to task-58), session RSVP, nested units and unit admins, links between organizations, labs created by organization admins, AI on public papers, the AI extras in the screens, retention jobs, deployment, OpenAPI. The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
 
 ## Coverage check (Dec 7)
 
-Before the first sprint we checked that the board covers the whole product. Sources: PROJECT_CONTEXT.md, the guide's passing bar and rubric, every page under `apps/web/app`, and all 55 routes the mock API serves (`apps/web/lib/mock-api`). Each route now has a task, Core or Stretch:
+Before the first sprint we checked that the board covers the whole product, in two passes.
+
+**Pass 1, the screens.** Every page under `apps/web/app` and all 55 routes the mock API serves (`apps/web/lib/mock-api`). Each route now has a task, Core or Stretch:
 
 | Mocked routes | Task |
 | :-- | :-- |
@@ -92,12 +94,36 @@ Before the first sprint we checked that the board covers the whole product. Sour
 | `/posts` (nine routes), `/me/saved-posts` | Stretch: task-41 |
 | `/me/recommendations` | Stretch: task-42 |
 | `/ai/post-assist`, `/ai/post-tags`, `/me/digest`, `/me/collaborators`, `/me/achievements/extract`, `/papers/:id/ai/terms`, `/workspaces/:wid/ask`, `/workspaces/:wid/sessions/:sid/prep` | Stretch: task-46 |
-| `/me/notifications`, `/me/notifications/read` | Stretch: task-52 |
+| `/me/notifications`, `/me/notifications/read` | task-52 |
 | `/papers/:id/ai/:mode`, `/papers/semantic-search` | Stretch: task-53 |
 
 What the screens lack, so a task builds it: a create-club form (task-6), an invite form and an accept page (task-14), club settings (task-49), a search by meaning box in a club's library (task-21; the only one today is on the public Papers page). From the guide, not the screens: an API-wide rate limit and a safe error handler (task-51).
 
-This check matches routes and pages to tasks. It doesn't prove each screen behaves as the spec says: that is each task's acceptance criteria, checked in its PR. Anything found later becomes a new task.
+**Pass 2, the documents.** `PROJECT_CONTEXT.md`, the Decision Log in `ARCHITECTURE.md`, `docs/DATABASE_DESIGN.md` (all 52 tables, §1 to §11), `docs/schema-review.md`, `docs/screenshots/README.md` and the code's TODOs. Every table now has a task, and every design point a task's criteria or description names:
+
+| From | What it adds | Task |
+| :-- | :-- | :-- |
+| Spec §6, §7; schema review (week 4) | Notifications are Core, with an idempotency key | task-52 (moved from Stretch) |
+| Spec §3, §5, §6 | Only moderators and admins manage papers; a lab needs an organization; one personal workspace each; RLS checks membership; the isolation suite also covers ratings and sessions | task-17, task-3, task-26, task-23 |
+| Schema review §1 | RLS does nothing while the app connects as the table owner: a `cedar_app` role, `FORCE ROW LEVEL SECURITY`, tests run as that role; one `forWorkspace` Prisma extension | task-26, task-4 |
+| Schema review §3, §5 to §10 | `workspaceId` on derived tables; Connection pair columns; ranking counters; exact search for one paper; the embedding model picked in week 1; one model call when ten members open a new paper; DOI and arXiv dedupe | task-4, task-11, task-16, task-27, task-7, task-22, task-17 |
+| Database design §1, §2, §4 | `AiRun` on every model call; `AuditLog` on every verification decision; the queue oldest first with who decided; the club's monthly AI quota | task-7, task-12, task-28 |
+| Database design §5, screenshots | The `/privacy` page's promises match the code, signed off by all three | task-38 |
+| Database design §8 | Unit endpoints and the unit admin rule; links between organizations | task-45, task-60 |
+| Database design §9 | The MCP plan, split by its build order: sign-in and settings page, workspace grants and the admin block, the other tools, `manage_library` | task-43, task-56, task-57, task-58 |
+| Database design §10 | Keyset pagination and EXPLAIN plans for new indexes (How we work); feed query and CHECK constraints; retention jobs | doc-1, task-41, task-61 |
+| Database design §11 | A paper's PDF is readable only by its workspace's members; post attachments | task-17, task-59 |
+| Decision Log | Reading lists are personal with one default; the verification queue's history | task-33, task-12 |
+| The code | The console approves institution requests, but nothing sends one and approval names no admin | task-55 |
+| The code (TODO) | A real email provider in production | task-47 |
+
+**Where the documents disagree, and what we follow:**
+
+- Reading lists: `schema-review.md` §3 gives `CollectionPaper` a `workspaceId`, but the Decision Log (Dec 5) makes reading lists personal, per user. The Decision Log is the later, accepted decision: task-33 follows it.
+- Moving a unit: `DATABASE_DESIGN.md` §8 lets an admin move a unit; the review behind task-8 drops the move (two moves at once can make a loop). task-8 removes it from the doc.
+- OpenAPI docs: the spec plans them for week 4; the board keeps them in Stretch, because the API contract in `ARCHITECTURE.md` already covers the guide. task-2 names them in the descoping message.
+
+These checks match screens, routes, tables and design points to tasks. They don't prove each screen behaves as the spec says: that is each task's acceptance criteria, checked in its PR. Anything found later becomes a new task.
 
 ## Risks
 

@@ -4,6 +4,7 @@ title: Researcher directory and profiles on the real API
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:40Z'
+updated_date: '2026-12-07T12:53:38Z'
 labels:
   - backend
   - frontend
@@ -26,6 +27,8 @@ The public layer (PROJECT_CONTEXT.md 4.1). ResearcherProfile exists; contracts i
 - [ ] #2 One profile: headline, bio, links, affiliations, verified achievement count, clubs as directory cards only
 - [ ] #3 The community and profile pages run on the real API
 - [ ] #4 Unit test for the filters
+- [ ] #5 Search researchers by name (the search page)
+- [ ] #6 A profile shows interests and connections
 <!-- AC:END -->
 
 ## Definition of Done

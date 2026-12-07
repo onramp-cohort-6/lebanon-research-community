@@ -4,7 +4,7 @@ title: Reading lists (personal collections)
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:11Z'
-updated_date: '2026-12-07T12:41:04Z'
+updated_date: '2026-12-07T12:53:40Z'
 labels:
   - backend
   - frontend
@@ -27,6 +27,7 @@ PROJECT_CONTEXT.md 4.5: papers organized into ordered reading lists. The screens
 - [ ] #1 Create a collection, add and order papers, delete it
 - [ ] #2 The collections pages run on the real API
 - [ ] #3 A reading list belongs to one user; nobody else can read or change it (test)
+- [ ] #4 Every user has one default list that cannot be deleted (partial unique index)
 <!-- AC:END -->
 
 ## Definition of Done

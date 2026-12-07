@@ -4,6 +4,7 @@ title: 'Ask this paper: answers with citations'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:03Z'
+updated_date: '2026-12-07T12:53:39Z'
 labels:
   - ai
   - backend
@@ -19,7 +20,7 @@ ordinal: 27000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PROJECT_CONTEXT.md 4.6 (W4). The question is embedded, the closest chunks of this paper in this workspace are retrieved, and the answer cites them. Chats are stored (PaperChat, ChatMessage, ChatCitation).
+PROJECT_CONTEXT.md 4.6 (W4). The question is embedded, the closest chunks of this paper in this workspace are retrieved, and the answer cites them. Chats are stored (PaperChat, ChatMessage, ChatCitation). Design: exact search over this paper's chunks on a btree index, no HNSW needed (docs/schema-review.md section 7); ChatMessage.grounded marks answers with no close passage, labelled No source found.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

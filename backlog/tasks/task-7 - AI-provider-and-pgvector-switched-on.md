@@ -4,6 +4,7 @@ title: AI provider and pgvector switched on
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:37Z'
+updated_date: '2026-12-07T12:53:37Z'
 labels:
   - ai
   - infra
@@ -27,6 +28,8 @@ Guide (AI engineering): provider chosen and documented, AI client configured, ke
 - [ ] #3 Tests use a fake provider; no test calls the real API
 - [ ] #4 A spend cap is set on the provider account
 - [ ] #5 ARCHITECTURE.md names the provider and models, and why
+- [ ] #6 The embedding model and its dimension are chosen now, since the dimension is part of the column type; PaperChunk records embeddingModel (docs/schema-review.md section 8)
+- [ ] #7 The AiRun table: every model call writes one row (feature, user, workspace, model, prompt version, tokens, cost, latency, status), never the prompt or the response (DATABASE_DESIGN.md sections 1 and 2) (test)
 <!-- AC:END -->
 
 ## Definition of Done

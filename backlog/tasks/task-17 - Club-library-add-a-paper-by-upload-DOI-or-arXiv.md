@@ -4,6 +4,7 @@ title: 'Club library: add a paper by upload, DOI or arXiv'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:50Z'
+updated_date: '2026-12-07T12:53:38Z'
 labels:
   - backend
   - frontend
@@ -28,6 +29,9 @@ PROJECT_CONTEXT.md 4.5. Paper is the catalog entry; WorkspacePaper is the worksp
 - [ ] #3 A private draft is visible only in its own workspace (test)
 - [ ] #4 The library page and the paper page run on the real API
 - [ ] #5 Adding a paper queues an indexing job that carries workspaceId
+- [ ] #6 Only a MODERATOR or ADMIN adds, edits or removes a paper; a MEMBER gets 403 (test)
+- [ ] #7 One DOI or arXiv id is one Paper row, shared by every workspace that adds it; DOIs lower-cased, arXiv ids without a version (docs/schema-review.md section 10) (test)
+- [ ] #8 The PDF is a StoredFile with purpose PAPER_PDF and the paper's workspaceId; GET /files/:id/content serves it only to that workspace's members (test)
 <!-- AC:END -->
 
 ## Definition of Done

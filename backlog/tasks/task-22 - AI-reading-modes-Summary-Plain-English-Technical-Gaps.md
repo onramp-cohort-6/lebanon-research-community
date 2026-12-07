@@ -4,6 +4,7 @@ title: 'AI reading modes: Summary, Plain English, Technical, Gaps'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:57Z'
+updated_date: '2026-12-07T12:53:39Z'
 labels:
   - ai
   - backend
@@ -29,6 +30,8 @@ The core AI feature (PROJECT_CONTEXT.md 4.6). Answers stream over SSE and are ca
 - [ ] #2 Cached per workspace paper, mode and prompt version; the second open comes from the cache (test)
 - [ ] #3 The prompt holds only this workspace's paper (test)
 - [ ] #4 The four tabs on the paper page run on the real API
+- [ ] #5 Each Summary point cites the section it came from
+- [ ] #6 Ten members opening a new paper at once cause one model call: a GENERATING row, and the cache key includes the model (docs/schema-review.md section 9) (test)
 <!-- AC:END -->
 
 ## Definition of Done

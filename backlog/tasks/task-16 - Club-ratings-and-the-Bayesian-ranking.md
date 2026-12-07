@@ -4,6 +4,7 @@ title: Club ratings and the Bayesian ranking
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:48Z'
+updated_date: '2026-12-07T12:53:38Z'
 labels:
   - backend
   - frontend
@@ -27,6 +28,7 @@ PROJECT_CONTEXT.md 4.4 and section 8. score = v/(v+m) x R + m/(v+m) x C, with m 
 - [ ] #2 A non-member gets 403; an admin or founder rating their own club gets 403 (tests)
 - [ ] #3 Unit tests for the formula, including both examples
 - [ ] #4 The club directory sorts by score; the rating UI runs on the real API
+- [ ] #5 The score is kept on Workspace (ratingCount, ratingSum, rankScore), updated in the rating's transaction; the platform average C is recomputed nightly (docs/schema-review.md section 6)
 <!-- AC:END -->
 
 ## Definition of Done

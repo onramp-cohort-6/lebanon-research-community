@@ -4,6 +4,7 @@ title: Deployment pipeline and a live deployment (bonus)
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:31Z'
+updated_date: '2026-12-07T12:53:56Z'
 labels:
   - infra
 milestone: m-5
@@ -23,6 +24,8 @@ Guide (DevOps): optional bonus.
 <!-- AC:BEGIN -->
 - [ ] #1 A pipeline deploys main
 - [ ] #2 The live URL is in the README
+- [ ] #3 A real email provider replaces Mailpit in production (the TODO in apps/api/src/mail/mail.service.ts)
+- [ ] #4 Files on Cloudflare R2, as DATABASE_DESIGN.md section 11 describes
 <!-- AC:END -->
 
 ## Definition of Done

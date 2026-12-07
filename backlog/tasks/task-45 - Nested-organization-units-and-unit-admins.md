@@ -4,6 +4,7 @@ title: Nested organization units and unit admins
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:29Z'
+updated_date: '2026-12-07T12:53:52Z'
 labels:
   - backend
 milestone: m-5
@@ -16,13 +17,16 @@ ordinal: 45000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-DATABASE_DESIGN.md section 8. Core keeps units flat.
+DATABASE_DESIGN.md section 8. The tables already nest on main (parentId, depth); Core uses units flat. Moving a unit stays out (task-8).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Units nest up to the depth limit
 - [ ] #2 A unit admin's rights cover the unit and everything below it (test)
+- [ ] #3 Unit endpoints: GET, POST, PATCH (rename) and DELETE /organizations/:id/units, and PUT /organizations/:id/admins with an optional unitId
+- [ ] #4 A researcher can ask a unit to verify; the mark reads Verified by <unit>, <organization>; the queue shows each admin the entries in their scope (test)
+- [ ] #5 A lab can sit in a unit of its organization
 <!-- AC:END -->
 
 ## Definition of Done

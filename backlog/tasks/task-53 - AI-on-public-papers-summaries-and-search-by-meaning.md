@@ -4,6 +4,7 @@ title: 'AI on public papers: summaries and search by meaning'
 status: To Do
 assignee: []
 created_date: '2026-12-07T12:41:10Z'
+updated_date: '2026-12-07T12:53:56Z'
 labels:
   - ai
   - backend
@@ -17,7 +18,7 @@ ordinal: 53000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The screens call GET /papers/:id/ai/:mode and POST /papers/semantic-search on the public catalog (PublicPaperSummary). Public embeddings would carry no workspace, which the guide's tenancy rule for embeddings does not foresee: decide with Moustafa first (task-2).
+The screens call GET /papers/:id/ai/:mode and POST /papers/semantic-search on the public catalog (PublicPaperSummary). Public embeddings would carry no workspace, which the guide's tenancy rule for embeddings does not foresee: decide with Moustafa first (task-2). Search uses Paper.embedding, one abstract-level vector per paper with an HNSW index, never PaperChunk (DATABASE_DESIGN.md section 3).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

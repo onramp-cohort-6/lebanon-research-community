@@ -4,6 +4,7 @@ title: Workspace and Membership tables
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:32Z'
+updated_date: '2026-12-07T12:53:37Z'
 labels:
   - backend
 milestone: m-0
@@ -26,6 +27,8 @@ The tenant. Nothing private can be built until it exists (PROJECT_CONTEXT.md sec
 - [ ] #3 CHECK keeps a lab's unit inside its organization: unitId IS NULL OR organizationId IS NOT NULL
 - [ ] #4 Every new account gets its personal workspace when it finishes /welcome
 - [ ] #5 The seed creates two clubs and one lab with a member in each role
+- [ ] #6 CHECK: a LAB has an organizationId (PROJECT_CONTEXT.md section 6)
+- [ ] #7 One PERSONAL workspace per user (partial unique index)
 <!-- AC:END -->
 
 ## Definition of Done

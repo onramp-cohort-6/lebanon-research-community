@@ -4,6 +4,7 @@ title: One central workspace scope for every tenant query
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:33Z'
+updated_date: '2026-12-07T12:53:37Z'
 labels:
   - backend
 milestone: m-0
@@ -27,6 +28,8 @@ The guide: the active tenant is resolved server-side on every request, and queri
 - [ ] #3 Services reach tenant tables only through the scoped helper
 - [ ] #4 Unit tests for member, non-member and wrong role
 - [ ] #5 AGENTS.md explains the pattern in a few lines
+- [ ] #6 The scoped helper is one Prisma client extension, forWorkspace(workspaceId, userId), that runs the request in a transaction and sets app.workspace_id, ready for RLS (docs/schema-review.md section 1)
+- [ ] #7 AGENTS.md also says derived private tables (paper ratings, summaries, notes, chat messages and citations) carry workspaceId, so every policy is a plain column check (docs/schema-review.md section 3)
 <!-- AC:END -->
 
 ## Definition of Done

@@ -1,9 +1,9 @@
 ---
-id: TASK-41
-title: Feed and posts
+id: TASK-60
+title: Links between organizations
 status: To Do
 assignee: []
-created_date: '2026-12-07T11:52:24Z'
+created_date: '2026-12-07T12:53:52Z'
 labels:
   - backend
   - frontend
@@ -11,20 +11,21 @@ milestone: m-5
 dependencies: []
 priority: low
 type: feature
-ordinal: 41000
+ordinal: 60000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PROJECT_CONTEXT.md 4.7. Built only if Core is done and Moustafa keeps it in scope (task-2).
+DATABASE_DESIGN.md section 8, links between organizations: a subsidiary under its holding company, or a separately accredited institute under its university. The columns exist on main (Organization.parentId, depth); nothing uses them yet.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Posts are public or visible to one workspace only
-- [ ] #2 Comments, reactions and saves
-- [ ] #3 Filters by category, club, institution, visibility, date and author
+- [ ] #1 A platform admin sets parentId after both organizations' admins agree; the change writes an AuditLog row
+- [ ] #2 At most three levels and no cycles: the change locks the organization and checks the new parent (test)
+- [ ] #3 The parent's admins get no rights over a child (test)
+- [ ] #4 An organization's page lists its child organizations, and a child shows Part of <parent>
 <!-- AC:END -->
 
 ## Definition of Done

@@ -4,6 +4,7 @@ title: 'Isolation suite: papers, chunks, search, AI output, notes'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:58Z'
+updated_date: '2026-12-07T12:53:39Z'
 labels:
   - testing
 milestone: m-2
@@ -25,6 +26,7 @@ PROJECT_CONTEXT.md section 8, test 3, and the demo's last step: search and direc
 <!-- AC:BEGIN -->
 - [ ] #1 A member of A cannot reach B's papers, full text, chunks, summaries, chats, notes or search results through any endpoint
 - [ ] #2 The suite runs in CI
+- [ ] #3 Also covers ratings, sessions and a paper's PDF through /files/:id/content
 <!-- AC:END -->
 
 ## Definition of Done
