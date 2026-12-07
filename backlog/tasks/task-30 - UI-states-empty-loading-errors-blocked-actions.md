@@ -4,10 +4,14 @@ title: 'UI states: empty, loading, errors, blocked actions'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:07Z'
+updated_date: '2026-12-07T13:21:13Z'
 labels:
   - frontend
 milestone: m-3
-dependencies: []
+dependencies:
+  - TASK-16
+  - TASK-21
+  - TASK-28
 priority: medium
 type: feature
 ordinal: 30000
