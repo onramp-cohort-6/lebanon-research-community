@@ -4,6 +4,7 @@ title: 'Workspaces API: create a club, my workspaces, the club directory'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:36Z'
+updated_date: '2026-12-07T12:41:03Z'
 labels:
   - backend
   - frontend
@@ -27,6 +28,7 @@ The first real tenant slice, UI to API to database. Contracts exist in packages/
 - [ ] #2 List my workspaces (personal, clubs, labs) with my role in each
 - [ ] #3 The club directory returns the card fields only
 - [ ] #4 The clubs pages and the workspace switcher run on the real API
+- [ ] #5 A create-club form (the screens have none yet)
 <!-- AC:END -->
 
 ## Definition of Done

@@ -1,0 +1,43 @@
+---
+id: TASK-50
+title: 'Public paper catalog: browse, open, save to a reading list'
+status: To Do
+assignee: []
+created_date: '2026-12-07T12:41:06Z'
+labels:
+  - backend
+  - frontend
+milestone: m-3
+dependencies:
+  - TASK-17
+  - TASK-33
+priority: medium
+type: feature
+ordinal: 50000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The Papers page, the paper page and the papers part of the search page call GET /papers, GET /papers/:id and PUT /papers/:id/collections (coverage audit, Dec 7). The catalog is every public Paper row: a paper added to a club by DOI or arXiv is public metadata; private drafts never appear. Search here is keyword search; search by meaning stays inside a workspace (guide: embeddings carry the tenant).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Browse and filter public papers by topic, with keyword search over title and abstract
+- [ ] #2 A paper page shows public metadata only; private drafts and workspace data never appear (test)
+- [ ] #3 Save a paper into one of my reading lists
+- [ ] #4 The search page's paper results use keyword search until task-53 is decided
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [ ] #2 Tests cover the business logic this task adds
+- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [ ] #4 Request and response shapes live in packages/contracts
+- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [ ] #7 PR template filled, this task linked, under about 400 changed lines
+- [ ] #8 Approved by a teammate before merge
+<!-- DOD:END -->

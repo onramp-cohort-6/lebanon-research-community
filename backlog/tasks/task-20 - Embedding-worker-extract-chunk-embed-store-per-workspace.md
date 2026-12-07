@@ -4,6 +4,7 @@ title: 'Embedding worker: extract, chunk, embed, store per workspace'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:54Z'
+updated_date: '2026-12-07T12:44:10Z'
 labels:
   - ai
   - infra
@@ -29,6 +30,8 @@ PROJECT_CONTEXT.md 4.6, how indexing works. A BullMQ job extracts the text, spli
 - [ ] #3 The paper shows Indexing n of total, Indexed, or Indexing failed with the reason and a Retry button
 - [ ] #4 Failed jobs retry, then go to a dead-letter queue
 - [ ] #5 Tests run with the fake provider
+- [ ] #6 The reader's text endpoint (GET /workspaces/:wid/papers/:pid/text) serves the extracted text with passage positions, so citations can highlight them
+- [ ] #7 The Retry button calls POST /workspaces/:wid/papers/:pid/reindex, which requeues the job inside the paper's workspace (test)
 <!-- AC:END -->
 
 ## Definition of Done

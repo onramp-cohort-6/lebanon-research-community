@@ -1,0 +1,41 @@
+---
+id: TASK-52
+title: Notifications
+status: To Do
+assignee: []
+created_date: '2026-12-07T12:41:09Z'
+labels:
+  - backend
+  - frontend
+  - infra
+milestone: m-5
+dependencies: []
+priority: low
+type: feature
+ordinal: 52000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The screens call GET /me/notifications and PUT /me/notifications/read (coverage audit, Dec 7). Built only if Core is done and kept in scope (task-2); otherwise the bell comes out in task-36.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Join decisions, invitations and verification results notify the person, through a BullMQ job that carries workspaceId
+- [ ] #2 Mark as read
+- [ ] #3 A notification never reveals data from a workspace the person is not in (test)
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [ ] #2 Tests cover the business logic this task adds
+- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [ ] #4 Request and response shapes live in packages/contracts
+- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [ ] #7 PR template filled, this task linked, under about 400 changed lines
+- [ ] #8 Approved by a teammate before merge
+<!-- DOD:END -->

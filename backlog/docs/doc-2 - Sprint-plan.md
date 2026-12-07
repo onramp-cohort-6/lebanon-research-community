@@ -24,9 +24,9 @@ created_date: '2026-12-07T11:52:45Z'
 | Sprint | Dates | Sessions | Goal: done means |
 | :-- | :-- | :-- | :-- |
 | **1 Foundation** | Mon Dec 7 to Sun Dec 13 | Dec 7, 9, 10, 11 | The tenant exists and is enforced: workspaces and memberships, one central scope, the first isolation test green in CI. AI provider and pgvector on. Main protected, descoping asked. |
-| **2 Clubs and library** | Mon Dec 14 to Sun Dec 20 | Dec 14, 16, 17 | Slice 1 end to end: join a club, rate it, verify an achievement, add papers to its library. Profiles and connections real. |
-| **3 AI reading** | Mon Dec 21 to Sun Dec 27 | none (Dec 25 off) | Slice 2: a paper added to a club is indexed per workspace, read with the four AI modes and found by meaning. **The minimum passing bar is met.** |
-| **4 Ask the paper** | Mon Dec 28 to Sun Jan 3 | Dec 28, 30 | Ask this paper with citations, AI rate limits, the full isolation suite, realistic seed data. |
+| **2 Clubs and library** | Mon Dec 14 to Sun Dec 20 | Dec 14, 16, 17 | Slice 1 end to end: create a club and run it (join, invite, settings), rate it, verify an achievement, add papers to its library. Profiles and connections real. |
+| **3 AI reading** | Mon Dec 21 to Sun Dec 27 | none (Dec 25 off) | Slice 2: a paper added to a club is indexed per workspace, read with the four AI modes and found by meaning from the club's library page. **The minimum passing bar is met.** |
+| **4 Ask the paper** | Mon Dec 28 to Sun Jan 3 | Dec 28, 30 | Ask this paper with citations, AI rate limits, the full isolation suite, realistic seed data, the public paper catalog and reading lists, rate limits and safe errors on every route. |
 | **5 Ship** | Mon Jan 4 to Fri Jan 8 | Jan 4, 7, 8 | A clean clone runs from the README, docs match the code, mocks gone, demo rehearsed, submitted. |
 
 **Sprint 1 is small on purpose:** Phase 2 is due Fri Dec 11 for all three of us. It holds only what everything else waits on, plus the rules. Anyone with spare hours takes a ready Sprint 2 task: profiles (task-10), connections (task-11) and achievements (task-12) don't depend on the tenant work.
@@ -66,7 +66,38 @@ Rules for it: whoever has the most hours this week takes task-3 first; a PR on t
 ## Scope
 
 - **Core** (needed for the bar and the demo): Sprints 1 to 4.
-- **Stretch** (built only if Core is done): feed and posts, recommendations, MCP, session RSVP, nested units and unit admins, the AI extras in the screens, deployment, OpenAPI. The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
+- **Stretch** (built only if Core is done): feed and posts, recommendations, notifications, MCP, session RSVP, nested units and unit admins, labs created by organization admins, AI on public papers, the AI extras in the screens, deployment, OpenAPI. The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
+
+## Coverage check (Dec 7)
+
+Before the first sprint we checked that the board covers the whole product. Sources: PROJECT_CONTEXT.md, the guide's passing bar and rubric, every page under `apps/web/app`, and all 55 routes the mock API serves (`apps/web/lib/mock-api`). Each route now has a task, Core or Stretch:
+
+| Mocked routes | Task |
+| :-- | :-- |
+| `/workspaces/mine`, `/clubs`, `/clubs/:slug` | task-6 |
+| `/clubs/:slug/join`, `/workspaces/:wid/join-requests/:rid`, `/workspaces/:wid/members` | task-13, task-15 |
+| `/clubs/:slug/rating` | task-16 |
+| `/researchers`, `/researchers/:id`, `/researchers/:id/connection` | task-10, task-11 |
+| `/achievements`, `/achievements/mine`, `/achievements/verification-queue`, `/achievements/:id/review` | task-12 |
+| `/me/reading` | task-18 |
+| `/workspaces/:wid/papers` (list, add) | task-17 |
+| `/workspaces/:wid/papers/:pid/text`, `.../reindex` | task-20 |
+| `/workspaces/:wid/papers/:pid/ai/:mode` | task-22 |
+| `/topics` | task-25 |
+| `/workspaces/:wid/papers/:pid/ask` | task-27 |
+| `/workspaces/:wid/ai/usage` | task-28 |
+| `/workspaces/:wid/sessions`, `/me/sessions` | task-32 |
+| `/me/collections` (four routes), `/papers/:id/collections` | task-33, task-50 |
+| `/papers`, `/papers/:id` | task-50 |
+| `/posts` (nine routes), `/me/saved-posts` | Stretch: task-41 |
+| `/me/recommendations` | Stretch: task-42 |
+| `/ai/post-assist`, `/ai/post-tags`, `/me/digest`, `/me/collaborators`, `/me/achievements/extract`, `/papers/:id/ai/terms`, `/workspaces/:wid/ask`, `/workspaces/:wid/sessions/:sid/prep` | Stretch: task-46 |
+| `/me/notifications`, `/me/notifications/read` | Stretch: task-52 |
+| `/papers/:id/ai/:mode`, `/papers/semantic-search` | Stretch: task-53 |
+
+What the screens lack, so a task builds it: a create-club form (task-6), an invite form and an accept page (task-14), club settings (task-49), a search by meaning box in a club's library (task-21; the only one today is on the public Papers page). From the guide, not the screens: an API-wide rate limit and a safe error handler (task-51).
+
+This check matches routes and pages to tasks. It doesn't prove each screen behaves as the spec says: that is each task's acceptance criteria, checked in its PR. Anything found later becomes a new task.
 
 ## Risks
 

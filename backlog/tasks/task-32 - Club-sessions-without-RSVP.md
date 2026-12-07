@@ -4,6 +4,7 @@ title: Club sessions, without RSVP
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:10Z'
+updated_date: '2026-12-07T12:41:04Z'
 labels:
   - backend
   - frontend
@@ -25,6 +26,7 @@ PROJECT_CONTEXT.md 4.3: a title, a time, a place or online link, a host and an o
 <!-- AC:BEGIN -->
 - [ ] #1 Create, edit and list sessions; only a MODERATOR or ADMIN creates them
 - [ ] #2 Sessions on the club page run on the real API
+- [ ] #3 My upcoming sessions across all my clubs (GET /me/sessions)
 <!-- AC:END -->
 
 ## Definition of Done

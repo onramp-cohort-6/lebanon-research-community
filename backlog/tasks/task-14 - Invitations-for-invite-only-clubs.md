@@ -4,6 +4,7 @@ title: Invitations for invite-only clubs
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:45Z'
+updated_date: '2026-12-07T12:41:03Z'
 labels:
   - backend
   - infra
@@ -27,6 +28,7 @@ INVITE_ONLY: an admin invites by user or by email. Each invitation has a token, 
 - [ ] #2 Expired or already used tokens are refused (tests)
 - [ ] #3 The mail job carries workspaceId and runs on the existing mail worker
 - [ ] #4 The email shows in Mailpit locally
+- [ ] #5 An invite form on the members page and a page that accepts the invitation link (the screens have neither yet)
 <!-- AC:END -->
 
 ## Definition of Done

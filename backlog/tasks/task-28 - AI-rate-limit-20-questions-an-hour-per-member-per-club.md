@@ -4,6 +4,7 @@ title: 'AI rate limit: 20 questions an hour per member per club'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:05Z'
+updated_date: '2026-12-07T12:41:04Z'
 labels:
   - backend
   - infra
@@ -27,6 +28,7 @@ PROJECT_CONTEXT.md 4.6 (limits) and 4.10 (errors). Counted in Redis; a failed tr
 - [ ] #2 A failed AI call does not count (test)
 - [ ] #3 Cached summaries still open at the limit
 - [ ] #4 The UI shows the message
+- [ ] #5 The AI usage endpoint (GET /workspaces/:wid/ai/usage) shows questions left this hour, counted from recorded AI runs
 <!-- AC:END -->
 
 ## Definition of Done

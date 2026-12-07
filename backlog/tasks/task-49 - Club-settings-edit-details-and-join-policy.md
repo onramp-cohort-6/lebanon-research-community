@@ -1,31 +1,31 @@
 ---
-id: TASK-33
-title: Collections (reading lists)
+id: TASK-49
+title: 'Club settings: edit details and join policy'
 status: To Do
 assignee: []
-created_date: '2026-12-07T11:52:11Z'
+created_date: '2026-12-07T12:41:05Z'
 labels:
   - backend
   - frontend
-milestone: m-3
+milestone: m-1
 dependencies:
-  - TASK-17
-priority: low
+  - TASK-6
+priority: medium
 type: feature
-ordinal: 33000
+ordinal: 49000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PROJECT_CONTEXT.md 4.5: papers organized into ordered reading lists.
+PROJECT_CONTEXT.md section 3: a club ADMIN changes its settings and join policy. No screen or task had it (coverage audit, Dec 7).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Create a collection, add and order papers, delete it
-- [ ] #2 Scoped by workspace (test)
-- [ ] #3 The collections pages run on the real API
+- [ ] #1 An ADMIN edits name, description, cadence, city or online, tags and join policy; anyone else gets 403 (test)
+- [ ] #2 Changing the join policy leaves pending requests and invitations valid (test)
+- [ ] #3 A settings form reachable from the club page
 <!-- AC:END -->
 
 ## Definition of Done

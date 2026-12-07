@@ -4,6 +4,7 @@ title: Search by meaning inside a workspace
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:51:55Z'
+updated_date: '2026-12-07T12:44:10Z'
 labels:
   - ai
   - backend
@@ -28,6 +29,7 @@ Guide: semantic search or RAG working and reachable from the frontend, scoped pe
 - [ ] #2 Results show the paper and the matching passage
 - [ ] #3 An empty state when nothing is close
 - [ ] #4 Isolation test: workspace B's chunks never appear in A's results
+- [ ] #5 A search box on the club library page calls a workspace search endpoint whose shapes live in packages/contracts (the screens have neither yet: the only search by meaning box is on the public Papers page)
 <!-- AC:END -->
 
 ## Definition of Done
