@@ -20,10 +20,11 @@ One board, one-week sprints, and anyone takes any task. Nobody is assigned work 
 ## Taking a task
 
 1. List what is ready in this sprint: `backlog task list --ready -m "Sprint 1"` (or the Ready filter in the browser). Ready means everything the task depends on is done. Take the highest priority one.
-2. Branch from main, named after the task: `feat/task-6-workspaces-api`, `fix/task-21-...`, `chore/...`, `docs/...`, `test/...`.
-3. On that branch, claim it: `backlog task edit task-6 -s "In Progress" -a @yourname`. Commit, push, and **open a draft PR straight away**. The board checks task states across branches, remote ones included, so everyone sees the task is taken without anyone touching main.
-4. **One task in progress per person.** A second one only while the first is waiting for review.
-5. Nothing ready in the current sprint? Take a ready task from the next sprint. Stretch only when the whole current sprint is done or taken.
+2. **Check the board first** (`git fetch`, then `backlog board` or the browser): the board reads every active branch, so a task someone claimed on their branch shows there as In Progress with their name. `task list` reads only your own branch and won't show it.
+3. Branch from main, named after the task: `feat/task-6-workspaces-api`, `fix/task-21-...`, `chore/...`, `docs/...`, `test/...`.
+4. On that branch, claim it: `backlog task edit task-6 -s "In Progress" -a @yourname`. Commit, push, and **open a draft PR straight away**. The claim now shows on everyone's board without anyone touching main.
+5. **One task in progress per person.** A second one only while the first is waiting for review.
+6. Nothing ready in the current sprint? Take a ready task from the next sprint. Stretch only when the whole current sprint is done or taken.
 
 ## Finishing a task
 
