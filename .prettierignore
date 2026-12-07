@@ -14,3 +14,6 @@ node_modules/
 
 # Vendored agent skills, pinned in skills-lock.json
 .agents/skills/
+
+# Task board files, written and rewritten by the Backlog.md CLI
+backlog/

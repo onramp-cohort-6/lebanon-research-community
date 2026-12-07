@@ -1,0 +1,44 @@
+---
+id: TASK-10
+title: Researcher directory and profiles on the real API
+status: To Do
+assignee: []
+created_date: '2026-12-07T11:51:40Z'
+updated_date: '2026-12-07T13:19:37Z'
+labels:
+  - backend
+  - frontend
+milestone: m-1
+dependencies:
+  - TASK-12
+priority: medium
+type: feature
+ordinal: 10000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The public layer (PROJECT_CONTEXT.md 4.1). ResearcherProfile exists; contracts in packages/contracts/src/researchers. It waits only on achievements (task-12), not on the tenant work. A profile's clubs come with task-6, its connections with task-11 and its interests and the field filter with task-25.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The community and profile pages run on the real API
+- [ ] #2 Unit test for the filters
+- [ ] #3 Search researchers by name (the search page)
+- [ ] #4 List researchers with filters: city (including abroad), affiliation, has verified achievements
+- [ ] #5 One profile: headline, bio, links, affiliations, verified achievement count
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [ ] #2 Tests cover the business logic this task adds
+- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [ ] #4 Request and response shapes live in packages/contracts
+- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [ ] #7 PR template filled, this task linked, under about 400 changed lines
+- [ ] #8 Approved by a teammate before merge
+<!-- DOD:END -->

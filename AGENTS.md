@@ -92,6 +92,18 @@ An `Organization` is a **public institution** (AUB, LAU, CNRS-L), not a tenant. 
 - Update both the folder `index.ts` and `packages/contracts/src/index.ts` after adding a file.
 - No business logic (`.refine()` with DB lookups, etc.) — shape only.
 
+## Task board (`backlog/`)
+
+Work is tracked as Markdown task files in `backlog/tasks/`, managed with the Backlog.md CLI. How the team uses it: `backlog/docs/doc-1 - How-we-work.md`. When you work on a task:
+
+- **Use the CLI, never hand-edit a task's frontmatter:** `npx backlog.md task ...`, with `--plain` for readable output.
+- **Before starting:** find ready work with `npx backlog.md task list --ready -m "Sprint <n>" --plain`, then check `npx backlog.md board` (after `git fetch`): the board reads every branch, so it shows tasks already claimed on someone else's branch.
+- **Claim on the task's own branch** (`feat/task-<n>-<short-name>`): `npx backlog.md task edit task-<n> -s "In Progress" -a @<github-login>`, commit, push, open a draft PR.
+- **As you go:** tick each met criterion with `--check-ac <i>` and each Definition of Done item with `--check-dod <i>`.
+- **To finish, in the same PR:** every criterion and DoD item ticked, `-s Done`, and the task ID in the PR template's "Link to issue or ticket".
+- **New work found along the way** becomes a new task (`npx backlog.md task create "<title>" -m "Sprint <n>" -l <area> --ac "..."`), not a wider current one.
+- Task files change only through PRs, like everything else on `main`.
+
 ## Quality gates
 
 There are **no local git hooks**. CI runs on every PR (`.github/workflows/ci.yml`):
