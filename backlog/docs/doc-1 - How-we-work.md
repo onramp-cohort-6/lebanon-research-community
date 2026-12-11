@@ -49,7 +49,7 @@ The rules are checked by the repo wherever that is possible, so mistakes are cau
 | No `console.log` in `apps/api/src` (lint) | The guide grades "no leftover debug logs"; the server logs through NestJS's `Logger` |
 | Lint, types, unit tests, format, build, quick start, e2e | Pass-bar items 2, 9, 10, 11; Testing and CI (10%) |
 
-**Needs a repo admin, once (task-1).** Without these settings the checks above only warn: GitHub would still let a red or unreviewed PR merge. In Settings → Rules → Rulesets, a ruleset on `main` with:
+**Needs a repo admin (optional, task-1).** None of us is an admin of this repo (only the instructor is), so GitHub does not block a red or unreviewed merge: **the merge rule below is ours to keep.** If an admin ever switches protection on, these are the settings, in Settings → Rules → Rulesets, a ruleset on `main` with:
 
 - Restrict deletions, block force pushes
 - Require a pull request before merging: 1 approval, dismiss stale approvals when new commits are pushed, approval of the most recent push by someone other than its author
@@ -58,6 +58,7 @@ The rules are checked by the repo wherever that is possible, so mistakes are cau
 
 **Only the three of us can keep these** (no tool can check them):
 
+- **Never merge a PR that is red, or that a teammate other than its author has not approved.** The checks show the mistake; this rule is what stops it reaching `main` (pass-bar item 13). The author does not merge their own unapproved PR, and nobody pushes to `main` directly.
 - Review within 24 hours, and take turns reviewing
 - One task in progress per person
 - Each of us authors and reviews in all four areas: frontend, backend, infrastructure, AI
@@ -113,7 +114,7 @@ Core comes first. If a sprint runs short, we cut or move scope, never the submis
 
 ## Branching and commits
 
-- `main` is protected: changes land only through a PR with one approval and green CI.
+- No direct pushes to `main`: changes land only through a PR that is green and approved by a teammate other than its author. A team rule, since GitHub does not enforce it here (see "What the repo checks, and what it can't").
 - Short-lived branches from `main`, one task each: `feat/`, `fix/`, `chore/`, `docs/`, `test/`, then `task-<n>-<short-name>`.
 - Conventional Commits with the package as scope, as PROJECT_CONTEXT.md section 12 says: `feat(api): add join request approval`.
 - One concern per PR, under about 400 changed lines. A bigger task is split into two PRs.
