@@ -98,6 +98,7 @@ Work is tracked as Markdown task files in `backlog/tasks/`, managed with the Bac
 
 - **Use the CLI, never hand-edit a task's frontmatter:** `npx backlog.md task ...`, with `--plain` for readable output.
 - **Before starting:** find ready work with `npx backlog.md task list --ready -m "Sprint <n>" --plain`, then check `npx backlog.md board` (after `git fetch`): the board reads every branch, so it shows tasks already claimed on someone else's branch.
+- **Start from the latest `main`:** `git switch main && git pull` before creating the task's branch, and `git merge main` into it whenever `main` moves. Three people change the code at once; an old base means conflicts and PRs that break the new `main`. A PR behind `main` fails the `PR rules` check.
 - **Claim on the task's own branch** (`feat/task-<n>-<short-name>`): `npx backlog.md task edit task-<n> -s "In Progress" -a @<github-login>`, commit, push, open a draft PR.
 - **As you go:** tick each met criterion with `--check-ac <i>` and each Definition of Done item with `--check-dod <i>`.
 - **To finish, in the same PR:** every criterion and DoD item ticked, `-s Done`, and the task ID in the PR template's "Link to issue or ticket".
@@ -118,6 +119,8 @@ npm run test:e2e     # needs npm run services:init
 ```
 
 Run those commands locally before pushing if you want a pre-flight check.
+
+`.github/workflows/pr-rules.yml` also checks every PR: the branch contains the latest `main`, the PR title is a Conventional Commit (`feat(api): ...`), the template names the task (`task-6`), and no secret is in the history (gitleaks). The full list, and what needs an admin or the team's agreement: `backlog/docs/doc-1 - How-we-work.md`, "What the repo checks, and what it can't".
 
 ## Things NOT to do
 

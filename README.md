@@ -118,6 +118,7 @@ Tasks live as Markdown files in [`backlog/`](backlog/), one per task, in one-wee
 ### Branching strategy
 
 - `main` is protected: changes land only through a pull request with one teammate's approval and green CI. No direct pushes.
+- **Always start from the latest `main`** (`git switch main && git pull`) and merge it into your branch whenever it moves, so nobody works on an old version of the code. A PR behind `main` fails CI. Why, and every rule the repo checks: [How we work](backlog/docs/doc-1%20-%20How-we-work.md#always-on-the-latest-main).
 - One short-lived branch per task, from `main`: `feat/`, `fix/`, `chore/`, `docs/` or `test/`, then `task-<n>-<short-name>` (for example `feat/task-6-workspaces-api`).
 - Claim a task on its branch and open a draft PR right away, so the team sees it is taken.
 - Conventional Commits with the package as scope: `feat(api): add join request approval`.
