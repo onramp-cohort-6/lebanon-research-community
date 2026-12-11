@@ -1,7 +1,7 @@
 ---
 id: TASK-62
 title: Enforce the team repo rules in CI and document them
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-11T18:45:00Z'
@@ -23,17 +23,17 @@ So the three of us work the same way, the repo checks the rules instead of leavi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A PR whose branch is behind main fails a check whose message says how to update it
-- [ ] #2 A PR with no task ID in its description fails a check
-- [ ] #3 A PR whose title is not a Conventional Commit fails a check
-- [ ] #4 A secret scan over the whole history runs on every PR and passes on main today
-- [ ] #5 console.log in apps/api/src fails lint
-- [ ] #6 doc-1, README and AGENTS.md say: pull the latest main before starting, and why; what the repo checks; what needs the admin switch (task-1); what the team agrees on
+- [x] #1 A PR whose branch is behind main fails a check whose message says how to update it
+- [x] #2 A PR with no task ID in its description fails a check
+- [x] #3 A PR whose title is not a Conventional Commit fails a check
+- [x] #4 A secret scan over the whole history runs on every PR and passes on main today
+- [x] #5 console.log in apps/api/src fails lint
+- [x] #6 doc-1, README and AGENTS.md say: pull the latest main before starting, and why; what the repo checks; what needs the admin switch (task-1); what the team agrees on
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR
-- [ ] #2 PR template filled, this task linked, under about 400 changed lines
+- [x] #1 CI green on the PR
+- [x] #2 PR template filled, this task linked, under about 400 changed lines
 - [ ] #3 Approved by a teammate before merge
 <!-- DOD:END -->
