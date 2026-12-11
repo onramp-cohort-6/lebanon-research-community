@@ -4,7 +4,7 @@
 
 ### Link to issue or ticket
 
-<!-- Include a link to the issue this pull request addresses, if applicable -->
+<!-- Write the task ID from backlog/, for example task-6. CI fails without it. -->
 
 ### Steps to QA
 

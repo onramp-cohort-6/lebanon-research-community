@@ -1,0 +1,94 @@
+# The team's working rules, checked on every pull request so mistakes are
+# caught before they reach main instead of relying on memory.
+# What each check is for, and what CI cannot check: backlog/docs/doc-1 - How-we-work.md
+name: PR rules
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Everyone builds on the latest main, so nobody works on, or merges, an old
+  # version of the code.
+  up-to-date-with-main:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: The branch contains the latest main
+        run: |
+          git fetch --quiet origin main
+          echo "main is at $(git rev-parse --short origin/main), this branch is at $(git rev-parse --short HEAD)"
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "OK: this branch is up to date with main."
+          else
+            behind=$(git rev-list --count HEAD..origin/main)
+            echo "::error::This branch is $behind commit(s) behind main. Update it, then push:"
+            echo "  git switch main && git pull"
+            echo "  git switch ${{ github.event.pull_request.head.ref }} && git merge main"
+            echo "  (fix any conflicts, run the quality gates, then git push)"
+            exit 1
+          fi
+
+  # Pass-bar item 14 (PR template used) and Git discipline: every PR names its
+  # task and has a Conventional Commit title.
+  template-and-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Title is a Conventional Commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "Title: $TITLE"
+          pattern='^(feat|fix|chore|docs|test|refactor|perf|ci|build|style|revert)(\([a-z0-9-]+\))?!?: .+'
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "OK: the title follows Conventional Commits."
+          else
+            echo "::error::The PR title must look like 'feat(api): add join request approval' (type, optional scope, colon, summary)."
+            exit 1
+          fi
+
+      - name: The template links a task
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # The template's own <!-- hints --> are removed first, so its example ID does not count.
+          written=$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?-->//gs')
+          if printf '%s' "$written" | grep -qiE 'task-[0-9]+'; then
+            echo "OK: linked $(printf '%s' "$written" | grep -oiE 'task-[0-9]+' | sort -u | tr '\n' ' ')"
+          else
+            echo "::error::Fill the PR template and write the task ID (for example task-6) under 'Link to issue or ticket'."
+            exit 1
+          fi
+
+  # Pass-bar item 16: no credentials anywhere in the repo history. A leaked key
+  # stays in the history even after the file is fixed, so it is caught here.
+  secret-scan:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL --retry 3 -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+
+      - name: Scan the whole history
+        run: ./gitleaks git --redact --no-banner .

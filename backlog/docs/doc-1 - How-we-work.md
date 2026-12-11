@@ -21,10 +21,49 @@ One board, one-week sprints, and anyone takes any task. Nobody is assigned work 
 
 1. List what is ready in this sprint: `backlog task list --ready -m "Sprint 1"` (or the Ready filter in the browser). Ready means everything the task depends on is done. Take the highest priority one.
 2. **Check the board first** (`git fetch`, then `backlog board` or the browser): the board reads every active branch, so a task someone claimed on their branch shows there as In Progress with their name. `task list` reads only your own branch and won't show it.
-3. Branch from main, named after the task: `feat/task-6-workspaces-api`, `fix/task-21-...`, `chore/...`, `docs/...`, `test/...`.
+3. **Pull the latest main, then branch from it**, named after the task: `git switch main && git pull`, then `git switch -c feat/task-6-workspaces-api` (or `fix/task-21-...`, `chore/...`, `docs/...`, `test/...`). See "Always on the latest main" below for why.
 4. On that branch, claim it: `backlog task edit task-6 -s "In Progress" -a @yourname`. Commit, push, and **open a draft PR straight away**. The claim now shows on everyone's board without anyone touching main.
 5. **One task in progress per person.** A second one only while the first is waiting for review.
 6. Nothing ready in the current sprint? Take a ready task from the next sprint. Stretch only when no Core task (Sprint 1 to 5) is ready.
+
+## Always on the latest main
+
+**Why:** three of us change the same code at the same time. If you start from, or keep working on, an old copy of `main`, you build on code that has already changed: your work clashes with what a teammate merged, the conflicts pile up, and a PR that was green on the old `main` can break the new one. Starting from the latest `main` and keeping up with it keeps those clashes small, found early, and fixed by the person who knows the change.
+
+1. **Before you start a task:** `git switch main && git pull`, then create your branch.
+2. **When `main` moves while you work** (a teammate's PR merged): bring it into your branch the same day: `git switch main && git pull && git switch <your-branch> && git merge main`.
+3. **Before you ask for review:** do step 2 once more and push. A PR behind `main` fails the "up-to-date-with-main" check, and its message gives these same commands.
+
+## What the repo checks, and what it can't
+
+The rules are checked by the repo wherever that is possible, so mistakes are caught before they reach `main` instead of relying on anyone's memory. We check only what is graded (the guide's pass bar and rubric) or what keeps `main` safe; nothing else, so the checks never slow us down for no reason.
+
+**Checked on every PR** (`.github/workflows/ci.yml` and `.github/workflows/pr-rules.yml`):
+
+| Rule | Why |
+| :-- | :-- |
+| The branch contains the latest `main` | Nobody builds on, or merges, an old version of the code |
+| The PR template names its task (`task-6`) | Pass-bar item 14: the PR template used consistently |
+| The PR title is a Conventional Commit (`feat(api): ...`) | Git discipline (10%): commit quality |
+| No secrets anywhere in the history (gitleaks) | Pass-bar item 16; a leaked key stays in the history even after the file is fixed |
+| No `console.log` in `apps/api/src` (lint) | The guide grades "no leftover debug logs"; the server logs through NestJS's `Logger` |
+| Lint, types, unit tests, format, build, quick start, e2e | Pass-bar items 2, 9, 10, 11; Testing and CI (10%) |
+
+**Needs a repo admin (optional, task-1).** None of us is an admin of this repo (only the instructor is), so GitHub does not block a red or unreviewed merge: **the merge rule below is ours to keep.** If an admin ever switches protection on, these are the settings, in Settings → Rules → Rulesets, a ruleset on `main` with:
+
+- Restrict deletions, block force pushes
+- Require a pull request before merging: 1 approval, dismiss stale approvals when new commits are pushed, approval of the most recent push by someone other than its author
+- Require status checks to pass: the jobs of `CI` and `PR rules`, with "Require branches to be up to date before merging" on
+- No bypass list, so the rules hold for everyone
+
+**Only the three of us can keep these** (no tool can check them):
+
+- **Never merge a PR that is red, or that a teammate other than its author has not approved.** The checks show the mistake; this rule is what stops it reaching `main` (pass-bar item 13). The author does not merge their own unapproved PR, and nobody pushes to `main` directly.
+- Review within 24 hours, and take turns reviewing
+- One task in progress per person
+- Each of us authors and reviews in all four areas: frontend, backend, infrastructure, AI
+- A review checks the task's criteria and the Definition of Done, not only the code style
+- One concern per PR, under about 400 changed lines (a guideline: a large migration may need more)
 
 ## Finishing a task
 
@@ -75,7 +114,7 @@ Core comes first. If a sprint runs short, we cut or move scope, never the submis
 
 ## Branching and commits
 
-- `main` is protected: changes land only through a PR with one approval and green CI.
+- No direct pushes to `main`: changes land only through a PR that is green and approved by a teammate other than its author. A team rule, since GitHub does not enforce it here (see "What the repo checks, and what it can't").
 - Short-lived branches from `main`, one task each: `feat/`, `fix/`, `chore/`, `docs/`, `test/`, then `task-<n>-<short-name>`.
 - Conventional Commits with the package as scope, as PROJECT_CONTEXT.md section 12 says: `feat(api): add join request approval`.
 - One concern per PR, under about 400 changed lines. A bigger task is split into two PRs.
