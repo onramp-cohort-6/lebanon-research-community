@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:32Z'
-updated_date: '2026-12-12T12:04:07Z'
+updated_date: '2026-12-12T12:06:13Z'
 labels:
   - backend
 milestone: m-0
@@ -34,7 +34,7 @@ The tenant. Nothing private can be built until it exists (PROJECT_CONTEXT.md sec
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
