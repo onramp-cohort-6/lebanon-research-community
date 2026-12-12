@@ -1,6 +1,7 @@
 import { prisma } from '../../src/client';
 import { seedInstitutions } from './seedInstitutions';
 import { seedPeople, PEOPLE } from './seedPeople';
+import { seedWorkspaces } from './seedWorkspaces';
 
 async function main() {
   // The platform admin approves the seeded institutions, so create it first
@@ -21,6 +22,7 @@ async function main() {
 
   const institutions = await seedInstitutions(prisma, admin.id);
   await seedPeople(prisma, institutions);
+  await seedWorkspaces(prisma, institutions);
 }
 
 main()
