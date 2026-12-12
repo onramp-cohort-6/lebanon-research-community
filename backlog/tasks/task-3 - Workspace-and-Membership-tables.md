@@ -1,10 +1,11 @@
 ---
 id: TASK-3
 title: Workspace and Membership tables
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T11:51:32Z'
-updated_date: '2026-12-07T13:19:43Z'
+updated_date: '2026-12-12T11:36:00Z'
 labels:
   - backend
 milestone: m-0
