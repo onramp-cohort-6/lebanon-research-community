@@ -416,6 +416,8 @@ erDiagram
 
 ### 7.2 Workspaces, clubs and private papers
 
+> **Built (2026-12-12, task-3):** `workspace` and `membership` exist in `schema.prisma` and the migration `20261212115039_workspace_and_membership`, with every column the later tasks need (directory card, settings, AI quota, the MCP block, the rating counters), so no later task changes these two tables. A personal workspace belongs to its user through `personalUserId` (unique, cascades when the account is deleted); `founderId` is the founder of a club or lab and becomes null when that account is deleted. Every new account gets its personal workspace, as its ADMIN, when it first saves `/welcome`. The database rules are tested against Postgres in `apps/api/test/workspace-schema.e2e-spec.ts`. No endpoints yet (task-6).
+
 Every table here except `Paper`, `PaperAuthor` and `PaperSubtopic` is tenant data: it carries `workspaceId`, and `workspaceId` leads its indexes.
 
 ```mermaid
@@ -449,17 +451,25 @@ erDiagram
     text slug UK
     text name
     text kind "PERSONAL, CLUB, LAB"
-    text joinPolicy "OPEN, REQUEST, INVITE"
+    text joinPolicy "OPEN, APPROVAL_REQUIRED, INVITE_ONLY"
+    text description
+    text cadence
+    text city "null = online only"
+    uuid founderId FK "null once the founder's account is deleted"
+    uuid personalUserId FK,UK "set only on PERSONAL"
     uuid organizationId FK "required when LAB"
-    uuid unitId FK "NEW column: nullable, same organization"
-    text city
-    int aiMonthlyLimit "NEW column"
-    bool externalAiBlocked "NEW column: blocks MCP clients"
+    uuid unitId FK "nullable, same organization"
+    int aiMonthlyLimit "default 1000"
+    bool externalAiBlocked "blocks MCP clients"
+    int ratingCount
+    int ratingSum
+    float rankScore "Bayesian score"
   }
   Membership {
     uuid workspaceId PK "FK Workspace"
     uuid userId PK "FK User"
-    text role "ADMIN, MODERATOR, MEMBER"
+    enum role "ADMIN, MODERATOR, MEMBER"
+    timestamptz joinedAt
   }
   JoinRequest {
     uuid id PK
@@ -1065,18 +1075,20 @@ These rules apply to every table in this document and in the spec. They come fro
 
 ### CHECK constraints added in the migration
 
-| Table                     | Constraint                                                                                                                            |
-| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------ |
-| `post`                    | `post_one_author_check`: `num_nonnulls(author_user_id, author_organization_id) = 1`                                                   |
-| `post`                    | `post_unit_needs_organization_check`: `author_unit_id IS NULL OR author_organization_id IS NOT NULL`                                  |
-| `post`                    | `post_workspace_visibility_check`: `(visibility = 'WORKSPACE') = (workspace_id IS NOT NULL)`                                          |
-| `post`                    | `post_one_attachment_check`: `attachment_type` is null and no `attached_*_id` is set, or it names the one `attached_*_id` that is set |
-| `post`                    | `post_visibility_check`, `post_category_check`, `post_attachment_type_check`: allowed values                                          |
-| `paper_chat`              | `paper_chat_scope_check`: `(scope = 'PAPER') = (workspace_paper_id IS NOT NULL)`                                                      |
-| `collaborator_suggestion` | `collaborator_suggestion_not_self_check`: `user_id <> suggested_user_id`                                                              |
-| `organization_unit`       | `organization_unit_depth_check`: `depth BETWEEN 0 AND 3`; `organization_unit_kind_check`                                              |
-| `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                   |
-| `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`               |
+| Table                     | Constraint                                                                                                                                                                                                                                 |
+| :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `post`                    | `post_one_author_check`: `num_nonnulls(author_user_id, author_organization_id) = 1`                                                                                                                                                        |
+| `post`                    | `post_unit_needs_organization_check`: `author_unit_id IS NULL OR author_organization_id IS NOT NULL`                                                                                                                                       |
+| `post`                    | `post_workspace_visibility_check`: `(visibility = 'WORKSPACE') = (workspace_id IS NOT NULL)`                                                                                                                                               |
+| `post`                    | `post_one_attachment_check`: `attachment_type` is null and no `attached_*_id` is set, or it names the one `attached_*_id` that is set                                                                                                      |
+| `post`                    | `post_visibility_check`, `post_category_check`, `post_attachment_type_check`: allowed values                                                                                                                                               |
+| `paper_chat`              | `paper_chat_scope_check`: `(scope = 'PAPER') = (workspace_paper_id IS NOT NULL)`                                                                                                                                                           |
+| `collaborator_suggestion` | `collaborator_suggestion_not_self_check`: `user_id <> suggested_user_id`                                                                                                                                                                   |
+| `organization_unit`       | `organization_unit_depth_check`: `depth BETWEEN 0 AND 3`; `organization_unit_kind_check`                                                                                                                                                   |
+| `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                                                                                                                        |
+| `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_personal_user_check` (PERSONAL if and only if `personal_user_id` is set), `workspace_personal_closed_check` (no organization, INVITE_ONLY) |
+| `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check`                          |
+| `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`                                                                                                                    |
 
 ### Indexes
 
@@ -1095,7 +1107,8 @@ Postgres does not index foreign keys by itself. Every foreign key is covered by 
 | `notification`        | `(user_id, created_at DESC)`; `(user_id) WHERE NOT read`                                                                | The notification list; the unread badge                 |
 | `achievement`         | `(organization_id, status, submitted_at)`; `(user_id)`; `(reviewed_by_id)`; `(unit_id, organization_id)`                | The verification queue; the ledger; foreign keys        |
 | `affiliation`         | `(user_id)`; `(unit_id, organization_id)`; partial unique `(user_id) WHERE is_primary`                                  | Profiles; foreign keys; one primary per user            |
-| `workspace`           | `(organization_id)`; `(unit_id, organization_id)`                                                                       | Labs of an organization or unit                         |
+| `workspace`           | `(organization_id)`; `(unit_id, organization_id)`; `(founder_id)`; `(kind, rank_score DESC)`                            | Labs of an organization or unit; the club directory     |
+| `membership`          | Primary key `(workspace_id, user_id)`; `(user_id)`                                                                      | Members of a workspace; "my workspaces"                 |
 | `chat_citation`       | `(workspace_id, workspace_paper_id)`                                                                                    | Library-chat citations; the foreign key                 |
 | `mcp_client`          | `(user_id)`                                                                                                             | The AI tools settings page                              |
 | `mcp_workspace_grant` | Primary key `(client_id, workspace_id)`; `(workspace_id)`                                                               | Grants for a workspace; the foreign key                 |

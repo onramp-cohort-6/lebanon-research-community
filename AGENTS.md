@@ -37,7 +37,7 @@ There are no global roles. Permissions come from three places:
 
 - `User.isPlatformAdmin`: platform moderation (reviewing institution requests). Restrict a route with `@PlatformAdmin()`.
 - `OrganizationAdmin` rows: rights over one institution, or one of its units (`unitId`; null means the whole institution). Check them in the service that owns the resource.
-- `Membership` rows (coming with workspaces): a role per club, lab or personal workspace.
+- `Membership` rows: a role per club, lab or personal workspace.
 
 An `Organization` is a **public institution** (AUB, LAU, CNRS-L), not a tenant. The tenant is the **workspace**: tenant-scoped models carry a `workspaceId` FK indexed with `@@index([workspaceId])`.
 

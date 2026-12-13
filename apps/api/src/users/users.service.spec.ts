@@ -15,6 +15,7 @@ describe('UsersService', () => {
     user: { update: jest.fn() },
     researcherProfile: { upsert: jest.fn() },
     affiliation: { updateMany: jest.fn(), upsert: jest.fn() },
+    workspace: { create: jest.fn() },
   };
   const prisma = {
     organization: { findUnique: jest.fn() },
@@ -64,6 +65,33 @@ describe('UsersService', () => {
     expect(firstArg(tx.user.update)).toMatchObject({
       data: { onboardedAt: first },
     });
+  });
+
+  it('creates the personal workspace, with the user as ADMIN, on the first save', async () => {
+    await service.updateMe('user-1', body);
+
+    expect(tx.workspace.create).toHaveBeenCalledTimes(1);
+    expect(firstArg(tx.workspace.create)).toEqual({
+      data: {
+        slug: 'personal-user-1',
+        name: 'Personal library',
+        kind: 'PERSONAL',
+        joinPolicy: 'INVITE_ONLY',
+        founderId: 'user-1',
+        personalUserId: 'user-1',
+        memberships: { create: { userId: 'user-1', role: 'ADMIN' } },
+      },
+    });
+  });
+
+  it('does not create a second personal workspace on later edits', async () => {
+    prisma.user.findUniqueOrThrow.mockResolvedValue({
+      onboardedAt: new Date('2026-11-01'),
+    });
+
+    await service.updateMe('user-1', body);
+
+    expect(tx.workspace.create).not.toHaveBeenCalled();
   });
 
   it('makes a chosen active institution the primary affiliation', async () => {

@@ -23,6 +23,15 @@ enum OrganizationStatus {
   @@schema("public")
 }
 
+enum MembershipRole {
+  ADMIN // Settings, join policy, requests, invitations, roles, external AI tools
+  MODERATOR // Papers, sessions, pinned critiques
+  MEMBER // Read, rate, ask, take notes
+
+  @@map("membership_role")
+  @@schema("public")
+}
+
 // ---------------------------------------------------------------- people
 
 model User {
@@ -45,6 +54,9 @@ model User {
   approvedOrganizations  Organization[]      @relation("OrganizationApprover")
   avatarFile             StoredFile?         @relation("UserAvatar", fields: [avatarFileId], references: [id], onDelete: SetNull)
   files                  StoredFile[]        @relation("FileOwner")
+  memberships            Membership[]
+  foundedWorkspaces      Workspace[]         @relation("WorkspaceFounder")
+  personalWorkspace      Workspace?          @relation("PersonalWorkspace")
 
   @@map("user_account")
   @@schema("public")
@@ -129,6 +141,7 @@ model Organization {
   units        OrganizationUnit[]
   admins       OrganizationAdmin[]
   affiliations Affiliation[]
+  workspaces   Workspace[]
 
   @@index([status], map: "organization_status_idx")
   @@index([parentId], map: "organization_parent_id_idx")
@@ -154,6 +167,7 @@ model OrganizationUnit {
   children     OrganizationUnit[]  @relation("UnitTree")
   admins       OrganizationAdmin[]
   affiliations Affiliation[]
+  workspaces   Workspace[]
 
   // Sibling names are unique: two partial unique indexes in the migration
   @@unique([id, organizationId], map: "organization_unit_id_organization_id_key") // target of every composite FK
@@ -227,5 +241,67 @@ model StoredFile {
   // is appended in the migration
   @@index([ownerId], map: "stored_file_owner_id_idx")
   @@map("stored_file")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------- workspaces
+
+// The tenant. Every private row (papers, chunks, notes, AI output, ratings,
+// sessions) carries its workspaceId. Rules the database enforces, in the
+// migration: kind and join policy values, a LAB needs an organization, a unit
+// needs an organization, PERSONAL is tied to one user (personalUserId) with no
+// organization and no way in but invitation, slug format, counter ranges
+// (docs/DATABASE_DESIGN.md sections 7.2, 8 and 10).
+model Workspace {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  slug              String   @unique(map: "workspace_slug_key") // CHECK workspace_slug_format_check
+  name              String // CHECK workspace_name_check: 1 to 120 characters
+  kind              String // CHECK workspace_kind_check: CLUB, LAB, PERSONAL
+  joinPolicy        String   @map("join_policy") // CHECK workspace_join_policy_check: OPEN, APPROVAL_REQUIRED, INVITE_ONLY
+  description       String   @default("")
+  cadence           String   @default("") // free text: "Weekly", "Every other Thursday"
+  city              String? // null = online only
+  founderId         String?  @map("founder_id") @db.Uuid // null once the founder's account is deleted
+  personalUserId    String?  @unique(map: "workspace_personal_user_id_key") @map("personal_user_id") @db.Uuid // set only on PERSONAL: one per user
+  organizationId    String?  @map("organization_id") @db.Uuid // required on LAB
+  unitId            String?  @map("unit_id") @db.Uuid // a lab's faculty or department, same organization
+  aiMonthlyLimit    Int      @default(1000) @map("ai_monthly_limit") // model calls a month, counted from ai_run
+  externalAiBlocked Boolean  @default(false) @map("external_ai_blocked") // blocks MCP clients; wins over any grant
+  // Bayesian ranking, updated in the club rating's transaction (schema-review section 6)
+  ratingCount       Int      @default(0) @map("rating_count")
+  ratingSum         Int      @default(0) @map("rating_sum")
+  rankScore         Float    @default(0) @map("rank_score")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  founder      User?             @relation("WorkspaceFounder", fields: [founderId], references: [id], onDelete: SetNull)
+  personalUser User?             @relation("PersonalWorkspace", fields: [personalUserId], references: [id], onDelete: Cascade)
+  organization Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "workspace_unit_fkey")
+  memberships  Membership[]
+
+  @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
+  @@index([founderId], map: "workspace_founder_id_idx")
+  @@index([organizationId], map: "workspace_organization_id_idx")
+  @@index([unitId, organizationId], map: "workspace_unit_id_organization_id_idx")
+  @@map("workspace")
+  @@schema("public")
+}
+
+// A user's one role in one workspace. The primary key leads with workspaceId,
+// so it is both the uniqueness rule and the index for "members of a workspace".
+model Membership {
+  workspaceId String         @map("workspace_id") @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  role        MembershipRole @default(MEMBER)
+  joinedAt    DateTime       @default(now()) @map("joined_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId], map: "membership_pkey")
+  @@index([userId], map: "membership_user_id_idx") // "my workspaces"
+  @@map("membership")
   @@schema("public")
 }

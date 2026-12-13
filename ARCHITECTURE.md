@@ -20,7 +20,7 @@ Organizations (universities, companies, research centres) are public identities,
 
 ## Identity and sign-up
 
-There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles will live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`. Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
+There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; the first save also creates the account's personal workspace, with the user as its ADMIN. Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
 
 ## Files
 
@@ -102,3 +102,6 @@ An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official 
 - 2026-12-07 — `pg_stat_statements` is preloaded and created by migration; indexes are added preventively or on its evidence, ranked by total time — evidence over guessing, per the database performance handbook.
 - 2026-12-07 — Every migration starts with `SET lock_timeout = '5s'`, the one line allowed above Prisma's SQL — a blocked DDL statement must fail fast instead of queueing all traffic behind it.
 - 2026-12-07 — Lists that grow page with a `(created_at, id)` keyset cursor; `OFFSET` only on small admin lists — offset pages slow down and drift as rows arrive.
+- 2026-12-12: `Workspace` is built with every column later tasks need (settings, AI quota, MCP block, rating counters): the tenant root is changed once, not by every feature.
+- 2026-12-12: A personal workspace is tied to its user by a unique `personalUserId` (cascade on account deletion), separate from `founderId` (set null): one personal workspace per user without a partial index, and a club outlives its founder's account.
+- 2026-12-12: The member count is counted from `membership`, not stored on `Workspace`: the primary key leads with `workspace_id`, so the count is an index scan, and no counter has to follow every join and leave.

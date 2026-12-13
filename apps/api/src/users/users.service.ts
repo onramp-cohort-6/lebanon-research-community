@@ -46,8 +46,9 @@ export class UsersService {
   }
 
   /**
-   * Saves the first-visit form or a later profile edit. Marks the account as
-   * onboarded the first time. An organizationId becomes the primary
+   * Saves the first-visit form or a later profile edit. The first time, it
+   * marks the account as onboarded and creates the user's personal workspace,
+   * with the user as its ADMIN. An organizationId becomes the primary
    * affiliation; the previous primary stays as a secondary affiliation.
    */
   async updateMe(userId: string, body: MeUpdateBody): Promise<UserResponse> {
@@ -73,12 +74,29 @@ export class UsersService {
       isAbroad: body.isAbroad,
     };
 
+    const firstSave = current.onboardedAt === null;
+
     await this.prisma.$transaction(async (tx) => {
+      if (firstSave) {
+        // One per user: the unique key on personal_user_id refuses a second
+        await tx.workspace.create({
+          data: {
+            slug: `personal-${userId}`,
+            name: 'Personal library',
+            kind: 'PERSONAL',
+            joinPolicy: 'INVITE_ONLY',
+            founderId: userId,
+            personalUserId: userId,
+            memberships: { create: { userId, role: 'ADMIN' } },
+          },
+        });
+        this.logger.log(`Personal workspace created for user ${userId}`);
+      }
       await tx.user.update({
         where: { id: userId },
         data: {
           name: body.name,
-          onboardedAt: current.onboardedAt ?? new Date(),
+          onboardedAt: firstSave ? new Date() : current.onboardedAt,
         },
       });
       await tx.researcherProfile.upsert({
