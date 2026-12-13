@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-13T12:22:54Z'
-updated_date: '2026-12-13T12:36:10Z'
+updated_date: '2026-12-13T12:38:13Z'
 labels:
   - backend
   - database
@@ -33,7 +33,7 @@ Chris's ERD audit (group channel, Dec 12) asks the team not to overscope. Decide
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
