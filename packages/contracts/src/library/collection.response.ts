@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dateSchema } from '../common';
 
-// A reading list in the caller's personal workspace
+// A reading list of the caller's own (user-scoped, not in a workspace)
 export const collectionResponseSchema = z.object({
   id: z.uuid(),
   name: z.string(),
