@@ -7,8 +7,9 @@ import { PrismaService } from '../src/database/prisma.service';
 describe('AI metering and pgvector (database)', () => {
   let prisma: PrismaService;
   const run = Date.now().toString(36);
-  let userId: string;
-  let workspaceId: string;
+  // Undefined until created: teardown deletes only what this run made
+  let userId: string | undefined;
+  let workspaceId: string | undefined;
 
   const row = (extra: Record<string, unknown> = {}) =>
     prisma.aiRun.create({
@@ -50,13 +51,18 @@ describe('AI metering and pgvector (database)', () => {
   });
 
   afterAll(async () => {
-    await prisma.aiRun.deleteMany({
-      where: {
-        OR: [{ userId }, { workspaceId }, { promptVersion: `gone-${run}` }],
-      },
-    });
-    await prisma.workspace.deleteMany({ where: { id: workspaceId } });
-    await prisma.user.deleteMany({ where: { id: userId } });
+    // Prisma drops an undefined filter, so an unset id would match every row:
+    // each delete is guarded by its own id
+    const mine = [
+      ...(userId ? [{ userId }] : []),
+      ...(workspaceId ? [{ workspaceId }] : []),
+      { promptVersion: `gone-${run}` },
+    ];
+    await prisma.aiRun.deleteMany({ where: { OR: mine } });
+    if (workspaceId) {
+      await prisma.workspace.delete({ where: { id: workspaceId } });
+    }
+    if (userId) await prisma.user.delete({ where: { id: userId } });
     await prisma.$disconnect();
   });
 
