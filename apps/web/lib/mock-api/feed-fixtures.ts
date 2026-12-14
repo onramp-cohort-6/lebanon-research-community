@@ -245,13 +245,6 @@ export const workspaceCopies: Record<
       workspacePaperId: id(304),
     },
   ],
-  [id(807)]: [
-    {
-      workspaceSlug: 'personal',
-      workspaceName: 'Personal library',
-      workspacePaperId: id(307),
-    },
-  ],
 };
 
 export const topics: Topic[] = [
