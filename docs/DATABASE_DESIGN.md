@@ -842,6 +842,8 @@ An admin's scope covers their unit **and every unit below it**. An organization-
 - An FAS admin can post as FAS, Computer Science or Physics, verify entries sent to any of them, and add units under FAS. They cannot post as AUB or act for the Faculty of Medicine.
 - The verification queue shows each admin the entries inside their scope. An entry sent to AUB with no unit is seen by organization-wide admins only.
 
+> **For now (task-12, Jihad's call, Dec 14):** a unit admin sees only the entries sent to their own unit, not to the units below it. In the seed, the FAS admin therefore does not see requests sent to Computer Science or Physics; an AUB-wide admin does. The cascade above comes with task-45 (Stretch).
+
 ### Integrity rules
 
 - **Same organization.** `OrganizationUnit` has `UNIQUE (id, organizationId)`. Every reference to a unit (`parentId`, `Affiliation.unitId`, `OrganizationAdmin.unitId`, `Post.authorUnitId`, `Achievement.unitId`, `Workspace.unitId`) is a composite foreign key `(unitId, organizationId) → OrganizationUnit (id, organizationId)`. A unit of LAU can never be attached to AUB, even through a bug.
