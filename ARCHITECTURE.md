@@ -20,7 +20,7 @@ Organizations (universities, companies, research centres) are public identities,
 
 ## Identity and sign-up
 
-There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; the first save also creates the account's personal workspace, with the user as its ADMIN. Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
+There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; no workspace is created (a user's own papers are reading lists). Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
 
 ## Files
 
@@ -34,9 +34,9 @@ Every model call goes through `AiService` in `apps/api/src/ai/` (`embed` and `st
 
 What leaves our system: the text of each request (a passage, a question, the passages an answer is built from) goes to Google's Gemini API on the paid tier, which does not use it to train models. Nothing else is sent: no user ids, emails or workspace names. Prompts and answers are not logged on our side.
 
-## MCP server (planned, stretch)
+## MCP server (cut 2026-12-13, task-63)
 
-An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official TypeScript SDK) so a user's own assistant can search and read their library. Clients sign in with OAuth (PKCE, codes in Redis, hashed tokens in `private.McpToken`). Every tool call checks the client, the tool switch, the workspace grant and the admin block, is rate-limited at 60 per minute per client, and writes an `AuditLog` row without content. Tools call the same services as the REST API, so tenant filters exist once. Full plan and build order: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §9. The shadcn MCP server in `.mcp.json` is a development tool and unrelated.
+Cut from scope after Chris's ERD audit; the plan below is kept for reference if it comes back as a new task with its own migration. An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official TypeScript SDK) so a user's own assistant can search and read their library. Clients sign in with OAuth (PKCE, codes in Redis, hashed tokens in `private.McpToken`). Every tool call checks the client, the tool switch, the workspace grant and the admin block, is rate-limited at 60 per minute per client, and writes an `AuditLog` row without content. Tools call the same services as the REST API, so tenant filters exist once. Full plan and build order: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §9. The shadcn MCP server in `.mcp.json` is a development tool and unrelated.
 
 ## Decision Log
 
@@ -113,6 +113,8 @@ An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official 
 - 2026-12-12: `Workspace` is built with every column later tasks need (settings, AI quota, MCP block, rating counters): the tenant root is changed once, not by every feature.
 - 2026-12-12: A personal workspace is tied to its user by a unique `personalUserId` (cascade on account deletion), separate from `founderId` (set null): one personal workspace per user without a partial index, and a club outlives its founder's account.
 - 2026-12-12: The member count is counted from `membership`, not stored on `Workspace`: the primary key leads with `workspace_id`, so the count is an index scan, and no counter has to follow every join and leave.
+- 2026-12-13: Descoped after Chris's ERD audit (task-63): the `PERSONAL` workspace kind is dropped, so workspaces are clubs and labs only, and a user's own papers are reading lists (user-scoped, as decided 2026-12-05); the two modelled the same thing twice. Supersedes the 2026-12-12 personal workspace entry.
+- 2026-12-13: MCP is cut from scope (task-63) and `Workspace.externalAiBlocked` is dropped: nothing reads it, and a later migration can add it back if MCP returns. The 2026-12-06 MCP entries stand only as the plan for that case.
 - 2026-12-14: Google Gemini is the one AI provider, for both embeddings and answers: one key and one bill, and the team already runs it in an account that is set up. DeepSeek was considered and rejected: it offers chat models only, so search would have needed a second company.
 - 2026-12-14: Embeddings have 1,536 dimensions, the size of the course's reference model (RAG Handbook §5.2). 3,072 was ruled out because pgvector's HNSW index takes at most 2,000; 768 was the cheaper alternative. The dimension is part of the column type, so it is fixed now.
 - 2026-12-14: `gemini-3.5-flash-lite` for answers ($0.30 in, $2.50 out per million tokens) and `gemini-embedding-001` for search ($0.15 per million), for cost and results good enough for the first tests. Rejected for now: `gemini-3.8-flash` (its price doubles on Jan 1, 2027) and `gemini-embedding-2` ($0.20). We move to a stronger model only if the first tests show these are not strong enough; a new embedding model means re-embedding every stored chunk. Prices read Dec 14, 2026.

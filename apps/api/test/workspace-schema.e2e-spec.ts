@@ -47,19 +47,6 @@ describe('Workspace and membership rules (database)', () => {
         ...extra,
       },
     });
-  const personal = (userId: string, extra: Record<string, unknown> = {}) =>
-    prisma.workspace.create({
-      data: {
-        slug: slug(),
-        name: 'Personal library',
-        kind: 'PERSONAL',
-        joinPolicy: 'INVITE_ONLY',
-        personalUserId: userId,
-        founderId: userId,
-        ...extra,
-      },
-    });
-
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot()],
@@ -97,22 +84,22 @@ describe('Workspace and membership rules (database)', () => {
     await prisma.$disconnect();
   });
 
-  it('the migration starts with SET lock_timeout', () => {
+  it.each([
+    '_workspace_and_membership',
+    '_drop_personal_workspace_and_mcp_block',
+  ])('the migration %s starts with SET lock_timeout', (suffix) => {
     const dir = join(__dirname, '../../../packages/database/prisma/migrations');
-    const name = readdirSync(dir).find((d) =>
-      d.endsWith('_workspace_and_membership'),
-    );
+    const name = readdirSync(dir).find((d) => d.endsWith(suffix));
     expect(name).toBeDefined();
     const sql = readFileSync(join(dir, name!, 'migration.sql'), 'utf8');
     expect(sql.startsWith("SET lock_timeout = '5s';")).toBe(true);
   });
 
   describe('workspace', () => {
-    it('fills the defaults: AI quota 1000, external AI allowed, no ratings', async () => {
+    it('fills the defaults: AI quota 1000, no ratings', async () => {
       const created = await club();
       expect(created).toMatchObject({
         aiMonthlyLimit: 1000,
-        externalAiBlocked: false,
         ratingCount: 0,
         ratingSum: 0,
         rankScore: 0,
@@ -201,39 +188,21 @@ describe('Workspace and membership rules (database)', () => {
     });
   });
 
-  describe('personal workspace', () => {
-    it('allows one per user and refuses a second', async () => {
-      const owner = await user('owner');
-      await personal(owner);
-      await expect(personal(owner)).rejects.toThrow(
-        /workspace_personal_user_id_key|Unique constraint/i,
-      );
+  describe('no personal workspace (task-63)', () => {
+    it('refuses the PERSONAL kind', async () => {
+      await expect(
+        club({ kind: 'PERSONAL', joinPolicy: 'INVITE_ONLY' }),
+      ).rejects.toThrow(/workspace_kind_check/);
     });
 
-    it('refuses a PERSONAL workspace with no user, and a club tied to a user', async () => {
-      await expect(personal(null as unknown as string)).rejects.toThrow(
-        /workspace_personal_user_check/,
-      );
-      const owner = await user('not-personal');
-      await expect(club({ personalUserId: owner })).rejects.toThrow(
-        /workspace_personal_user_check/,
-      );
-    });
-
-    it.each([
-      ['an institution', 'organization', /workspace_personal_closed_check/],
-      [
-        'a join policy other than INVITE_ONLY',
-        'open',
-        /workspace_personal_closed_check/,
-      ],
-    ])('refuses %s', async (_label, which, constraint) => {
-      const owner = await user(`closed-${which}`);
-      const extra =
-        which === 'organization'
-          ? { organizationId: orgId }
-          : { joinPolicy: 'OPEN' };
-      await expect(personal(owner, extra)).rejects.toThrow(constraint);
+    it('has no personal_user_id or external_ai_blocked column', async () => {
+      const columns = await prisma.$queryRaw<{ column_name: string }[]>`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'workspace'`;
+      const names = columns.map((c) => c.column_name);
+      expect(names).toContain('kind');
+      expect(names).not.toContain('personal_user_id');
+      expect(names).not.toContain('external_ai_blocked');
     });
   });
 
@@ -265,9 +234,8 @@ describe('Workspace and membership rules (database)', () => {
   });
 
   describe('deleting', () => {
-    it('an account deletes its personal workspace and memberships; the clubs it founded stay', async () => {
+    it('an account deletes its memberships; the clubs it founded stay', async () => {
       const founder = await user('leaving');
-      const own = await personal(founder);
       const founded = await club({ founderId: founder });
       await prisma.membership.create({
         data: { workspaceId: founded.id, userId: founder, role: 'ADMIN' },
@@ -275,9 +243,6 @@ describe('Workspace and membership rules (database)', () => {
 
       await prisma.user.delete({ where: { id: founder } });
 
-      expect(
-        await prisma.workspace.findUnique({ where: { id: own.id } }),
-      ).toBeNull();
       expect(
         await prisma.membership.count({ where: { userId: founder } }),
       ).toBe(0);
