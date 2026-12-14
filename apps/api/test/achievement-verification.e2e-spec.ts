@@ -51,8 +51,22 @@ describe('Achievements: verification by the named institution (e2e)', () => {
     ).body as VerificationQueueResponse;
   const titles = (body: VerificationQueueResponse) =>
     body.items.map((i) => i.title);
-  const review = (who: string, id: string, body: object) =>
-    w.as(who).patch(`/achievements/${id}/review`, body);
+  // A decision names the version the admin saw (its submittedAt); unless a
+  // test passes its own, it is the entry's current one
+  const review = (who: string, id: string, body: object) => ({
+    expect: async (code: number) => {
+      const { submittedAt } = await w.prisma.achievement.findUniqueOrThrow({
+        where: { id },
+      });
+      return w
+        .as(who)
+        .patch(`/achievements/${id}/review`, {
+          submittedAt: submittedAt?.toISOString(),
+          ...body,
+        })
+        .expect(code);
+    },
+  });
 
   it('is 403 for someone who administers nothing', () =>
     w.as('layla').get('/achievements/verification-queue').expect(403));
@@ -147,6 +161,40 @@ describe('Achievements: verification by the named institution (e2e)', () => {
       decision: 'REJECT',
       reason: 'Changed my mind',
     }).expect(409));
+
+  it('refuses a decision on a version the admin did not see (409)', async () => {
+    // The admin loads the queue, then the owner edits the entry, keeping the
+    // institution and unit: it is still pending, but no longer what was seen
+    const seen = (await queue('aubadmin')).items.find(
+      (i) => i.id === physicsEntry,
+    );
+    await w
+      .as('omar')
+      .patch(`/achievements/${physicsEntry}`, {
+        ...w.entry,
+        title: 'Asked of Physics',
+        year: 2024,
+        institutionId: w.org.aub,
+        unitId: w.org.physics,
+      })
+      .expect(200);
+    await w
+      .as('aubadmin')
+      .patch(`/achievements/${physicsEntry}/review`, {
+        decision: 'VERIFY',
+        submittedAt: seen?.submittedAt,
+      })
+      .expect(409);
+    // A decision that names no version is refused outright
+    await w
+      .as('aubadmin')
+      .patch(`/achievements/${physicsEntry}/review`, { decision: 'VERIFY' })
+      .expect(400);
+    const row = await w.prisma.achievement.findUniqueOrThrow({
+      where: { id: physicsEntry },
+    });
+    expect(row.status).toBe('PENDING');
+  });
 
   it('keeps the history: decided entries, newest first, with who decided', async () => {
     const res = await queue('aubadmin', '?status=VERIFIED');
