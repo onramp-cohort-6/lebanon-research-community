@@ -220,8 +220,12 @@ function Queue() {
       await review(
         a.id,
         decision === 'VERIFY'
-          ? { decision }
-          : { decision, reason: reason.trim() },
+          ? { decision, submittedAt: String(a.submittedAt) }
+          : {
+              decision,
+              reason: reason.trim(),
+              submittedAt: String(a.submittedAt),
+            },
       );
       toast.success(
         decision === 'VERIFY'

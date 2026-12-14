@@ -51,6 +51,7 @@ describe('Achievements: the owner (e2e)', () => {
   });
 
   it('lists only their own entries', async () => {
+    await w.log('layla');
     await w.log('omar');
     const mine = (await w.as('layla').get('/achievements/mine').expect(200))
       .body as AchievementListResponse;
