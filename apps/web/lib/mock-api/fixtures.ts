@@ -618,13 +618,6 @@ export const clubs: ClubDetailResponse[] = clubSeeds.map((c) => ({
 
 export const myWorkspaces: WorkspaceSummaryResponse[] = [
   {
-    id: id(200),
-    slug: 'personal',
-    name: 'Personal library',
-    kind: 'PERSONAL',
-    role: 'ADMIN',
-  },
-  {
     id: id(201),
     slug: 'beirut-ai-reading-club',
     name: 'Beirut AI Paper Reading Club',
@@ -789,23 +782,6 @@ export const papers: WorkspacePaperResponse[] = [
     collections: ['Drafts'],
     addedBy: { id: id(1), name: 'Layla Haddad' },
     addedAt: '2026-11-20T15:00:00.000Z',
-  },
-  {
-    id: id(307),
-    workspace: ws(200),
-    title: 'Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks',
-    authors: ['Patrick Lewis', 'Ethan Perez', 'Aleksandra Piktus', 'et al.'],
-    venue: 'NeurIPS',
-    year: 2020,
-    doi: null,
-    arxivId: '2005.11401',
-    isDraft: false,
-    index: indexed(52),
-    ratingAverage: null,
-    noteCount: 1,
-    collections: [],
-    addedBy: { id: id(1), name: 'Layla Haddad' },
-    addedAt: '2026-11-28T15:00:00.000Z',
   },
 ];
 
@@ -1195,7 +1171,6 @@ export const members: Record<string, MemberListResponse> = {
     ],
     joinRequests: [],
   },
-  [id(200)]: { members: [], joinRequests: [] },
 };
 
 // ---------------------------------------------------------------- achievements
