@@ -101,9 +101,27 @@ describe('AI metering and pgvector (database)', () => {
     expect(rows[0]).toMatchObject({
       userId,
       feature: 'SEMANTIC_SEARCH',
-      model: EMBEDDING_MODEL,
+      model: `fake:${EMBEDDING_MODEL}`, // the fake provider labels its rows
       status: 'OK',
     });
+  });
+
+  it('keeps the workspace on the row when its user is gone before the insert', async () => {
+    const goneUserId = '01900000-0000-7000-8000-000000000000'; // never created
+    await ai.embed(
+      {
+        feature: 'SEMANTIC_SEARCH',
+        promptVersion: `gone-${run}`,
+        userId: goneUserId,
+        workspaceId,
+      },
+      ['a question asked by a user deleted mid-call'],
+      'query',
+    );
+    const kept = await prisma.aiRun.findFirst({
+      where: { promptVersion: `gone-${run}`, workspaceId },
+    });
+    expect(kept).toMatchObject({ userId: null, workspaceId });
   });
 
   it('refuses a feature not in the contracts list', async () => {
