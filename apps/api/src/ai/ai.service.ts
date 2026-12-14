@@ -151,14 +151,32 @@ export class AiService {
       try {
         await this.prisma.aiRun.create({ data: row });
       } catch (error) {
-        // The user or workspace was deleted while the call ran: keep the cost
-        // unattributed, as a delete after the insert would (SetNull)
+        // The user or workspace was deleted while the call ran: clear only
+        // the one that is gone, as SetNull would after the insert
         if ((error as { code?: string }).code !== 'P2003') throw error;
+        const [user, workspace] = await Promise.all([
+          row.userId
+            ? this.prisma.user.findFirst({
+                where: { id: row.userId },
+                select: { id: true },
+              })
+            : null,
+          row.workspaceId
+            ? this.prisma.workspace.findFirst({
+                where: { id: row.workspaceId },
+                select: { id: true },
+              })
+            : null,
+        ]);
         this.logger.warn(
-          `${context.feature}: user or workspace gone, ai_run kept without them`,
+          `${context.feature}: ${user ? '' : 'user '}${workspace ? '' : 'workspace '}gone during the call, ai_run kept without it`,
         );
         await this.prisma.aiRun.create({
-          data: { ...row, userId: null, workspaceId: null },
+          data: {
+            ...row,
+            userId: user ? row.userId : null,
+            workspaceId: workspace ? row.workspaceId : null,
+          },
         });
       }
     } catch (error) {

@@ -27,14 +27,25 @@ const request = {
 
 describe('AiService', () => {
   let create: jest.Mock;
+  let userFound: jest.Mock;
+  let workspaceFound: jest.Mock;
 
   async function serviceWith(provider: AiProvider) {
     create = jest.fn().mockResolvedValue({});
+    userFound = jest.fn().mockResolvedValue({ id: 'user-1' });
+    workspaceFound = jest.fn().mockResolvedValue({ id: 'workspace-1' });
     const moduleRef = await Test.createTestingModule({
       providers: [
         AiService,
         { provide: AI_PROVIDER, useValue: provider },
-        { provide: PrismaService, useValue: { aiRun: { create } } },
+        {
+          provide: PrismaService,
+          useValue: {
+            aiRun: { create },
+            user: { findFirst: userFound },
+            workspace: { findFirst: workspaceFound },
+          },
+        },
       ],
     }).compile();
     return moduleRef.get(AiService);
@@ -217,16 +228,32 @@ describe('AiService', () => {
     ]);
   });
 
-  it('keeps the row without its user and workspace when they were deleted mid-call', async () => {
+  it('keeps the workspace on the row when only the user was deleted mid-call', async () => {
     const ai = await serviceWith(new FakeAiProvider());
     create.mockRejectedValueOnce(
       Object.assign(new Error('foreign key'), { code: 'P2003' }),
     );
+    userFound.mockResolvedValueOnce(null);
 
     await ai.embed(context, ['text'], 'query');
 
     expect(rows()).toHaveLength(2);
-    expect(rows()[1]).toMatchObject({ userId: null, workspaceId: null });
+    expect(rows()[1]).toMatchObject({
+      userId: null,
+      workspaceId: 'workspace-1',
+    });
+  });
+
+  it('keeps the user on the row when only the workspace was deleted mid-call', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    create.mockRejectedValueOnce(
+      Object.assign(new Error('foreign key'), { code: 'P2003' }),
+    );
+    workspaceFound.mockResolvedValueOnce(null);
+
+    await ai.embed(context, ['text'], 'query');
+
+    expect(rows()[1]).toMatchObject({ userId: 'user-1', workspaceId: null });
   });
 
   it('returns the answer even when the ai_run write fails', async () => {
