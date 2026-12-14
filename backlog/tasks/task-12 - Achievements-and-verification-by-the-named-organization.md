@@ -1,11 +1,11 @@
 ---
 id: TASK-12
 title: Achievements and verification by the named organization
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:43Z'
-updated_date: '2026-12-14T08:39:02Z'
+updated_date: '2026-12-14T09:40:55Z'
 labels:
   - backend
   - frontend
@@ -26,24 +26,24 @@ PROJECT_CONTEXT.md 4.2. Status flow: SELF_REPORTED, PENDING, then VERIFIED or RE
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Log an achievement with its type, a DOI or URL, and the organization
-- [ ] #2 A verification queue for that organization's admins
+- [x] #2 A verification queue for that organization's admins
 - [x] #3 Verify, or reject with a reason; an admin of another organization gets 403 (test)
 - [x] #4 State machine tests for every allowed and refused move
 - [x] #5 CHECK unitId IS NULL OR organizationId IS NOT NULL on Achievement
-- [ ] #6 The achievements and verification pages run on the real API (the profile's Verified by mark moved to task-10, Jihad, Dec 14: the profile endpoint is task-10's)
+- [x] #6 The achievements and verification pages run on the real API (the profile's Verified by mark moved to task-10, Jihad, Dec 14: the profile endpoint is task-10's)
 - [x] #7 The AuditLog table; every verify or reject decision writes a row (DATABASE_DESIGN.md section 4)
 - [x] #8 The queue lists waiting entries oldest first and keeps a history of who decided and when (reviewedById, reviewedAt)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 400 changed lines
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #7 PR template filled, this task linked, under about 400 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
 

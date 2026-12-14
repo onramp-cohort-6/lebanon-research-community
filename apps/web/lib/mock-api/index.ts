@@ -23,7 +23,6 @@ import * as db from './fixtures';
 import { feedRoutes } from './feed-routes';
 import { aiRoutes } from './ai-routes';
 import { aiToolsRoutes } from './ai-tools-routes';
-import { verificationRoutes } from './verification-routes';
 
 export const NOT_MOCKED = Symbol('not-mocked');
 
@@ -467,7 +466,6 @@ export async function mockRequest(
     ...feedRoutes,
     ...aiToolsRoutes, // before aiRoutes: /papers/:id/ai/terms must win over :mode
     ...aiRoutes,
-    ...verificationRoutes,
   ]) {
     if (m !== method) continue;
     const params = match(pattern, url.pathname);
