@@ -470,6 +470,8 @@ const routes: [string, string, Handler][] = [
         proofUrl: input.proofUrl || null,
         institution,
         status: institution ? 'PENDING' : 'SELF_REPORTED',
+        unit: null,
+        submittedAt: institution ? new Date().toISOString() : null,
         verifiedAt: null,
         rejectionReason: null,
         owner: { id: db.id(0), name: 'You' },

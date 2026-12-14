@@ -26,6 +26,7 @@ src/
   auth/           # Magic-link sign-in and sign-up, guards, sessions, rate limits
   users/          # PATCH /me (first-visit form), PUT/DELETE /me/avatar
   organizations/  # GET /institutions, platform admin institution console
+  achievements/   # The achievement ledger, the verification queue and decisions
   files/          # Presigned uploads, upload checks, file links, hourly cleanup
   storage/        # StorageService: the only code that talks to the S3 bucket
   database/       # PrismaService — the single Prisma client wrapper
