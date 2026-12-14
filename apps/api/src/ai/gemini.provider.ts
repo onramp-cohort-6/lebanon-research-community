@@ -1,5 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { ApiError, FinishReason, GoogleGenAI } from '@google/genai';
+import {
+  ApiError,
+  FinishReason,
+  GoogleGenAI,
+  type EmbedContentResponse,
+} from '@google/genai';
 import {
   CHAT_MODEL,
   EMBEDDING_DIMENSIONS,
@@ -17,14 +22,23 @@ import {
 // The Gemini API takes at most 100 texts in one embedding request
 const EMBED_BATCH = 100;
 
+// Finish reasons that mean Gemini blocked the answer; STOP is a normal end
+const REFUSAL_REASONS = new Set<FinishReason>([
+  FinishReason.SAFETY,
+  FinishReason.PROHIBITED_CONTENT,
+  FinishReason.SPII,
+  FinishReason.BLOCKLIST,
+]);
+
 /** The only code that talks to Google's Gemini API (task-7). */
 export class GeminiAiProvider implements AiProvider {
   readonly name = 'gemini' as const;
   private readonly logger = new Logger(GeminiAiProvider.name);
-  private readonly client: GoogleGenAI;
+  private readonly client: Pick<GoogleGenAI, 'models'>;
 
-  constructor(apiKey: string) {
-    this.client = new GoogleGenAI({ apiKey });
+  // Tests pass a stand-in client, so no test reaches Google
+  constructor(apiKey: string, client?: Pick<GoogleGenAI, 'models'>) {
+    this.client = client ?? new GoogleGenAI({ apiKey });
   }
 
   async embed(
@@ -32,19 +46,32 @@ export class GeminiAiProvider implements AiProvider {
     kind: 'document' | 'query',
   ): Promise<EmbedResult> {
     const vectors: number[][] = [];
+    // The embedding endpoint reports no token count: estimated
+    let doneTokens = 0;
     for (let start = 0; start < texts.length; start += EMBED_BATCH) {
       const batch = texts.slice(start, start + EMBED_BATCH);
-      const response = await this.call('embed', () =>
-        this.client.models.embedContent({
-          model: EMBEDDING_MODEL,
-          contents: batch,
-          config: {
-            outputDimensionality: EMBEDDING_DIMENSIONS,
-            taskType:
-              kind === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT',
-          },
-        }),
-      );
+      let response: EmbedContentResponse;
+      try {
+        response = await this.call('embed', () =>
+          this.client.models.embedContent({
+            model: EMBEDDING_MODEL,
+            contents: batch,
+            config: {
+              outputDimensionality: EMBEDDING_DIMENSIONS,
+              taskType:
+                kind === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT',
+            },
+          }),
+        );
+      } catch (error) {
+        // Earlier batches were billed: carry their usage with the failure
+        const sorted = toProviderError('embed', error);
+        throw new AiProviderError(sorted.status, sorted.message, sorted.cause, {
+          inputTokens: doneTokens,
+          outputTokens: 0,
+        });
+      }
+      doneTokens += batch.reduce((sum, t) => sum + estimateTokens(t), 0);
       for (const embedding of response.embeddings ?? []) {
         vectors.push(normalize(embedding.values ?? []));
       }
@@ -56,16 +83,12 @@ export class GeminiAiProvider implements AiProvider {
       throw new AiProviderError(
         'ERROR',
         `Gemini returned ${vectors.length} vectors for ${texts.length} texts, expected ${EMBEDDING_DIMENSIONS} numbers each`,
+        undefined,
+        // Every batch was answered, so every batch was billed
+        { inputTokens: doneTokens, outputTokens: 0 },
       );
     }
-    // The embedding endpoint reports no token count: estimated
-    return {
-      vectors,
-      usage: {
-        inputTokens: texts.reduce((sum, t) => sum + estimateTokens(t), 0),
-        outputTokens: 0,
-      },
-    };
+    return { vectors, usage: { inputTokens: doneTokens, outputTokens: 0 } };
   }
 
   async *streamChat(request: ChatRequest): AsyncIterable<ChatEvent> {
@@ -92,10 +115,7 @@ export class GeminiAiProvider implements AiProvider {
           );
         }
         const reason = chunk.candidates?.[0]?.finishReason;
-        if (
-          reason === FinishReason.SAFETY ||
-          reason === FinishReason.PROHIBITED_CONTENT
-        ) {
+        if (reason && REFUSAL_REASONS.has(reason)) {
           throw new AiProviderError(
             'REFUSED',
             `Gemini stopped the answer: ${reason}`,
