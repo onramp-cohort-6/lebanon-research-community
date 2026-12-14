@@ -303,7 +303,7 @@ export const feedRoutes: [string, string, Handler][] = [
       let workspace: PostResponse['workspace'] = null;
       if (input.visibility === 'WORKSPACE') {
         const w = db.myWorkspaces.find((x) => x.slug === input.workspaceSlug);
-        if (!w || w.kind === 'PERSONAL')
+        if (!w)
           throw new ApiError(403, 'You can only post in your clubs and labs.');
         workspace = { slug: w.slug, name: w.name };
       }

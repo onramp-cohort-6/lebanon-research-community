@@ -25,7 +25,7 @@ The first real tenant slice, UI to API to database. Contracts exist in packages/
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Create a club; its creator becomes ADMIN
-- [ ] #2 List my workspaces (personal, clubs, labs) with my role in each
+- [ ] #2 List my workspaces (clubs and labs) with my role in each
 - [ ] #3 The club directory returns the card fields only
 - [ ] #4 The clubs pages and the workspace switcher run on the real API
 - [ ] #5 A create-club form (the screens have none yet)

@@ -226,7 +226,6 @@ export default function WorkspacePage({
   if (isLoading || !workspace) return <Skeleton className="h-80 rounded-lg" />;
 
   const canAdd = workspace.role !== 'MEMBER';
-  const showMembers = workspace.kind !== 'PERSONAL';
 
   return (
     <div className="space-y-4">
@@ -238,21 +237,17 @@ export default function WorkspacePage({
         }
         title={workspace.name}
         actions={
-          workspace.kind !== 'PERSONAL' && (
-            <Button asChild variant="outline" className="bg-card">
-              <Link href={`/clubs/${workspace.slug}`}>Public page</Link>
-            </Button>
-          )
+          <Button asChild variant="outline" className="bg-card">
+            <Link href={`/clubs/${workspace.slug}`}>Public page</Link>
+          </Button>
         }
       />
       <Tabs defaultValue="library">
         <TabsList className="mb-4 bg-muted">
           <TabsTrigger value="library">Library</TabsTrigger>
           <TabsTrigger value="ask">Ask AI</TabsTrigger>
-          {workspace.kind !== 'PERSONAL' && (
-            <TabsTrigger value="sessions">Sessions</TabsTrigger>
-          )}
-          {showMembers && <TabsTrigger value="members">Members</TabsTrigger>}
+          <TabsTrigger value="sessions">Sessions</TabsTrigger>
+          <TabsTrigger value="members">Members</TabsTrigger>
         </TabsList>
         <TabsContent value="library">
           <Library workspaceId={workspace.id} canAdd={canAdd} />
@@ -266,14 +261,12 @@ export default function WorkspacePage({
         <TabsContent value="sessions">
           <Sessions workspaceId={workspace.id} />
         </TabsContent>
-        {showMembers && (
-          <TabsContent value="members">
-            <Members
-              workspaceId={workspace.id}
-              isAdmin={workspace.role === 'ADMIN'}
-            />
-          </TabsContent>
-        )}
+        <TabsContent value="members">
+          <Members
+            workspaceId={workspace.id}
+            isAdmin={workspace.role === 'ADMIN'}
+          />
+        </TabsContent>
       </Tabs>
     </div>
   );
