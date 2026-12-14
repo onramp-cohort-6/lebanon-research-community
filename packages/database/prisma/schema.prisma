@@ -57,6 +57,9 @@ model User {
   memberships            Membership[]
   foundedWorkspaces      Workspace[]         @relation("WorkspaceFounder")
   personalWorkspace      Workspace?          @relation("PersonalWorkspace")
+  achievements           Achievement[]
+  reviewedAchievements   Achievement[]       @relation("AchievementReviewer")
+  auditLogs              AuditLog[]
 
   @@map("user_account")
   @@schema("public")
@@ -142,6 +145,7 @@ model Organization {
   admins       OrganizationAdmin[]
   affiliations Affiliation[]
   workspaces   Workspace[]
+  achievements Achievement[]
 
   @@index([status], map: "organization_status_idx")
   @@index([parentId], map: "organization_parent_id_idx")
@@ -168,6 +172,7 @@ model OrganizationUnit {
   admins       OrganizationAdmin[]
   affiliations Affiliation[]
   workspaces   Workspace[]
+  achievements Achievement[]
 
   // Sibling names are unique: two partial unique indexes in the migration
   @@unique([id, organizationId], map: "organization_unit_id_organization_id_key") // target of every composite FK
@@ -279,6 +284,7 @@ model Workspace {
   organization Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "workspace_unit_fkey")
   memberships  Membership[]
+  auditLogs    AuditLog[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
   @@index([founderId], map: "workspace_founder_id_idx")
@@ -303,5 +309,66 @@ model Membership {
   @@id([workspaceId, userId], map: "membership_pkey")
   @@index([userId], map: "membership_user_id_idx") // "my workspaces"
   @@map("membership")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------- achievements
+
+// One line of a researcher's record: a publication, grant, award, patent,
+// conference or dataset, with a DOI or URL as proof (PROJECT_CONTEXT.md 4.2).
+// Status flow: SELF_REPORTED -> PENDING (the owner asks the named organization)
+// -> VERIFIED | REJECTED (an admin of that organization or unit decides).
+// An edit sends an entry that was already asked back to PENDING. The rules on
+// which columns go with which status are CHECKs in the migration.
+model Achievement {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  organizationId  String?   @map("organization_id") @db.Uuid // the organization asked to verify
+  unitId          String?   @map("unit_id") @db.Uuid // a unit of that organization, asked instead of the whole
+  type            String // CHECK achievement_type_check
+  title           String // CHECK achievement_title_check: 3 to 300 characters
+  year            Int       @db.SmallInt // CHECK achievement_year_check: 1950..2100
+  proofUrl        String?   @map("proof_url")
+  status          String    @default("SELF_REPORTED") // CHECK achievement_status_check
+  rejectionReason String?   @map("rejection_reason") // set exactly when REJECTED
+  source          String    @default("MANUAL") // CHECK achievement_source_check: MANUAL, AI_EXTRACTED
+  submittedAt     DateTime? @map("submitted_at") @db.Timestamptz(3) // when last asked; orders the queue
+  reviewedById    String?   @map("reviewed_by_id") @db.Uuid // null once the reviewer's account is deleted
+  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz(3) // set exactly when VERIFIED or REJECTED
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "achievement_unit_fkey")
+  reviewedBy   User?             @relation("AchievementReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, submittedAt], map: "achievement_organization_id_status_submitted_at_idx") // the verification queue
+  @@index([userId], map: "achievement_user_id_idx") // the ledger
+  @@index([reviewedById], map: "achievement_reviewed_by_id_idx")
+  @@index([unitId, organizationId], map: "achievement_unit_id_organization_id_idx")
+  @@map("achievement")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------- audit
+
+// Every admin decision, e.g. ACHIEVEMENT_VERIFIED. workspaceId is null for
+// decisions that belong to an institution, not a workspace. detail holds ids
+// and counts only, never content (docs/DATABASE_DESIGN.md section 4).
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  actorId     String?  @map("actor_id") @db.Uuid // null once the actor's account is deleted
+  workspaceId String?  @map("workspace_id") @db.Uuid
+  action      String // CHECK audit_log_action_check: upper snake case
+  detail      Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor     User?      @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt], map: "audit_log_actor_id_created_at_idx")
+  @@index([workspaceId, createdAt], map: "audit_log_workspace_id_created_at_idx")
+  @@map("audit_log")
   @@schema("public")
 }
