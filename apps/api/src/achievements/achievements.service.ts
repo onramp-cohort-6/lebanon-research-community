@@ -316,6 +316,8 @@ export class AchievementsService {
           status: 'PENDING',
           organizationId: current.organizationId,
           unitId: current.unitId,
+          // ...and only the version the admin saw: every edit changes it
+          submittedAt: new Date(input.submittedAt),
         },
         data: {
           status,
