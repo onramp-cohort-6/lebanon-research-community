@@ -150,6 +150,24 @@ function editWarning(entry: AchievementResponse): string | null {
 }
 
 /** Logs a new achievement, or edits one when `entry` is given. */
+function startValues(entry?: AchievementResponse): FormInput {
+  return entry
+    ? {
+        type: entry.type,
+        title: entry.title,
+        year: entry.year,
+        proofUrl: entry.proofUrl ?? '',
+        institutionId: entry.institution?.id,
+        unitId: entry.unit?.id,
+      }
+    : {
+        type: 'PUBLICATION',
+        title: '',
+        year: new Date().getFullYear(),
+        proofUrl: '',
+      };
+}
+
 export function LogAchievementDialog({
   onSave,
   entry,
@@ -171,22 +189,16 @@ export function LogAchievementDialog({
     formState: { errors, isSubmitting },
   } = useForm<FormInput, unknown, AchievementCreateRequest>({
     resolver: zodResolver(achievementCreateRequestSchema),
-    defaultValues: entry
-      ? {
-          type: entry.type,
-          title: entry.title,
-          year: entry.year,
-          proofUrl: entry.proofUrl ?? '',
-          institutionId: entry.institution?.id,
-          unitId: entry.unit?.id,
-        }
-      : {
-          type: 'PUBLICATION',
-          title: '',
-          year: new Date().getFullYear(),
-          proofUrl: '',
-        },
+    defaultValues: startValues(entry),
   });
+
+  // The form keeps its first values; an edit must start from the entry as it
+  // is now (it may have changed since), and a cancelled edit must not linger.
+  // Reset only on opening, never while the person types.
+  const openDialog = (next: boolean) => {
+    if (next && entry) reset(startValues(entry));
+    setOpen(next);
+  };
 
   const onSubmit = async (data: AchievementCreateRequest) => {
     try {
@@ -213,7 +225,7 @@ export function LogAchievementDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={openDialog}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button>
