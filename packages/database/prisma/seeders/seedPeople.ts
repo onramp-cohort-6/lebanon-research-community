@@ -9,7 +9,9 @@ type PersonSeed = {
   isPlatformAdmin?: boolean;
   // Primary affiliation first; unit is the most specific unit's name
   affiliations?: { institution: string; unit?: string; title?: string }[];
-  // Institution admin rights; unit null means the whole institution
+  // Institution admin rights; unit null means the whole institution. A unit
+  // admin verifies entries sent to that unit only, not to units below it,
+  // until task-45 (so the FAS admin does not see Computer Science requests)
   adminOf?: { institution: string; unit?: string }[];
 };
 

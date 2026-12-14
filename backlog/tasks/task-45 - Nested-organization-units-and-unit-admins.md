@@ -24,7 +24,7 @@ DATABASE_DESIGN.md section 8. The tables already nest on main (parentId, depth);
 <!-- AC:BEGIN -->
 - [ ] #1 Units nest up to the depth limit
 - [ ] #2 A unit admin's rights cover the unit and everything below it (test)
-- [ ] #3 A researcher can ask a unit to verify; the mark reads Verified by <unit>, <organization>; the queue shows each admin the entries in their scope (test)
+- [ ] #3 A researcher can ask a unit to verify; the mark reads Verified by <unit>, <organization>; the queue shows each admin the entries in their scope (test). Today (task-12, Jihad's call 4A, Dec 14) a unit admin's queue holds only their own unit's entries: this task widens it to the units below (AchievementsService.queue and canReview), so the seeded FAS admin sees Computer Science and Physics requests
 - [ ] #4 Unit endpoints: GET and POST /organizations/:id/units, PATCH (rename only) and DELETE /organizations/:id/units/:unitId, and PUT /organizations/:id/admins with an optional unitId
 <!-- AC:END -->
 
