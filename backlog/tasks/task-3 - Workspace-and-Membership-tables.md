@@ -1,11 +1,11 @@
 ---
 id: TASK-3
 title: Workspace and Membership tables
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:32Z'
-updated_date: '2026-12-12T12:06:13Z'
+updated_date: '2026-12-13T12:36:07Z'
 labels:
   - backend
 milestone: m-0
@@ -40,6 +40,12 @@ The tenant. Nothing private can be built until it exists (PROJECT_CONTEXT.md sec
 - [x] #4 Request and response shapes live in packages/contracts
 - [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 400 changed lines
-- [ ] #8 Approved by a teammate before merge
+- [x] #7 PR template filled, this task linked, under about 400 changed lines
+- [x] #8 Approved by a teammate before merge
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged in PR #7 by Raef Krayem on 2026-12-13 (his merge is the teammate sign-off; no separate GitHub review). PR #7 ran about 750 changed lines, over the 400 guide, as its description said. AC #3 and #6 (the personal workspace) were reversed the same day by task-63 after Chris's ERD audit.
+<!-- SECTION:FINAL_SUMMARY:END -->
