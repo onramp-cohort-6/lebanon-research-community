@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:43Z'
-updated_date: '2026-12-14T08:15:34Z'
+updated_date: '2026-12-14T08:39:02Z'
 labels:
   - backend
   - frontend
@@ -25,14 +25,14 @@ PROJECT_CONTEXT.md 4.2. Status flow: SELF_REPORTED, PENDING, then VERIFIED or RE
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Log an achievement with its type, a DOI or URL, and the organization
+- [x] #1 Log an achievement with its type, a DOI or URL, and the organization
 - [ ] #2 A verification queue for that organization's admins
-- [ ] #3 Verify, or reject with a reason; an admin of another organization gets 403 (test)
-- [ ] #4 State machine tests for every allowed and refused move
-- [ ] #5 CHECK unitId IS NULL OR organizationId IS NOT NULL on Achievement
+- [x] #3 Verify, or reject with a reason; an admin of another organization gets 403 (test)
+- [x] #4 State machine tests for every allowed and refused move
+- [x] #5 CHECK unitId IS NULL OR organizationId IS NOT NULL on Achievement
 - [ ] #6 The profile shows Verified by the organization; the achievements and verification pages run on the real API
-- [ ] #7 The AuditLog table; every verify or reject decision writes a row (DATABASE_DESIGN.md section 4)
-- [ ] #8 The queue lists waiting entries oldest first and keeps a history of who decided and when (reviewedById, reviewedAt)
+- [x] #7 The AuditLog table; every verify or reject decision writes a row (DATABASE_DESIGN.md section 4)
+- [x] #8 The queue lists waiting entries oldest first and keeps a history of who decided and when (reviewedById, reviewedAt)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -46,3 +46,9 @@ PROJECT_CONTEXT.md 4.2. Status flow: SELF_REPORTED, PENDING, then VERIFIED or RE
 - [ ] #7 PR template filled, this task linked, under about 400 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+The backend in five stacked PRs, each with its own tests: A the tables and their database rules (#10), B log, list and delete, C edit, ask and withdraw, D the verification queue, E verify or reject with the audit row, and the docs. Jihad's calls (Dec 14): two PRs; an entry starts SELF_REPORTED and the owner asks as a separate step; withdraw a waiting request; delete in any status; any edit of an asked entry goes back to PENDING; a unit admin sees only their own unit; audit rows carry no workspace; the owner's notification waits for the Notification table. Next (stacked on E): the achievements and verification pages on the real API (AC 2, 6), the edit warning, the mock routes removed.
+<!-- SECTION:NOTES:END -->

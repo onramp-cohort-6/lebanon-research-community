@@ -12,6 +12,7 @@ import type {
   AchievementCreateRequest,
   AchievementListResponse,
   AchievementResponse,
+  AchievementReviewRequest,
   AchievementStatus,
   AchievementType,
   AchievementUpdateRequest,
@@ -19,7 +20,7 @@ import type {
   VerificationQueueRequest,
   VerificationQueueResponse,
 } from '@repo/contracts';
-import { nextStatus } from './achievement-status';
+import { nextStatus, type AchievementMove } from './achievement-status';
 
 const refSelect = { id: true, name: true, shortName: true } as const;
 
@@ -280,6 +281,87 @@ export class AchievementsService {
     };
   }
 
+  async review(
+    adminId: string,
+    id: string,
+    input: AchievementReviewRequest,
+  ): Promise<AchievementResponse> {
+    const current = await this.prisma.achievement.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+        userId: true,
+        organizationId: true,
+        unitId: true,
+      },
+    });
+    if (!current) throw new NotFoundException('Achievement not found');
+    if (!(await this.canReview(adminId, current))) {
+      this.logger.warn(
+        `review refused: ${adminId} is not an admin for achievement ${id}`,
+      );
+      throw new ForbiddenException(
+        'Only an admin of the named institution can decide on this entry',
+      );
+    }
+    if (current.userId === adminId) {
+      throw new ForbiddenException('You cannot decide on your own entry');
+    }
+    const move: AchievementMove =
+      input.decision === 'VERIFY' ? 'VERIFY' : 'REJECT';
+    const status = nextStatus(current.status as AchievementStatus, move);
+    const reviewedAt = new Date();
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      // Only a still-pending entry changes: two admins deciding at once can't
+      // both win, and an entry the owner withdrew meanwhile stays withdrawn
+      const { count } = await tx.achievement.updateMany({
+        // ...and only while it still names the organization and unit the
+        // admin's rights were checked against: the owner may edit it meanwhile
+        where: {
+          id,
+          status: 'PENDING',
+          organizationId: current.organizationId,
+          unitId: current.unitId,
+        },
+        data: {
+          status,
+          reviewedAt,
+          reviewedById: adminId,
+          rejectionReason: input.decision === 'REJECT' ? input.reason : null,
+        },
+      });
+      if (count === 0) {
+        throw new ConflictException(
+          'This entry changed while you were deciding: reload the queue',
+        );
+      }
+      await tx.auditLog.create({
+        data: {
+          actorId: adminId,
+          workspaceId: null, // verification belongs to an institution (task-12, 5A)
+          action:
+            status === 'VERIFIED'
+              ? 'ACHIEVEMENT_VERIFIED'
+              : 'ACHIEVEMENT_REJECTED',
+          detail: {
+            achievementId: id,
+            organizationId: current.organizationId,
+            unitId: current.unitId,
+            ownerId: current.userId,
+          },
+        },
+      });
+      return tx.achievement.findUniqueOrThrow({
+        where: { id },
+        select: achievementSelect,
+      });
+    });
+    this.logger.log(`achievement ${id} ${status.toLowerCase()} by ${adminId}`);
+    return toResponse(row);
+  }
+
   // ---------------------------------------------------------------- helpers
 
   private async findOwn(userId: string, id: string) {
@@ -316,6 +398,25 @@ export class AchievementsService {
         );
       }
     }
+  }
+
+  // An organization-wide admin decides on any entry of the organization; a
+  // unit admin only on entries asked of that unit (task-12, 4A)
+  private async canReview(
+    adminId: string,
+    a: { organizationId: string | null; unitId: string | null },
+  ): Promise<boolean> {
+    if (!a.organizationId) return false;
+    const scope = await this.prisma.organizationAdmin.findFirst({
+      where: {
+        userId: adminId,
+        organizationId: a.organizationId,
+        organization: { status: 'ACTIVE' },
+        OR: [{ unitId: null }, ...(a.unitId ? [{ unitId: a.unitId }] : [])],
+      },
+      select: { id: true },
+    });
+    return scope !== null;
   }
 }
 
