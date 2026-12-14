@@ -137,7 +137,7 @@ export function PostComposer({
   const { user } = useUser({ redirectOnUnauthenticated: false });
   const { workspaces } = useMyWorkspaces();
   const createPost = useCreatePost();
-  const groups = workspaces?.filter((w) => w.kind !== 'PERSONAL') ?? [];
+  const groups = workspaces ?? [];
 
   const {
     control,

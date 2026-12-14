@@ -43,7 +43,6 @@ export const roleLabel: Record<MembershipRole, string> = {
 export const kindLabel: Record<WorkspaceKind, string> = {
   CLUB: 'Club',
   LAB: 'Lab',
-  PERSONAL: 'Personal',
 };
 
 export const organizationKindLabel: Record<OrganizationKind, string> = {
