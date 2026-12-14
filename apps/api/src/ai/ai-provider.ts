@@ -42,6 +42,8 @@ export class AiProviderError extends Error {
     readonly status: Exclude<AiRunStatusName, 'OK'>,
     message: string,
     readonly cause?: unknown,
+    // Billable work done before the failure (embedding batches that succeeded)
+    readonly partialUsage?: Usage,
   ) {
     super(message);
     this.name = 'AiProviderError';

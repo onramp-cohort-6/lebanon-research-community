@@ -1,11 +1,11 @@
 ---
 id: TASK-7
 title: AI provider and pgvector switched on
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:37Z'
-updated_date: '2026-12-14T09:17:42Z'
+updated_date: '2026-12-14T10:47:48Z'
 labels:
   - ai
   - infra

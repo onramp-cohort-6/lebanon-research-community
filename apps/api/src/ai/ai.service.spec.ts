@@ -27,14 +27,25 @@ const request = {
 
 describe('AiService', () => {
   let create: jest.Mock;
+  let userFound: jest.Mock;
+  let workspaceFound: jest.Mock;
 
   async function serviceWith(provider: AiProvider) {
     create = jest.fn().mockResolvedValue({});
+    userFound = jest.fn().mockResolvedValue({ id: 'user-1' });
+    workspaceFound = jest.fn().mockResolvedValue({ id: 'workspace-1' });
     const moduleRef = await Test.createTestingModule({
       providers: [
         AiService,
         { provide: AI_PROVIDER, useValue: provider },
-        { provide: PrismaService, useValue: { aiRun: { create } } },
+        {
+          provide: PrismaService,
+          useValue: {
+            aiRun: { create },
+            user: { findFirst: userFound },
+            workspace: { findFirst: workspaceFound },
+          },
+        },
       ],
     }).compile();
     return moduleRef.get(AiService);
@@ -67,7 +78,8 @@ describe('AiService', () => {
         promptVersion: 'ask-v1',
         userId: 'user-1',
         workspaceId: 'workspace-1',
-        model: EMBEDDING_MODEL,
+        model: `fake:${EMBEDDING_MODEL}`,
+        costMicros: 0n,
         status: 'OK',
         outputTokens: 0,
       }),
@@ -91,7 +103,11 @@ describe('AiService', () => {
     expect(pieces.length).toBeGreaterThan(1);
     expect(pieces.join('')).toContain('What does chapter 2 claim?');
     expect(rows()).toEqual([
-      expect.objectContaining({ model: CHAT_MODEL, status: 'OK' }),
+      expect.objectContaining({
+        model: `fake:${CHAT_MODEL}`,
+        status: 'OK',
+        costMicros: 0n,
+      }),
     ]);
   });
 
@@ -163,6 +179,94 @@ describe('AiService', () => {
       break;
     }
     expect(rows()).toEqual([expect.objectContaining({ status: 'OK' })]);
+  });
+
+  it('records the batches that succeeded before an embedding job failed', async () => {
+    const limited = new AiProviderError('RATE_LIMITED', 'HTTP 429', undefined, {
+      inputTokens: 200,
+      outputTokens: 0,
+    });
+    const ai = await serviceWith({
+      name: 'gemini',
+      embed: () => Promise.reject(limited),
+      streamChat: () => (async function* () {})(),
+    });
+
+    await expect(ai.embed(context, ['text'], 'document')).rejects.toBe(limited);
+    // 200 x 0.15 = 30 micro-USD
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        status: 'RATE_LIMITED',
+        inputTokens: 200,
+        costMicros: 30n,
+        model: EMBEDDING_MODEL,
+      }),
+    ]);
+  });
+
+  it('records zero cost when the answer is refused before any text', async () => {
+    const ai = await serviceWith({
+      name: 'gemini',
+      embed: () => Promise.reject(new Error('unused')),
+      // eslint-disable-next-line require-yield
+      streamChat: async function* (): AsyncIterable<ChatEvent> {
+        await Promise.resolve();
+        throw new AiProviderError('RATE_LIMITED', 'Gemini chat: HTTP 429');
+      },
+    });
+
+    await expect(collect(ai.streamChat(context, request))).rejects.toThrow(
+      '429',
+    );
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        status: 'RATE_LIMITED',
+        inputTokens: 0,
+        outputTokens: 0,
+        costMicros: 0n,
+      }),
+    ]);
+  });
+
+  it('keeps the workspace on the row when only the user was deleted mid-call', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    create.mockRejectedValueOnce(
+      Object.assign(new Error('foreign key'), { code: 'P2003' }),
+    );
+    userFound.mockResolvedValueOnce(null);
+
+    await ai.embed(context, ['text'], 'query');
+
+    expect(rows()).toHaveLength(2);
+    expect(rows()[1]).toMatchObject({
+      userId: null,
+      workspaceId: 'workspace-1',
+    });
+  });
+
+  it('keeps the user on the row when only the workspace was deleted mid-call', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    create.mockRejectedValueOnce(
+      Object.assign(new Error('foreign key'), { code: 'P2003' }),
+    );
+    workspaceFound.mockResolvedValueOnce(null);
+
+    await ai.embed(context, ['text'], 'query');
+
+    expect(rows()[1]).toMatchObject({ userId: 'user-1', workspaceId: null });
+  });
+
+  it('keeps the row unattributed when the other one goes between the check and the retry', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    const fkError = () =>
+      Object.assign(new Error('foreign key'), { code: 'P2003' });
+    create.mockRejectedValueOnce(fkError()).mockRejectedValueOnce(fkError());
+    userFound.mockResolvedValueOnce(null);
+
+    await ai.embed(context, ['text'], 'query');
+
+    expect(rows()).toHaveLength(3);
+    expect(rows()[2]).toMatchObject({ userId: null, workspaceId: null });
   });
 
   it('returns the answer even when the ai_run write fails', async () => {
