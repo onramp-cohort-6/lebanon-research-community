@@ -20,15 +20,15 @@ Organizations (universities, companies, research centres) are public identities,
 
 ## Identity and sign-up
 
-There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; the first save also creates the account's personal workspace, with the user as its ADMIN. Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
+There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; no workspace is created (a user's own papers are reading lists). Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
 
 ## Files
 
 Avatars, post attachments and paper PDFs live in one private S3-compatible bucket (RustFS locally, Cloudflare R2 in production), with one `stored_file` row per object. Browsers upload straight to a signed PUT URL and the API never handles the bytes; the API then checks the object's size and first bytes before marking it READY. Reads go through `GET /files/:id/content`, which checks access and redirects to a signed link. An hourly BullMQ job deletes abandoned uploads. Full flow and rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §11.
 
-## MCP server (planned, stretch)
+## MCP server (cut 2026-12-13, task-63)
 
-An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official TypeScript SDK) so a user's own assistant can search and read their library. Clients sign in with OAuth (PKCE, codes in Redis, hashed tokens in `private.McpToken`). Every tool call checks the client, the tool switch, the workspace grant and the admin block, is rate-limited at 60 per minute per client, and writes an `AuditLog` row without content. Tools call the same services as the REST API, so tenant filters exist once. Full plan and build order: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §9. The shadcn MCP server in `.mcp.json` is a development tool and unrelated.
+Cut from scope after Chris's ERD audit; the plan below is kept for reference if it comes back as a new task with its own migration. An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official TypeScript SDK) so a user's own assistant can search and read their library. Clients sign in with OAuth (PKCE, codes in Redis, hashed tokens in `private.McpToken`). Every tool call checks the client, the tool switch, the workspace grant and the admin block, is rate-limited at 60 per minute per client, and writes an `AuditLog` row without content. Tools call the same services as the REST API, so tenant filters exist once. Full plan and build order: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §9. The shadcn MCP server in `.mcp.json` is a development tool and unrelated.
 
 ## Decision Log
 
@@ -105,3 +105,5 @@ An `mcp` module in the NestJS API serves `POST /mcp` (Streamable HTTP, official 
 - 2026-12-12: `Workspace` is built with every column later tasks need (settings, AI quota, MCP block, rating counters): the tenant root is changed once, not by every feature.
 - 2026-12-12: A personal workspace is tied to its user by a unique `personalUserId` (cascade on account deletion), separate from `founderId` (set null): one personal workspace per user without a partial index, and a club outlives its founder's account.
 - 2026-12-12: The member count is counted from `membership`, not stored on `Workspace`: the primary key leads with `workspace_id`, so the count is an index scan, and no counter has to follow every join and leave.
+- 2026-12-13: Descoped after Chris's ERD audit (task-63): the `PERSONAL` workspace kind is dropped, so workspaces are clubs and labs only, and a user's own papers are reading lists (user-scoped, as decided 2026-12-05); the two modelled the same thing twice. Supersedes the 2026-12-12 personal workspace entry.
+- 2026-12-13: MCP is cut from scope (task-63) and `Workspace.externalAiBlocked` is dropped: nothing reads it, and a later migration can add it back if MCP returns. The 2026-12-06 MCP entries stand only as the plan for that case.

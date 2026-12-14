@@ -217,13 +217,12 @@ erDiagram
     uuid id PK
     text slug UK
     text name
-    text kind "PERSONAL, CLUB, LAB"
+    text kind "CLUB, LAB"
     text joinPolicy "OPEN, REQUEST, INVITE"
     uuid organizationId FK "required when LAB"
     uuid unitId FK "NEW column: nullable, same organization"
     text city
     int aiMonthlyLimit "NEW column"
-    bool externalAiBlocked "NEW column: blocks MCP clients"
   }
   Membership {
     uuid workspaceId PK "FK Workspace"
