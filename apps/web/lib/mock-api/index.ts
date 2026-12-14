@@ -469,9 +469,9 @@ const routes: [string, string, Handler][] = [
         year: input.year,
         proofUrl: input.proofUrl || null,
         institution,
-        status: institution ? 'PENDING' : 'SELF_REPORTED',
+        status: 'SELF_REPORTED', // naming an institution does not ask it (task-12)
         unit: null,
-        submittedAt: institution ? new Date().toISOString() : null,
+        submittedAt: null,
         verifiedAt: null,
         rejectionReason: null,
         owner: { id: db.id(0), name: 'You' },

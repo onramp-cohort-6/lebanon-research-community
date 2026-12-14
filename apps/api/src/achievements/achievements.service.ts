@@ -112,20 +112,16 @@ export class AchievementsService {
     // An entry already asked goes back to the queue, unless the edit removed
     // the organization: then nobody is left to ask, and it is self-reported
     if (status === 'PENDING' && !input.institutionId) status = 'SELF_REPORTED';
-    const row = await this.prisma.achievement.update({
-      where: { id: current.id },
-      data: {
-        ...fields(input),
-        status,
-        ...(status === 'PENDING' ? { submittedAt: new Date() } : {}),
-        ...(status === 'SELF_REPORTED' && current.status !== 'SELF_REPORTED'
-          ? { submittedAt: null }
-          : {}),
-        rejectionReason: null,
-        reviewedAt: null,
-        reviewedById: null,
-      },
-      select: achievementSelect,
+    const row = await this.writeIfUnchanged(userId, current, {
+      ...fields(input),
+      status,
+      ...(status === 'PENDING' ? { submittedAt: new Date() } : {}),
+      ...(status === 'SELF_REPORTED' && current.status !== 'SELF_REPORTED'
+        ? { submittedAt: null }
+        : {}),
+      rejectionReason: null,
+      reviewedAt: null,
+      reviewedById: null,
     });
     this.logger.log(
       `achievement ${id} edited by ${userId}: ${current.status} -> ${status}`,
@@ -145,16 +141,12 @@ export class AchievementsService {
       );
     }
     await this.checkTarget({ institutionId: current.organizationId });
-    const row = await this.prisma.achievement.update({
-      where: { id: current.id },
-      data: {
-        status,
-        submittedAt: new Date(),
-        rejectionReason: null,
-        reviewedAt: null,
-        reviewedById: null,
-      },
-      select: achievementSelect,
+    const row = await this.writeIfUnchanged(userId, current, {
+      status,
+      submittedAt: new Date(),
+      rejectionReason: null,
+      reviewedAt: null,
+      reviewedById: null,
     });
     this.logger.log(
       `achievement ${id}: ${userId} asked organization ${current.organizationId}${current.unitId ? ` unit ${current.unitId}` : ''}`,
@@ -281,6 +273,39 @@ export class AchievementsService {
   }
 
   // ---------------------------------------------------------------- helpers
+
+  // Writes only if the entry still has the status, institution and unit the
+  // move was worked out from: an admin's decision, a withdraw or an edit in
+  // another tab meanwhile makes it a 409 instead of silently undoing them
+  private async writeIfUnchanged(
+    userId: string,
+    current: {
+      id: string;
+      status: string;
+      organizationId: string | null;
+      unitId: string | null;
+    },
+    data: Prisma.AchievementUncheckedUpdateManyInput,
+  ): Promise<AchievementRow> {
+    const { count } = await this.prisma.achievement.updateMany({
+      where: {
+        id: current.id,
+        userId,
+        status: current.status,
+        organizationId: current.organizationId,
+        unitId: current.unitId,
+      },
+      data,
+    });
+    if (count === 0) {
+      this.logger.warn(`achievement ${current.id} changed meanwhile: 409`);
+      throw new ConflictException('This entry changed meanwhile: reload');
+    }
+    return this.prisma.achievement.findUniqueOrThrow({
+      where: { id: current.id },
+      select: achievementSelect,
+    });
+  }
 
   private async findOwn(userId: string, id: string) {
     const row = await this.prisma.achievement.findFirst({
