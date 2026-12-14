@@ -256,6 +256,19 @@ describe('AiService', () => {
     expect(rows()[1]).toMatchObject({ userId: 'user-1', workspaceId: null });
   });
 
+  it('keeps the row unattributed when the other one goes between the check and the retry', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    const fkError = () =>
+      Object.assign(new Error('foreign key'), { code: 'P2003' });
+    create.mockRejectedValueOnce(fkError()).mockRejectedValueOnce(fkError());
+    userFound.mockResolvedValueOnce(null);
+
+    await ai.embed(context, ['text'], 'query');
+
+    expect(rows()).toHaveLength(3);
+    expect(rows()[2]).toMatchObject({ userId: null, workspaceId: null });
+  });
+
   it('returns the answer even when the ai_run write fails', async () => {
     const ai = await serviceWith(new FakeAiProvider());
     create.mockRejectedValueOnce(new Error('database down'));

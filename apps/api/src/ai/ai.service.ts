@@ -171,13 +171,24 @@ export class AiService {
         this.logger.warn(
           `${context.feature}: ${user ? '' : 'user '}${workspace ? '' : 'workspace '}gone during the call, ai_run kept without it`,
         );
-        await this.prisma.aiRun.create({
-          data: {
-            ...row,
-            userId: user ? row.userId : null,
-            workspaceId: workspace ? row.workspaceId : null,
-          },
-        });
+        try {
+          await this.prisma.aiRun.create({
+            data: {
+              ...row,
+              userId: user ? row.userId : null,
+              workspaceId: workspace ? row.workspaceId : null,
+            },
+          });
+        } catch (retryError) {
+          // The other one went too, between the check and this insert: keep
+          // the cost unattributed rather than lose it (one last try)
+          if ((retryError as { code?: string }).code !== 'P2003') {
+            throw retryError;
+          }
+          await this.prisma.aiRun.create({
+            data: { ...row, userId: null, workspaceId: null },
+          });
+        }
       }
     } catch (error) {
       // Metering must never break the answer the user is waiting for
