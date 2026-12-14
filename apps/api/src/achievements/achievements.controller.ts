@@ -15,11 +15,13 @@ import { CurrentUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
 import {
   achievementCreateRequestSchema,
+  achievementReviewRequestSchema,
   achievementUpdateRequestSchema,
   verificationQueueRequestSchema,
   type AchievementCreateRequest,
   type AchievementListResponse,
   type AchievementResponse,
+  type AchievementReviewRequest,
   type AchievementUpdateRequest,
   type VerificationQueueRequest,
   type VerificationQueueResponse,
@@ -91,5 +93,15 @@ export class AchievementsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AchievementResponse> {
     return this.achievements.withdraw(userId, id);
+  }
+
+  @Patch(':id/review')
+  review(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(achievementReviewRequestSchema))
+    body: AchievementReviewRequest,
+  ): Promise<AchievementResponse> {
+    return this.achievements.review(userId, id, body);
   }
 }
