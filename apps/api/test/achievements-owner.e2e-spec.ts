@@ -1,5 +1,8 @@
 import request from 'supertest';
-import type { AchievementListResponse } from '@repo/contracts';
+import type {
+  AchievementListResponse,
+  AchievementResponse,
+} from '@repo/contracts';
 import {
   achievementWorld,
   type AchievementWorld,
@@ -55,9 +58,69 @@ describe('Achievements: the owner (e2e)', () => {
     expect([...owners]).toEqual(['layla']);
   });
 
+  it('edits a self-reported entry, which stays self-reported', async () => {
+    const a = await w.log('layla', { institutionId: w.org.aub });
+    const edited = (
+      await w
+        .as('layla')
+        .patch(`/achievements/${a.id}`, {
+          ...w.entry,
+          title: 'A better title',
+          institutionId: w.org.aub,
+          unitId: w.org.cs,
+        })
+        .expect(200)
+    ).body as AchievementResponse;
+    expect(edited).toMatchObject({
+      title: 'A better title',
+      status: 'SELF_REPORTED',
+      unit: { id: w.org.cs, name: 'Computer Science' },
+    });
+  });
+
+  it('asks, withdraws and asks again', async () => {
+    const a = await w.log('layla', { institutionId: w.org.aub });
+    const asked = (
+      await w
+        .as('layla')
+        .post(`/achievements/${a.id}/request-verification`)
+        .expect(200)
+    ).body as AchievementResponse;
+    expect(asked.status).toBe('PENDING');
+    expect(asked.submittedAt).not.toBeNull();
+    // Asking twice is a refused move
+    await w
+      .as('layla')
+      .post(`/achievements/${a.id}/request-verification`)
+      .expect(409);
+    const back = (
+      await w.as('layla').post(`/achievements/${a.id}/withdraw`).expect(200)
+    ).body as AchievementResponse;
+    expect(back).toMatchObject({ status: 'SELF_REPORTED', submittedAt: null });
+    await w.as('layla').post(`/achievements/${a.id}/withdraw`).expect(409);
+  });
+
+  it('cannot ask without an institution', async () => {
+    const a = await w.log('layla');
+    await w
+      .as('layla')
+      .post(`/achievements/${a.id}/request-verification`)
+      .expect(400);
+  });
+
   it("cannot delete another researcher's entry (404, nothing leaks)", async () => {
     const a = await w.log('omar', { institutionId: w.org.aub });
     await w.as('layla').delete(`/achievements/${a.id}`).expect(404);
+  });
+
+  it("cannot edit, ask or withdraw on another researcher's entry (404)", async () => {
+    const a = await w.log('omar', { institutionId: w.org.aub });
+    await w.as('layla').patch(`/achievements/${a.id}`, w.entry).expect(404);
+    await w
+      .as('layla')
+      .post(`/achievements/${a.id}/request-verification`)
+      .expect(404);
+    await w.as('layla').post(`/achievements/${a.id}/withdraw`).expect(404);
   });
 
   it('deletes their own entry', async () => {
@@ -66,5 +129,14 @@ describe('Achievements: the owner (e2e)', () => {
     expect(
       await w.prisma.achievement.findUnique({ where: { id: a.id } }),
     ).toBeNull();
+  });
+
+  it('deletes their own entry while it waits for verification', async () => {
+    const a = await w.log('layla', { institutionId: w.org.aub });
+    await w
+      .as('layla')
+      .post(`/achievements/${a.id}/request-verification`)
+      .expect(200);
+    await w.as('layla').delete(`/achievements/${a.id}`).expect(204);
   });
 });
