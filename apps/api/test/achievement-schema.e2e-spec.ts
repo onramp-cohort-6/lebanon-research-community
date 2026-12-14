@@ -9,6 +9,7 @@ describe('Achievement and audit log rules (database)', () => {
   let prisma: PrismaService;
   const run = Date.now().toString(36);
   const orgs: string[] = [];
+  // Unset until created: teardown deletes the owner's rows only once it exists
   let owner: string;
   let aub: string;
   let cs: string;
@@ -63,14 +64,22 @@ describe('Achievement and audit log rules (database)', () => {
   });
 
   afterAll(async () => {
-    await prisma.achievement.deleteMany({ where: { userId: owner } });
-    await prisma.auditLog.deleteMany({ where: { actorId: owner } });
-    await prisma.user.delete({ where: { id: owner } });
-    await prisma.organizationUnit.deleteMany({
-      where: { organizationId: { in: orgs } },
-    });
-    await prisma.organization.deleteMany({ where: { id: { in: orgs } } });
-    await prisma.$disconnect();
+    if (!prisma) return;
+    try {
+      // Prisma drops an undefined filter, so an unset owner would match every
+      // row: the owner's rows are deleted only once the owner exists
+      if (owner) {
+        await prisma.achievement.deleteMany({ where: { userId: owner } });
+        await prisma.auditLog.deleteMany({ where: { actorId: owner } });
+        await prisma.user.delete({ where: { id: owner } });
+      }
+      await prisma.organizationUnit.deleteMany({
+        where: { organizationId: { in: orgs } },
+      });
+      await prisma.organization.deleteMany({ where: { id: { in: orgs } } });
+    } finally {
+      await prisma.$disconnect();
+    }
   });
 
   it('accepts a self-reported entry, a unit of its organization, and every decided state', async () => {

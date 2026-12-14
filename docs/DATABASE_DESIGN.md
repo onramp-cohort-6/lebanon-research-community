@@ -80,7 +80,7 @@ Indexes: `(workspaceId, createdAt)` for the monthly meter, `(userId, createdAt)`
 | :---------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Paper` (public catalog)      | Add `takeaway` text, `citationCount` int (nullable), and `embedding vector(1024)` with an HNSW cosine index                                                                                                                                    | Plain-words search, similar papers and recommendations run on the public catalog. They use one abstract-level vector per paper, never the private `PaperChunk` rows.                                                                                                                        |
 | `ResearcherProfile`           | Add `embedding vector(1024)` with an HNSW index                                                                                                                                                                                                | Collaborator matching. Built from interests and verified achievements only.                                                                                                                                                                                                                 |
-| `Workspace`                   | Add `aiMonthlyLimit` int, default 1000; `unitId` (nullable, same organization as `organizationId`); `externalAiBlocked` boolean, default false                                                                                                 | The club quota shown in the usage meter (hourly per-member limits stay in Redis). A lab can sit in a faculty or department (§8). A lab admin blocks MCP clients for the whole workspace with one flag (§9).                                                                                 |
+| `Workspace`                   | Add `aiMonthlyLimit` int, default 1000; `unitId` (nullable, same organization as `organizationId`). (`externalAiBlocked` was dropped with MCP, task-63.)                                                                                       | The club quota shown in the usage meter (hourly per-member limits stay in Redis). A lab can sit in a faculty or department (§8).                                                                                                                                                            |
 | `PaperChat`                   | Add `scope` (`PAPER`, `LIBRARY`); `workspacePaperId` becomes nullable; `CHECK (scope = 'PAPER') = (workspacePaperId IS NOT NULL)`                                                                                                              | "Ask the library" is a chat across all of a club's papers, not just one.                                                                                                                                                                                                                    |
 | `ChatCitation`                | Add `workspacePaperId`                                                                                                                                                                                                                         | In a library chat, the citations in one answer can point at different papers.                                                                                                                                                                                                               |
 | `ChatMessage`                 | Add `grounded` boolean                                                                                                                                                                                                                         | Records answers where no passage was close enough. The UI labels these "No source found".                                                                                                                                                                                                   |
@@ -431,7 +431,7 @@ erDiagram
 
 ### 7.2 Workspaces, clubs and private papers
 
-> **Built (2026-12-12, task-3):** `workspace` and `membership` exist in `schema.prisma` and the migration `20261212115039_workspace_and_membership`, with every column the later tasks need (directory card, settings, AI quota, the MCP block, the rating counters), so no later task changes these two tables. A personal workspace belongs to its user through `personalUserId` (unique, cascades when the account is deleted); `founderId` is the founder of a club or lab and becomes null when that account is deleted. Every new account gets its personal workspace, as its ADMIN, when it first saves `/welcome`. The database rules are tested against Postgres in `apps/api/test/workspace-schema.e2e-spec.ts`. No endpoints yet (task-6).
+> **Built (2026-12-12, task-3):** `workspace` and `membership` exist in `schema.prisma` and the migration `20261212115039_workspace_and_membership`, with every column the later tasks need (directory card, settings, AI quota, the rating counters). `founderId` is the founder of a club or lab and becomes null when that account is deleted. **Descoped 2026-12-13 (task-63, migration `20261213124500_drop_personal_workspace_and_mcp_block`):** no `PERSONAL` kind (a user's own papers are reading lists) and no `externalAiBlocked` (MCP is cut). The database rules are tested against Postgres in `apps/api/test/workspace-schema.e2e-spec.ts`. No endpoints yet (task-6).
 
 Every table here except `Paper`, `PaperAuthor` and `PaperSubtopic` is tenant data: it carries `workspaceId`, and `workspaceId` leads its indexes.
 
@@ -465,17 +465,15 @@ erDiagram
     uuid id PK
     text slug UK
     text name
-    text kind "PERSONAL, CLUB, LAB"
+    text kind "CLUB, LAB"
     text joinPolicy "OPEN, APPROVAL_REQUIRED, INVITE_ONLY"
     text description
     text cadence
     text city "null = online only"
     uuid founderId FK "null once the founder's account is deleted"
-    uuid personalUserId FK,UK "set only on PERSONAL"
     uuid organizationId FK "required when LAB"
     uuid unitId FK "nullable, same organization"
     int aiMonthlyLimit "default 1000"
-    bool externalAiBlocked "blocks MCP clients"
     int ratingCount
     int ratingSum
     float rankScore "Bayesian score"
@@ -978,6 +976,8 @@ The `CHECK`s, the sibling-name unique index and the `NULLS NOT DISTINCT` index a
 
 ## 9. MCP server
 
+> **Cut from scope 2026-12-13 (task-63), after Chris's ERD audit.** This section and the MCP tables in the diagrams are kept only as the plan if MCP comes back as a new task with its own migration.
+
 CedarScholar runs an MCP server so a researcher's own assistant (Claude Desktop, VS Code and others) can work with their library, as `PROJECT_CONTEXT.md` §4.9 describes. It is a stretch goal. Nothing is built yet: the only MCP server configured in the repo today is shadcn's, which is a development tool for adding UI components and is unrelated.
 
 ### Where it runs
@@ -1090,20 +1090,20 @@ These rules apply to every table in this document and in the spec. They come fro
 
 ### CHECK constraints added in the migration
 
-| Table                     | Constraint                                                                                                                                                                                                                                 |
-| :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `post`                    | `post_one_author_check`: `num_nonnulls(author_user_id, author_organization_id) = 1`                                                                                                                                                        |
-| `post`                    | `post_unit_needs_organization_check`: `author_unit_id IS NULL OR author_organization_id IS NOT NULL`                                                                                                                                       |
-| `post`                    | `post_workspace_visibility_check`: `(visibility = 'WORKSPACE') = (workspace_id IS NOT NULL)`                                                                                                                                               |
-| `post`                    | `post_one_attachment_check`: `attachment_type` is null and no `attached_*_id` is set, or it names the one `attached_*_id` that is set                                                                                                      |
-| `post`                    | `post_visibility_check`, `post_category_check`, `post_attachment_type_check`: allowed values                                                                                                                                               |
-| `paper_chat`              | `paper_chat_scope_check`: `(scope = 'PAPER') = (workspace_paper_id IS NOT NULL)`                                                                                                                                                           |
-| `collaborator_suggestion` | `collaborator_suggestion_not_self_check`: `user_id <> suggested_user_id`                                                                                                                                                                   |
-| `organization_unit`       | `organization_unit_depth_check`: `depth BETWEEN 0 AND 3`; `organization_unit_kind_check`                                                                                                                                                   |
-| `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                                                                                                                        |
-| `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_personal_user_check` (PERSONAL if and only if `personal_user_id` is set), `workspace_personal_closed_check` (no organization, INVITE_ONLY) |
-| `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check`                          |
-| `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`                                                                                                                    |
+| Table                     | Constraint                                                                                                                                                                                                        |
+| :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `post`                    | `post_one_author_check`: `num_nonnulls(author_user_id, author_organization_id) = 1`                                                                                                                               |
+| `post`                    | `post_unit_needs_organization_check`: `author_unit_id IS NULL OR author_organization_id IS NOT NULL`                                                                                                              |
+| `post`                    | `post_workspace_visibility_check`: `(visibility = 'WORKSPACE') = (workspace_id IS NOT NULL)`                                                                                                                      |
+| `post`                    | `post_one_attachment_check`: `attachment_type` is null and no `attached_*_id` is set, or it names the one `attached_*_id` that is set                                                                             |
+| `post`                    | `post_visibility_check`, `post_category_check`, `post_attachment_type_check`: allowed values                                                                                                                      |
+| `paper_chat`              | `paper_chat_scope_check`: `(scope = 'PAPER') = (workspace_paper_id IS NOT NULL)`                                                                                                                                  |
+| `collaborator_suggestion` | `collaborator_suggestion_not_self_check`: `user_id <> suggested_user_id`                                                                                                                                          |
+| `organization_unit`       | `organization_unit_depth_check`: `depth BETWEEN 0 AND 3`; `organization_unit_kind_check`                                                                                                                          |
+| `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                                                                                               |
+| `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_kind_check` (CLUB or LAB; the personal checks were dropped in task-63)                                            |
+| `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check` |
+| `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`                                                                                           |
 
 ### Indexes
 
