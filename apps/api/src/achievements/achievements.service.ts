@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -12,7 +13,9 @@ import type {
   AchievementResponse,
   AchievementStatus,
   AchievementType,
+  AchievementUpdateRequest,
 } from '@repo/contracts';
+import { nextStatus } from './achievement-status';
 
 const refSelect = { id: true, name: true, shortName: true } as const;
 
@@ -67,6 +70,86 @@ export class AchievementsService {
     this.logger.log(
       `achievement ${row.id} logged by ${userId} (type ${row.type}, organization ${row.organizationId ?? 'none'})`,
     );
+    return toResponse(row);
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    input: AchievementUpdateRequest,
+  ): Promise<AchievementResponse> {
+    const current = await this.findOwn(userId, id);
+    await this.checkTarget(input);
+    let status = nextStatus(current.status as AchievementStatus, 'EDIT');
+    // An entry already asked goes back to the queue, unless the edit removed
+    // the organization: then nobody is left to ask, and it is self-reported
+    if (status === 'PENDING' && !input.institutionId) status = 'SELF_REPORTED';
+    const row = await this.prisma.achievement.update({
+      where: { id: current.id },
+      data: {
+        ...fields(input),
+        status,
+        ...(status === 'PENDING' ? { submittedAt: new Date() } : {}),
+        ...(status === 'SELF_REPORTED' && current.status !== 'SELF_REPORTED'
+          ? { submittedAt: null }
+          : {}),
+        rejectionReason: null,
+        reviewedAt: null,
+        reviewedById: null,
+      },
+      select: achievementSelect,
+    });
+    this.logger.log(
+      `achievement ${id} edited by ${userId}: ${current.status} -> ${status}`,
+    );
+    return toResponse(row);
+  }
+
+  async requestVerification(
+    userId: string,
+    id: string,
+  ): Promise<AchievementResponse> {
+    const current = await this.findOwn(userId, id);
+    const status = nextStatus(current.status as AchievementStatus, 'ASK');
+    if (!current.organizationId) {
+      throw new BadRequestException(
+        'Name the institution that should verify this entry first',
+      );
+    }
+    await this.checkTarget({ institutionId: current.organizationId });
+    const row = await this.prisma.achievement.update({
+      where: { id: current.id },
+      data: {
+        status,
+        submittedAt: new Date(),
+        rejectionReason: null,
+        reviewedAt: null,
+        reviewedById: null,
+      },
+      select: achievementSelect,
+    });
+    this.logger.log(
+      `achievement ${id}: ${userId} asked organization ${current.organizationId}${current.unitId ? ` unit ${current.unitId}` : ''}`,
+    );
+    return toResponse(row);
+  }
+
+  async withdraw(userId: string, id: string): Promise<AchievementResponse> {
+    const current = await this.findOwn(userId, id);
+    const status = nextStatus(current.status as AchievementStatus, 'WITHDRAW');
+    // Only while still pending: an admin may decide in the meantime
+    const { count } = await this.prisma.achievement.updateMany({
+      where: { id: current.id, userId, status: 'PENDING' },
+      data: { status, submittedAt: null },
+    });
+    if (count === 0) {
+      throw new ConflictException('This entry was decided meanwhile: reload');
+    }
+    const row = await this.prisma.achievement.findUniqueOrThrow({
+      where: { id: current.id },
+      select: achievementSelect,
+    });
+    this.logger.log(`achievement ${id}: request withdrawn by ${userId}`);
     return toResponse(row);
   }
 
