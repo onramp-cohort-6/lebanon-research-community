@@ -101,7 +101,7 @@ describe('AI metering and pgvector (database)', () => {
     expect(rows[0]).toMatchObject({
       userId,
       feature: 'SEMANTIC_SEARCH',
-      model: EMBEDDING_MODEL,
+      model: `fake:${EMBEDDING_MODEL}`, // the fake provider labels its rows
       status: 'OK',
     });
   });

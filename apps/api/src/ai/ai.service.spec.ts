@@ -67,7 +67,8 @@ describe('AiService', () => {
         promptVersion: 'ask-v1',
         userId: 'user-1',
         workspaceId: 'workspace-1',
-        model: EMBEDDING_MODEL,
+        model: `fake:${EMBEDDING_MODEL}`,
+        costMicros: 0n,
         status: 'OK',
         outputTokens: 0,
       }),
@@ -91,7 +92,11 @@ describe('AiService', () => {
     expect(pieces.length).toBeGreaterThan(1);
     expect(pieces.join('')).toContain('What does chapter 2 claim?');
     expect(rows()).toEqual([
-      expect.objectContaining({ model: CHAT_MODEL, status: 'OK' }),
+      expect.objectContaining({
+        model: `fake:${CHAT_MODEL}`,
+        status: 'OK',
+        costMicros: 0n,
+      }),
     ]);
   });
 
@@ -163,6 +168,65 @@ describe('AiService', () => {
       break;
     }
     expect(rows()).toEqual([expect.objectContaining({ status: 'OK' })]);
+  });
+
+  it('records the batches that succeeded before an embedding job failed', async () => {
+    const limited = new AiProviderError('RATE_LIMITED', 'HTTP 429', undefined, {
+      inputTokens: 200,
+      outputTokens: 0,
+    });
+    const ai = await serviceWith({
+      name: 'gemini',
+      embed: () => Promise.reject(limited),
+      streamChat: () => (async function* () {})(),
+    });
+
+    await expect(ai.embed(context, ['text'], 'document')).rejects.toBe(limited);
+    // 200 x 0.15 = 30 micro-USD
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        status: 'RATE_LIMITED',
+        inputTokens: 200,
+        costMicros: 30n,
+        model: EMBEDDING_MODEL,
+      }),
+    ]);
+  });
+
+  it('records zero cost when the answer is refused before any text', async () => {
+    const ai = await serviceWith({
+      name: 'gemini',
+      embed: () => Promise.reject(new Error('unused')),
+      // eslint-disable-next-line require-yield
+      streamChat: async function* (): AsyncIterable<ChatEvent> {
+        await Promise.resolve();
+        throw new AiProviderError('RATE_LIMITED', 'Gemini chat: HTTP 429');
+      },
+    });
+
+    await expect(collect(ai.streamChat(context, request))).rejects.toThrow(
+      '429',
+    );
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        status: 'RATE_LIMITED',
+        inputTokens: 0,
+        outputTokens: 0,
+        costMicros: 0n,
+      }),
+    ]);
+  });
+
+  it('keeps the row without its user and workspace when they were deleted mid-call', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    create.mockRejectedValueOnce(
+      Object.assign(new Error('foreign key'), { code: 'P2003' }),
+    );
+
+    await ai.embed(context, ['text'], 'query');
+
+    expect(rows()).toHaveLength(2);
+    expect(rows()[1]).toMatchObject({ userId: null, workspaceId: null });
   });
 
   it('returns the answer even when the ai_run write fails', async () => {

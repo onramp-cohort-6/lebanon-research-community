@@ -16,6 +16,8 @@ import {
   type Usage,
 } from './ai-provider';
 
+const NO_USAGE: Usage = { inputTokens: 0, outputTokens: 0 };
+
 /** Who and what a model call is for: the ai_run row's labels. */
 export interface AiCallContext {
   feature: AiFeature;
@@ -59,11 +61,11 @@ export class AiService {
       );
       return result.vectors;
     } catch (error) {
-      // A failed request is not billed: counts and cost stay at zero
+      // A failed request is not billed; batches that succeeded before it are
       await this.record(
         context,
         EMBEDDING_MODEL,
-        { inputTokens: 0, outputTokens: 0 },
+        (error instanceof AiProviderError && error.partialUsage) || NO_USAGE,
         startedAt,
         statusOf(error),
       );
@@ -97,15 +99,21 @@ export class AiService {
         // The caller stopped reading (the browser closed the stream)
         this.logger.log(`${context.feature}: answer stopped before the end`);
       }
+      // No usage from the provider: a request refused before any text is not
+      // billed; once text has streamed (or the reader left early), estimate
+      const rejectedAtStart = status !== 'OK' && written === '';
       await this.record(
         context,
         CHAT_MODEL,
-        usage ?? {
-          inputTokens: estimateTokens(
-            request.system + request.messages.map((m) => m.text).join(''),
-          ),
-          outputTokens: estimateTokens(written),
-        },
+        usage ??
+          (rejectedAtStart
+            ? NO_USAGE
+            : {
+                inputTokens: estimateTokens(
+                  request.system + request.messages.map((m) => m.text).join(''),
+                ),
+                outputTokens: estimateTokens(written),
+              }),
         startedAt,
         status,
       );
@@ -120,25 +128,39 @@ export class AiService {
     status: AiRunStatusName,
   ) {
     const latencyMs = Date.now() - startedAt;
-    const costMicros = costInMicros(model, usage);
+    // The fake provider spends nothing: its rows say so and cost zero
+    const fake = this.provider.name === 'fake';
+    const label = fake ? `fake:${model}` : model;
+    const costMicros = fake ? 0n : costInMicros(model, usage);
     this.logger.log(
-      `${context.feature} ${model} ${status}: ${usage.inputTokens} in, ${usage.outputTokens} out, ${costMicros} micro-USD, ${latencyMs} ms (${this.provider.name})`,
+      `${context.feature} ${label} ${status}: ${usage.inputTokens} in, ${usage.outputTokens} out, ${costMicros} micro-USD, ${latencyMs} ms (${this.provider.name})`,
     );
+    const row = {
+      feature: context.feature,
+      promptVersion: context.promptVersion,
+      userId: context.userId ?? null,
+      workspaceId: context.workspaceId ?? null,
+      model: label,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      costMicros,
+      latencyMs,
+      status,
+    };
     try {
-      await this.prisma.aiRun.create({
-        data: {
-          feature: context.feature,
-          promptVersion: context.promptVersion,
-          userId: context.userId ?? null,
-          workspaceId: context.workspaceId ?? null,
-          model,
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          costMicros,
-          latencyMs,
-          status,
-        },
-      });
+      try {
+        await this.prisma.aiRun.create({ data: row });
+      } catch (error) {
+        // The user or workspace was deleted while the call ran: keep the cost
+        // unattributed, as a delete after the insert would (SetNull)
+        if ((error as { code?: string }).code !== 'P2003') throw error;
+        this.logger.warn(
+          `${context.feature}: user or workspace gone, ai_run kept without them`,
+        );
+        await this.prisma.aiRun.create({
+          data: { ...row, userId: null, workspaceId: null },
+        });
+      }
     } catch (error) {
       // Metering must never break the answer the user is waiting for
       this.logger.error(
