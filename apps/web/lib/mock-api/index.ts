@@ -5,14 +5,11 @@
  * can be exercised before the backend lands.
  */
 import {
-  achievementCreateRequestSchema,
   aiModeSchema,
   askPaperRequestSchema,
   clubRatingCreateRequestSchema,
   joinRequestReviewRequestSchema,
   paperAddRequestSchema,
-  type AchievementListResponse,
-  type AchievementResponse,
   type AskPaperResponse,
   type ClubDetailResponse,
   type ClubListResponse,
@@ -441,43 +438,6 @@ const routes: [string, string, Handler][] = [
         joinRequests: [],
       };
       return workspace.role === 'ADMIN' ? list : { ...list, joinRequests: [] };
-    },
-  ],
-
-  [
-    'GET',
-    '/achievements/mine',
-    (): AchievementListResponse => ({
-      achievements: db.myAchievements,
-      total: db.myAchievements.length,
-    }),
-  ],
-
-  [
-    'POST',
-    '/achievements',
-    ({ body }): AchievementResponse => {
-      const input = parse(achievementCreateRequestSchema, body);
-      const institution =
-        Object.values(db.institutions).find(
-          (i) => i.id === input.institutionId,
-        ) ?? null;
-      const created: AchievementResponse = {
-        id: db.id(nextId++),
-        type: input.type,
-        title: input.title,
-        year: input.year,
-        proofUrl: input.proofUrl || null,
-        institution,
-        status: institution ? 'PENDING' : 'SELF_REPORTED',
-        unit: null,
-        submittedAt: institution ? new Date().toISOString() : null,
-        verifiedAt: null,
-        rejectionReason: null,
-        owner: { id: db.id(0), name: 'You' },
-      };
-      db.myAchievements.unshift(created);
-      return created;
     },
   ],
 ];

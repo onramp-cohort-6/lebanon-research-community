@@ -7,10 +7,11 @@ import type {
   AchievementListResponse,
   AchievementResponse,
   AchievementReviewRequest,
+  AchievementUpdateRequest,
   VerificationQueueRequest,
   VerificationQueueResponse,
 } from '@repo/contracts';
-import { apiPatch, apiPost, type ApiError } from '@/lib/api';
+import { apiDelete, apiPatch, apiPost, type ApiError } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
 export function useMyAchievements() {
@@ -28,7 +29,59 @@ export function useMyAchievements() {
     [mutate],
   );
 
-  return { achievements: data?.achievements, error, isLoading, create };
+  // An edit of an entry already asked sends it back to PENDING (the API decides)
+  const update = useCallback(
+    async (id: string, body: AchievementUpdateRequest) => {
+      const updated = await apiPatch<AchievementResponse>(
+        `/achievements/${id}`,
+        body,
+      );
+      await mutate();
+      return updated;
+    },
+    [mutate],
+  );
+
+  const ask = useCallback(
+    async (id: string) => {
+      const asked = await apiPost<AchievementResponse>(
+        `/achievements/${id}/request-verification`,
+      );
+      await mutate();
+      return asked;
+    },
+    [mutate],
+  );
+
+  const withdraw = useCallback(
+    async (id: string) => {
+      const back = await apiPost<AchievementResponse>(
+        `/achievements/${id}/withdraw`,
+      );
+      await mutate();
+      return back;
+    },
+    [mutate],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      await apiDelete<void>(`/achievements/${id}`);
+      await mutate();
+    },
+    [mutate],
+  );
+
+  return {
+    achievements: data?.achievements,
+    error,
+    isLoading,
+    create,
+    update,
+    ask,
+    withdraw,
+    remove,
+  };
 }
 
 /**

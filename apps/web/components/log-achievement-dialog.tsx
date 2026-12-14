@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { z } from 'zod';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -133,12 +133,34 @@ function FillFromCv({ onPick }: { onPick: (c: Candidate) => void }) {
   );
 }
 
+// What saving an edit does to an entry that was already sent (task-12: any
+// edit of an asked entry goes back to PENDING and through the same check)
+function editWarning(entry: AchievementResponse): string | null {
+  const org = entry.institution?.shortName ?? 'the institution';
+  switch (entry.status) {
+    case 'VERIFIED':
+      return `Saving removes the Verified mark and sends the entry back to ${org} to check again.`;
+    case 'REJECTED':
+      return `Saving sends the entry back to ${org} to check again.`;
+    case 'PENDING':
+      return `Saving sends the changed entry to ${org}; it moves to the end of their queue.`;
+    default:
+      return null;
+  }
+}
+
+/** Logs a new achievement, or edits one when `entry` is given. */
 export function LogAchievementDialog({
-  onCreate,
+  onSave,
+  entry,
+  trigger,
 }: {
-  onCreate: (b: AchievementCreateRequest) => Promise<AchievementResponse>;
+  onSave: (b: AchievementCreateRequest) => Promise<AchievementResponse>;
+  entry?: AchievementResponse;
+  trigger?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const warning = entry ? editWarning(entry) : null;
   const { institutions } = useInstitutions();
   const {
     register,
@@ -149,29 +171,43 @@ export function LogAchievementDialog({
     formState: { errors, isSubmitting },
   } = useForm<FormInput, unknown, AchievementCreateRequest>({
     resolver: zodResolver(achievementCreateRequestSchema),
-    defaultValues: {
-      type: 'PUBLICATION',
-      title: '',
-      year: new Date().getFullYear(),
-      proofUrl: '',
-    },
+    defaultValues: entry
+      ? {
+          type: entry.type,
+          title: entry.title,
+          year: entry.year,
+          proofUrl: entry.proofUrl ?? '',
+          institutionId: entry.institution?.id,
+          unitId: entry.unit?.id,
+        }
+      : {
+          type: 'PUBLICATION',
+          title: '',
+          year: new Date().getFullYear(),
+          proofUrl: '',
+        },
   });
 
   const onSubmit = async (data: AchievementCreateRequest) => {
     try {
-      const created = await onCreate(data);
+      const saved = await onSave(data);
+      const org = saved.institution?.shortName;
       toast.success(
-        created.status === 'PENDING'
-          ? `Logged. Sent to ${created.institution?.shortName} for verification.`
-          : 'Logged as self-reported.',
+        entry
+          ? saved.status === 'PENDING'
+            ? `Saved. Sent back to ${org} to check.`
+            : 'Saved.'
+          : org
+            ? `Logged. Ask ${org} to verify it from your record.`
+            : 'Logged as self-reported.',
       );
-      reset();
+      if (!entry) reset();
       setOpen(false);
     } catch (e) {
       toast.error(
         e instanceof ApiError
           ? e.message
-          : 'The achievement could not be logged.',
+          : 'The achievement could not be saved.',
       );
     }
   };
@@ -179,30 +215,42 @@ export function LogAchievementDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
-          <Plus className="h-4 w-4" /> Log achievement
-        </Button>
+        {trigger ?? (
+          <Button>
+            <Plus className="h-4 w-4" /> Log achievement
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <DialogHeader>
             <DialogTitle className="font-display text-xl">
-              Log an achievement
+              {entry ? 'Edit the entry' : 'Log an achievement'}
             </DialogTitle>
             <DialogDescription>
-              Name an institution to request verification from its admins.
-              Without one, the entry stays self-reported.
+              Name the institution where you did this work. Once logged, you can
+              ask its admins to verify the entry.
             </DialogDescription>
           </DialogHeader>
-          <FillFromCv
-            onPick={(c) => {
-              setValue('type', c.type);
-              setValue('title', c.title, { shouldValidate: true });
-              setValue('year', c.year);
-              setValue('proofUrl', c.proofUrl ?? '');
-              toast.success('Filled in. Check the details before logging.');
-            }}
-          />
+          {warning && (
+            <p
+              role="alert"
+              className="rounded-xl border border-warning/40 bg-warning-light p-3 text-sm text-ink"
+            >
+              {warning}
+            </p>
+          )}
+          {!entry && (
+            <FillFromCv
+              onPick={(c) => {
+                setValue('type', c.type);
+                setValue('title', c.title, { shouldValidate: true });
+                setValue('year', c.year);
+                setValue('proofUrl', c.proofUrl ?? '');
+                toast.success('Filled in. Check the details before logging.');
+              }}
+            />
+          )}
           <div className="grid gap-4 sm:grid-cols-[1fr_110px]">
             <div className="space-y-2">
               <Label htmlFor="ach-type">Type</Label>
@@ -272,9 +320,11 @@ export function LogAchievementDialog({
               render={({ field }) => (
                 <Select
                   value={field.value ?? 'none'}
-                  onValueChange={(v) =>
-                    field.onChange(v === 'none' ? undefined : v)
-                  }
+                  onValueChange={(v) => {
+                    field.onChange(v === 'none' ? undefined : v);
+                    // A unit belongs to one institution: changing it drops the unit
+                    setValue('unitId', undefined);
+                  }}
                 >
                   <SelectTrigger id="ach-inst" className="w-full">
                     <SelectValue />
@@ -300,8 +350,8 @@ export function LogAchievementDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />} Log
-              achievement
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}{' '}
+              {entry ? 'Save' : 'Log achievement'}
             </Button>
           </DialogFooter>
         </form>

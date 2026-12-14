@@ -1,8 +1,31 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight, ExternalLink, ShieldCheck } from 'lucide-react';
-import type { AchievementResponse } from '@repo/contracts';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import {
+  ChevronRight,
+  ExternalLink,
+  Loader2,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import type {
+  AchievementCreateRequest,
+  AchievementResponse,
+} from '@repo/contracts';
+import { ApiError } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import {
   useMyAchievements,
   useVerificationQueue,
@@ -32,9 +55,6 @@ function LedgerRow({
         </div>
         <p className="font-medium text-ink">{a.title}</p>
         <p className="text-xs text-gray-600">
-          {a.owner.name !== 'You' && (
-            <span className="font-medium text-gray-800">{a.owner.name} · </span>
-          )}
           {a.institution?.name ?? 'No institution named'}
           {a.proofUrl && (
             <a
@@ -58,8 +78,116 @@ function LedgerRow({
   );
 }
 
+type Ledger = ReturnType<typeof useMyAchievements>;
+
+// What the owner can do with an entry, by its status (task-12): ask the named
+// institution, ask again after a rejection, withdraw a waiting request; edit
+// and delete always
+function RowActions({ a, ledger }: { a: AchievementResponse; ledger: Ledger }) {
+  const [busy, setBusy] = useState(false);
+  const org = a.institution?.shortName;
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(done);
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError ? e.message : 'That did not work. Try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const ask = org && (a.status === 'SELF_REPORTED' || a.status === 'REJECTED');
+
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-1 sm:justify-end">
+      {ask && (
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            run(() => ledger.ask(a.id), `Sent to ${org} for verification.`)
+          }
+        >
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          {a.status === 'REJECTED' ? 'Ask again' : `Ask ${org} to verify`}
+        </Button>
+      )}
+      {a.status === 'PENDING' && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => run(() => ledger.withdraw(a.id), 'Request withdrawn.')}
+        >
+          Withdraw request
+        </Button>
+      )}
+      <LogAchievementDialog
+        entry={a}
+        onSave={(body: AchievementCreateRequest) => ledger.update(a.id, body)}
+        trigger={
+          <Button size="sm" variant="ghost" aria-label={`Edit ${a.title}`}>
+            <Pencil className="h-4 w-4" />
+          </Button>
+        }
+      />
+      <DeleteEntry
+        a={a}
+        onDelete={() => run(() => ledger.remove(a.id), 'Deleted.')}
+      />
+    </div>
+  );
+}
+
+function DeleteEntry({
+  a,
+  onDelete,
+}: {
+  a: AchievementResponse;
+  onDelete: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="ghost" aria-label={`Delete ${a.title}`}>
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete this entry?</DialogTitle>
+          <DialogDescription>
+            &ldquo;{a.title}&rdquo; is removed from your record
+            {a.status === 'VERIFIED' ? ', with its Verified mark' : ''}. This
+            cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={async () => {
+              setOpen(false);
+              await onDelete();
+            }}
+          >
+            Delete
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function AchievementsPage() {
-  const { achievements, error, isLoading, create } = useMyAchievements();
+  const ledger = useMyAchievements();
+  const { achievements, error, isLoading, create } = ledger;
   const { isOrgAdmin, counts, institutions } = useVerificationQueue();
 
   return (
@@ -67,8 +195,8 @@ export default function AchievementsPage() {
       <PageHeader
         eyebrow="Achievement ledger"
         title="Your record"
-        description="Publications, grants, awards, patents, talks and datasets. Entries show as verified only after an admin of the named institution confirms them."
-        actions={<LogAchievementDialog onCreate={create} />}
+        description="Publications, grants, awards, patents, talks and datasets. An entry shows as verified only after you ask the named institution and one of its admins confirms it."
+        actions={<LogAchievementDialog onSave={create} />}
       />
       {isOrgAdmin && (
         <Link
@@ -97,7 +225,9 @@ export default function AchievementsPage() {
       ) : achievements?.length ? (
         <ul className="divide-y divide-gray-200 overflow-hidden rounded-3xl border border-border bg-card">
           {achievements.map((a) => (
-            <LedgerRow key={a.id} a={a} />
+            <LedgerRow key={a.id} a={a}>
+              <RowActions a={a} ledger={ledger} />
+            </LedgerRow>
           ))}
         </ul>
       ) : (
