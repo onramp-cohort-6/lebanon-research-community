@@ -1,10 +1,11 @@
 ---
 id: TASK-12
 title: Achievements and verification by the named organization
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T11:51:43Z'
-updated_date: '2026-12-07T13:20:14Z'
+updated_date: '2026-12-14T08:15:34Z'
 labels:
   - backend
   - frontend
