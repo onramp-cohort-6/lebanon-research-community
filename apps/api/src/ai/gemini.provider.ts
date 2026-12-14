@@ -83,6 +83,9 @@ export class GeminiAiProvider implements AiProvider {
       throw new AiProviderError(
         'ERROR',
         `Gemini returned ${vectors.length} vectors for ${texts.length} texts, expected ${EMBEDDING_DIMENSIONS} numbers each`,
+        undefined,
+        // Every batch was answered, so every batch was billed
+        { inputTokens: doneTokens, outputTokens: 0 },
       );
     }
     return { vectors, usage: { inputTokens: doneTokens, outputTokens: 0 } };

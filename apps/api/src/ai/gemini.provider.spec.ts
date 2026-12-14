@@ -88,13 +88,17 @@ describe('GeminiAiProvider.embed', () => {
     });
   });
 
-  it('fails when Gemini returns the wrong number of vectors', async () => {
+  it('fails on the wrong number of vectors, keeping the usage of every answered batch', async () => {
     const embedContent = jest
       .fn()
-      .mockResolvedValue({ embeddings: [vectorOf(1)] });
-    await expect(
-      geminiWith({ embedContent }).embed(texts(2), 'document'),
-    ).rejects.toThrow('returned 1 vectors for 2 texts');
+      .mockResolvedValueOnce({ embeddings: texts(100).map(() => vectorOf(1)) })
+      .mockResolvedValueOnce({ embeddings: [] });
+    const failure = geminiWith({ embedContent }).embed(texts(101), 'document');
+    await expect(failure).rejects.toThrow('returned 100 vectors for 101 texts');
+    await expect(failure).rejects.toMatchObject({
+      status: 'ERROR',
+      partialUsage: { inputTokens: 202, outputTokens: 0 },
+    });
   });
 });
 
