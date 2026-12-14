@@ -1,0 +1,166 @@
+import { Logger } from '@nestjs/common';
+import { ApiError, FinishReason, GoogleGenAI } from '@google/genai';
+import {
+  CHAT_MODEL,
+  EMBEDDING_DIMENSIONS,
+  EMBEDDING_MODEL,
+} from './ai.constants';
+import {
+  AiProviderError,
+  estimateTokens,
+  type AiProvider,
+  type ChatEvent,
+  type ChatRequest,
+  type EmbedResult,
+} from './ai-provider';
+
+// The Gemini API takes at most 100 texts in one embedding request
+const EMBED_BATCH = 100;
+
+/** The only code that talks to Google's Gemini API (task-7). */
+export class GeminiAiProvider implements AiProvider {
+  readonly name = 'gemini' as const;
+  private readonly logger = new Logger(GeminiAiProvider.name);
+  private readonly client: GoogleGenAI;
+
+  constructor(apiKey: string) {
+    this.client = new GoogleGenAI({ apiKey });
+  }
+
+  async embed(
+    texts: string[],
+    kind: 'document' | 'query',
+  ): Promise<EmbedResult> {
+    const vectors: number[][] = [];
+    for (let start = 0; start < texts.length; start += EMBED_BATCH) {
+      const batch = texts.slice(start, start + EMBED_BATCH);
+      const response = await this.call('embed', () =>
+        this.client.models.embedContent({
+          model: EMBEDDING_MODEL,
+          contents: batch,
+          config: {
+            outputDimensionality: EMBEDDING_DIMENSIONS,
+            taskType:
+              kind === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT',
+          },
+        }),
+      );
+      for (const embedding of response.embeddings ?? []) {
+        vectors.push(normalize(embedding.values ?? []));
+      }
+    }
+    if (
+      vectors.length !== texts.length ||
+      vectors.some((v) => v.length !== EMBEDDING_DIMENSIONS)
+    ) {
+      throw new AiProviderError(
+        'ERROR',
+        `Gemini returned ${vectors.length} vectors for ${texts.length} texts, expected ${EMBEDDING_DIMENSIONS} numbers each`,
+      );
+    }
+    // The embedding endpoint reports no token count: estimated
+    return {
+      vectors,
+      usage: {
+        inputTokens: texts.reduce((sum, t) => sum + estimateTokens(t), 0),
+        outputTokens: 0,
+      },
+    };
+  }
+
+  async *streamChat(request: ChatRequest): AsyncIterable<ChatEvent> {
+    const stream = await this.call('chat', () =>
+      this.client.models.generateContentStream({
+        model: CHAT_MODEL,
+        contents: request.messages.map((m) => ({
+          role: m.role,
+          parts: [{ text: m.text }],
+        })),
+        config: { systemInstruction: request.system },
+      }),
+    );
+
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
+    let written = '';
+    try {
+      for await (const chunk of stream) {
+        if (chunk.promptFeedback?.blockReason) {
+          throw new AiProviderError(
+            'REFUSED',
+            `Gemini blocked the prompt: ${chunk.promptFeedback.blockReason}`,
+          );
+        }
+        const reason = chunk.candidates?.[0]?.finishReason;
+        if (
+          reason === FinishReason.SAFETY ||
+          reason === FinishReason.PROHIBITED_CONTENT
+        ) {
+          throw new AiProviderError(
+            'REFUSED',
+            `Gemini stopped the answer: ${reason}`,
+          );
+        }
+        const meta = chunk.usageMetadata;
+        if (meta?.promptTokenCount !== undefined) {
+          inputTokens = meta.promptTokenCount;
+          // Thinking tokens are billed as output
+          outputTokens =
+            (meta.candidatesTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0);
+        }
+        const text = chunk.text;
+        if (text) {
+          written += text;
+          yield { type: 'text', text };
+        }
+      }
+    } catch (error) {
+      throw toProviderError('chat', error);
+    }
+
+    yield {
+      type: 'done',
+      usage: {
+        inputTokens:
+          inputTokens ??
+          estimateTokens(
+            request.system + request.messages.map((m) => m.text).join(''),
+          ),
+        outputTokens: outputTokens ?? estimateTokens(written),
+      },
+    };
+  }
+
+  private async call<T>(what: string, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      const sorted = toProviderError(what, error);
+      this.logger.warn(
+        `Gemini ${what} failed (${sorted.status}): ${sorted.message}`,
+      );
+      throw sorted;
+    }
+  }
+}
+
+/** Sorts a failure into the status ai_run records. */
+export function toProviderError(what: string, error: unknown): AiProviderError {
+  if (error instanceof AiProviderError) return error;
+  if (error instanceof ApiError) {
+    const status = error.status === 429 ? 'RATE_LIMITED' : 'ERROR';
+    return new AiProviderError(
+      status,
+      `Gemini ${what}: HTTP ${error.status}`,
+      error,
+    );
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return new AiProviderError('ERROR', `Gemini ${what}: ${message}`, error);
+}
+
+// Shortened Gemini vectors are not unit length; cosine search expects them to be
+function normalize(values: number[]): number[] {
+  const norm = Math.hypot(...values);
+  return norm === 0 ? values : values.map((v) => v / norm);
+}

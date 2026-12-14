@@ -1,6 +1,5 @@
 import { PrismaClient } from '../../src/generated/prisma/client';
 import type { MembershipRole } from '../../src/generated/prisma/client';
-import { PEOPLE } from './seedPeople';
 
 type WorkspaceSeed = {
   slug: string;
@@ -70,8 +69,8 @@ export const WORKSPACES: WorkspaceSeed[] = [
 ];
 
 /**
- * Creates every seeded person's personal workspace, then the clubs and the
- * lab with their members; safe to re-run.
+ * Creates the clubs and the lab with their members; safe to re-run. No
+ * personal workspaces: a user's own papers are reading lists (task-63).
  */
 export async function seedWorkspaces(
   prisma: PrismaClient,
@@ -79,23 +78,6 @@ export async function seedWorkspaces(
 ) {
   const userId = async (email: string) =>
     (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
-
-  for (const person of PEOPLE) {
-    const id = await userId(person.email);
-    await prisma.workspace.upsert({
-      where: { personalUserId: id },
-      create: {
-        slug: `personal-${id}`,
-        name: 'Personal library',
-        kind: 'PERSONAL',
-        joinPolicy: 'INVITE_ONLY',
-        founderId: id,
-        personalUserId: id,
-        memberships: { create: { userId: id, role: 'ADMIN' } },
-      },
-      update: {},
-    });
-  }
 
   for (const seed of WORKSPACES) {
     const organizationId = seed.institution
@@ -145,7 +127,5 @@ export async function seedWorkspaces(
     }
   }
 
-  console.log(
-    `Seeded ${PEOPLE.length} personal workspaces and ${WORKSPACES.length} clubs and labs`,
-  );
+  console.log(`Seeded ${WORKSPACES.length} clubs and labs`);
 }
