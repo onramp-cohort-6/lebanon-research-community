@@ -1,0 +1,166 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { AiFeature } from '@repo/contracts';
+import { PrismaService } from '../database/prisma.service';
+import {
+  AI_PROVIDER,
+  CHAT_MODEL,
+  EMBEDDING_MODEL,
+  PRICES_PER_MILLION,
+} from './ai.constants';
+import {
+  AiProviderError,
+  estimateTokens,
+  type AiProvider,
+  type AiRunStatusName,
+  type ChatRequest,
+  type Usage,
+} from './ai-provider';
+
+/** Who and what a model call is for: the ai_run row's labels. */
+export interface AiCallContext {
+  feature: AiFeature;
+  promptVersion: string;
+  userId?: string | null; // null for scheduled jobs
+  workspaceId?: string | null; // set for every call made inside a workspace
+}
+
+/**
+ * The one way features call a model. Every call, whatever its outcome,
+ * writes one ai_run row with counts only: never the prompt or the response
+ * (docs/DATABASE_DESIGN.md sections 1 and 2).
+ */
+@Injectable()
+export class AiService {
+  private readonly logger = new Logger(AiService.name);
+
+  constructor(
+    @Inject(AI_PROVIDER) private readonly provider: AiProvider,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /**
+   * Pass every text the job has in one call: up to 100 go in each request.
+   * Never call this once per chunk in a loop (AGENTS.md, batch to save cost).
+   */
+  async embed(
+    context: AiCallContext,
+    texts: string[],
+    kind: 'document' | 'query',
+  ): Promise<number[][]> {
+    const startedAt = Date.now();
+    try {
+      const result = await this.provider.embed(texts, kind);
+      await this.record(
+        context,
+        EMBEDDING_MODEL,
+        result.usage,
+        startedAt,
+        'OK',
+      );
+      return result.vectors;
+    } catch (error) {
+      // A failed request is not billed: counts and cost stay at zero
+      await this.record(
+        context,
+        EMBEDDING_MODEL,
+        { inputTokens: 0, outputTokens: 0 },
+        startedAt,
+        statusOf(error),
+      );
+      throw error;
+    }
+  }
+
+  /** Streams an answer piece by piece; the ai_run row is written at the end. */
+  async *streamChat(
+    context: AiCallContext,
+    request: ChatRequest,
+  ): AsyncGenerator<string> {
+    const startedAt = Date.now();
+    let usage: Usage | undefined;
+    let written = '';
+    let status: AiRunStatusName = 'OK';
+    try {
+      for await (const event of this.provider.streamChat(request)) {
+        if (event.type === 'done') {
+          usage = event.usage;
+        } else {
+          written += event.text;
+          yield event.text;
+        }
+      }
+    } catch (error) {
+      status = statusOf(error);
+      throw error;
+    } finally {
+      if (status === 'OK' && !usage) {
+        // The caller stopped reading (the browser closed the stream)
+        this.logger.log(`${context.feature}: answer stopped before the end`);
+      }
+      await this.record(
+        context,
+        CHAT_MODEL,
+        usage ?? {
+          inputTokens: estimateTokens(
+            request.system + request.messages.map((m) => m.text).join(''),
+          ),
+          outputTokens: estimateTokens(written),
+        },
+        startedAt,
+        status,
+      );
+    }
+  }
+
+  private async record(
+    context: AiCallContext,
+    model: string,
+    usage: Usage,
+    startedAt: number,
+    status: AiRunStatusName,
+  ) {
+    const latencyMs = Date.now() - startedAt;
+    const costMicros = costInMicros(model, usage);
+    this.logger.log(
+      `${context.feature} ${model} ${status}: ${usage.inputTokens} in, ${usage.outputTokens} out, ${costMicros} micro-USD, ${latencyMs} ms (${this.provider.name})`,
+    );
+    try {
+      await this.prisma.aiRun.create({
+        data: {
+          feature: context.feature,
+          promptVersion: context.promptVersion,
+          userId: context.userId ?? null,
+          workspaceId: context.workspaceId ?? null,
+          model,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          costMicros,
+          latencyMs,
+          status,
+        },
+      });
+    } catch (error) {
+      // Metering must never break the answer the user is waiting for
+      this.logger.error(
+        `Could not write the ai_run row for ${context.feature}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+}
+
+/** Cost in millionths of a dollar; zero on the fake provider's models too. */
+export function costInMicros(model: string, usage: Usage): bigint {
+  const price = PRICES_PER_MILLION[model];
+  if (!price) return 0n;
+  // tokens x USD per million tokens = micro-USD
+  return BigInt(
+    Math.round(
+      usage.inputTokens * price.input + usage.outputTokens * price.output,
+    ),
+  );
+}
+
+function statusOf(error: unknown): AiRunStatusName {
+  return error instanceof AiProviderError ? error.status : 'ERROR';
+}

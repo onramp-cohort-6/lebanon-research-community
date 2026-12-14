@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:37Z'
-updated_date: '2026-12-14T09:11:02Z'
+updated_date: '2026-12-14T09:17:42Z'
 labels:
   - ai
   - infra
@@ -26,22 +26,22 @@ Guide (AI engineering): provider chosen and documented, AI client configured, ke
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A migration enables the vector extension
-- [ ] #2 One AI client in apps/api with an embed call and a streaming chat call; the key is validated in src/config/env.ts and listed in .env.example and turbo.json
-- [ ] #3 Tests use a fake provider; no test calls the real API
+- [x] #2 One AI client in apps/api with an embed call and a streaming chat call; the key is validated in src/config/env.ts and listed in .env.example and turbo.json
+- [x] #3 Tests use a fake provider; no test calls the real API
 - [x] #4 A spend cap is set on the provider account
-- [ ] #5 ARCHITECTURE.md names the provider and models, and why
-- [ ] #6 The embedding model and its dimension are chosen now, since the dimension is part of the column type; PaperChunk records embeddingModel (docs/schema-review.md section 8)
-- [ ] #7 The AiRun table: every model call writes one row (feature, user, workspace, model, prompt version, tokens, cost, latency, status), never the prompt or the response (DATABASE_DESIGN.md sections 1 and 2) (test)
+- [x] #5 ARCHITECTURE.md names the provider and models, and why
+- [x] #6 The embedding model and its dimension are chosen now, since the dimension is part of the column type; PaperChunk records embeddingModel (docs/schema-review.md section 8)
+- [x] #7 The AiRun table: every model call writes one row (feature, user, workspace, model, prompt version, tokens, cost, latency, status), never the prompt or the response (DATABASE_DESIGN.md sections 1 and 2) (test)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [ ] #7 PR template filled, this task linked, under about 400 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
