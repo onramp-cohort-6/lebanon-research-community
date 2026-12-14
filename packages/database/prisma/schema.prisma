@@ -57,6 +57,7 @@ model User {
   memberships            Membership[]
   foundedWorkspaces      Workspace[]         @relation("WorkspaceFounder")
   personalWorkspace      Workspace?          @relation("PersonalWorkspace")
+  aiRuns                 AiRun[]
 
   @@map("user_account")
   @@schema("public")
@@ -279,6 +280,7 @@ model Workspace {
   organization Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "workspace_unit_fkey")
   memberships  Membership[]
+  aiRuns       AiRun[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
   @@index([founderId], map: "workspace_founder_id_idx")
@@ -303,5 +305,46 @@ model Membership {
   @@id([workspaceId, userId], map: "membership_pkey")
   @@index([userId], map: "membership_user_id_idx") // "my workspaces"
   @@map("membership")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------- AI metering
+
+enum AiRunStatus {
+  OK
+  ERROR
+  RATE_LIMITED // the provider answered 429
+  REFUSED // the provider blocked the prompt or the answer
+
+  @@map("ai_run_status")
+  @@schema("public")
+}
+
+// One row per model call, whatever the feature: it drives the club quota
+// (Workspace.aiMonthlyLimit), cost reports and the "AI use this month" meter.
+// Counts only: the prompt and the response are never stored, so this table
+// holds no private research text (docs/DATABASE_DESIGN.md sections 1 and 2).
+model AiRun {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  feature       String // CHECK ai_run_feature_check: the values of ai-feature.schema.ts in contracts
+  userId        String?     @map("user_id") @db.Uuid // null for scheduled jobs
+  workspaceId   String?     @map("workspace_id") @db.Uuid // set for every call made inside a workspace
+  model         String
+  promptVersion String      @map("prompt_version")
+  inputTokens   Int         @map("input_tokens") // CHECK ai_run_counts_check: tokens, cost and latency never negative
+  outputTokens  Int         @map("output_tokens")
+  costMicros    BigInt      @map("cost_micros") // millionths of a dollar
+  latencyMs     Int         @map("latency_ms")
+  status        AiRunStatus
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // SetNull on both: deleting a user or a workspace keeps the cost history
+  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt], map: "ai_run_workspace_id_created_at_idx") // the monthly meter
+  @@index([userId, createdAt], map: "ai_run_user_id_created_at_idx")
+  @@index([feature, createdAt], map: "ai_run_feature_created_at_idx")
+  @@map("ai_run")
   @@schema("public")
 }
