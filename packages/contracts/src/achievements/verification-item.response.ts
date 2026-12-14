@@ -13,7 +13,7 @@ export const verificationItemResponseSchema = achievementResponseSchema.extend({
   }),
   // True when the researcher lists the reviewing institution among their affiliations
   affiliationMatches: z.boolean(),
-  submittedAt: dateSchema,
+  submittedAt: dateSchema, // always set in the queue
   reviewedAt: dateSchema.nullable(),
   reviewedBy: z.object({ id: z.uuid(), name: z.string() }).nullable(),
 });
