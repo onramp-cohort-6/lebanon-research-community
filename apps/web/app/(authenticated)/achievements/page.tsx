@@ -129,13 +129,19 @@ function RowActions({ a, ledger }: { a: AchievementResponse; ledger: Ledger }) {
         entry={a}
         onSave={(body: AchievementCreateRequest) => ledger.update(a.id, body)}
         trigger={
-          <Button size="sm" variant="ghost" aria-label={`Edit ${a.title}`}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            aria-label={`Edit ${a.title}`}
+          >
             <Pencil className="h-4 w-4" />
           </Button>
         }
       />
       <DeleteEntry
         a={a}
+        disabled={busy}
         onDelete={() => run(() => ledger.remove(a.id), 'Deleted.')}
       />
     </div>
@@ -144,16 +150,23 @@ function RowActions({ a, ledger }: { a: AchievementResponse; ledger: Ledger }) {
 
 function DeleteEntry({
   a,
+  disabled,
   onDelete,
 }: {
   a: AchievementResponse;
+  disabled: boolean;
   onDelete: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" aria-label={`Delete ${a.title}`}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          aria-label={`Delete ${a.title}`}
+        >
           <Trash2 className="h-4 w-4" />
         </Button>
       </DialogTrigger>
