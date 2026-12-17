@@ -1,11 +1,11 @@
 ---
 id: TASK-63
 title: 'Descope: drop the personal workspace and cut MCP (Chris''s ERD audit)'
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-13T12:22:54Z'
-updated_date: '2026-12-13T12:38:13Z'
+updated_date: '2026-12-17T07:43:59Z'
 labels:
   - backend
   - database
