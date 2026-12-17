@@ -4,7 +4,7 @@ import { verificationItemResponseSchema } from './verification-item.response';
 
 export const verificationQueueResponseSchema = z.object({
   items: z.array(verificationItemResponseSchema),
-  // Counts for the selected institution, ignoring the type and text filters
+  // Counts for the selected institution, with the type and text filters applied
   counts: z.object({
     pending: z.number().int(),
     verified: z.number().int(),

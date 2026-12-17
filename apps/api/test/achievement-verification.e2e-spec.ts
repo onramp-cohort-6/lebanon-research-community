@@ -98,10 +98,13 @@ describe('Achievements: verification by the named institution (e2e)', () => {
   });
 
   it('filters by type and by title', async () => {
-    expect(titles(await queue('aubadmin', '?type=PATENT'))).toEqual([]);
-    expect(titles(await queue('aubadmin', '?q=physics'))).toEqual([
-      'Asked of Physics',
-    ]);
+    const patents = await queue('aubadmin', '?type=PATENT');
+    expect(titles(patents)).toEqual([]);
+    const physics = await queue('aubadmin', '?q=physics');
+    expect(titles(physics)).toEqual(['Asked of Physics']);
+    // Each tab's count follows the same filters as the rows
+    expect(patents.counts).toEqual({ pending: 0, verified: 0, rejected: 0 });
+    expect(physics.counts).toEqual({ pending: 1, verified: 0, rejected: 0 });
   });
 
   it('refuses a decision by an admin of another organization (403), and of another unit', async () => {
