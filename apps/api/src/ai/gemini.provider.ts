@@ -4,6 +4,7 @@ import {
   FinishReason,
   GoogleGenAI,
   type EmbedContentResponse,
+  type GoogleGenAIOptions,
 } from '@google/genai';
 import {
   CHAT_MODEL,
@@ -30,6 +31,33 @@ const REFUSAL_REASONS = new Set<FinishReason>([
   FinishReason.BLOCKLIST,
 ]);
 
+// A hung request must not hold the user's request open forever. The SDK arms
+// this per attempt and keeps it armed while a streamed answer is read, so it
+// also bounds a whole chat answer.
+export const GEMINI_TIMEOUT_MS = 60_000;
+
+/**
+ * The client's network rules. The SDK retries 408, 429 and 5xx with
+ * exponential backoff and jitter, and only on the HTTP status: once a chat
+ * answer has started streaming, a failure is never retried (the user has
+ * already seen part of it), so the retry only happens before the first chunk.
+ */
+export function geminiClientOptions(apiKey: string): GoogleGenAIOptions {
+  return {
+    apiKey,
+    httpOptions: {
+      timeout: GEMINI_TIMEOUT_MS,
+      retryOptions: {
+        attempts: 3, // the first try and two retries
+        initialDelay: 1, // seconds
+        maxDelay: 8,
+        expBase: 2,
+        jitter: 1,
+      },
+    },
+  };
+}
+
 /** The only code that talks to Google's Gemini API (task-7). */
 export class GeminiAiProvider implements AiProvider {
   readonly name = 'gemini' as const;
@@ -38,7 +66,7 @@ export class GeminiAiProvider implements AiProvider {
 
   // Tests pass a stand-in client, so no test reaches Google
   constructor(apiKey: string, client?: Pick<GoogleGenAI, 'models'>) {
-    this.client = client ?? new GoogleGenAI({ apiKey });
+    this.client = client ?? new GoogleGenAI(geminiClientOptions(apiKey));
   }
 
   async embed(

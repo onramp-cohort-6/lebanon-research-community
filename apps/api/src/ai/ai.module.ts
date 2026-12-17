@@ -1,4 +1,5 @@
 import { Global, Logger, Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AI_PROVIDER } from './ai.constants';
 import type { AiProvider } from './ai-provider';
 import { AiService } from './ai.service';
@@ -18,10 +19,14 @@ export function chooseAiProvider(apiKey: string | undefined): AiProvider {
 
 @Global()
 @Module({
+  imports: [ConfigModule],
   providers: [
     {
       provide: AI_PROVIDER,
-      useFactory: () => chooseAiProvider(process.env.GEMINI_API_KEY),
+      // Read from the config env.ts validated, not process.env
+      useFactory: (config: ConfigService) =>
+        chooseAiProvider(config.get<string>('GEMINI_API_KEY')),
+      inject: [ConfigService],
     },
     AiService,
   ],
