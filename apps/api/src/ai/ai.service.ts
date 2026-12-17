@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import type { AiFeature } from '@repo/contracts';
 import { PrismaService } from '../database/prisma.service';
 import {
@@ -49,6 +55,7 @@ export class AiService {
     texts: string[],
     kind: 'document' | 'query',
   ): Promise<number[][]> {
+    await this.checkMonthlyLimit(context);
     const startedAt = Date.now();
     try {
       const result = await this.provider.embed(texts, kind);
@@ -78,6 +85,7 @@ export class AiService {
     context: AiCallContext,
     request: ChatRequest,
   ): AsyncGenerator<string> {
+    await this.checkMonthlyLimit(context);
     const startedAt = Date.now();
     let usage: Usage | undefined;
     let written = '';
@@ -116,6 +124,41 @@ export class AiService {
               }),
         startedAt,
         status,
+      );
+    }
+  }
+
+  /**
+   * A workspace's model calls this calendar month (UTC) against its quota,
+   * Workspace.aiMonthlyLimit. Only successful calls count, as for the hourly
+   * limit (task-28); a refused call writes no ai_run row. Calls made outside
+   * a workspace (scheduled jobs) have no monthly quota.
+   */
+  private async checkMonthlyLimit(context: AiCallContext) {
+    const workspaceId = context.workspaceId;
+    if (!workspaceId) return;
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { aiMonthlyLimit: true },
+    });
+    if (!workspace) return; // gone: the call fails or records without it
+    const now = new Date();
+    const monthStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+    );
+    const used = await this.prisma.aiRun.count({
+      where: { workspaceId, status: 'OK', createdAt: { gte: monthStart } },
+    });
+    if (used >= workspace.aiMonthlyLimit) {
+      const nextMonth = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+      );
+      this.logger.warn(
+        `${context.feature}: workspace ${workspaceId} reached its monthly AI limit (${used}/${workspace.aiMonthlyLimit})`,
+      );
+      throw new HttpException(
+        `This workspace used its ${workspace.aiMonthlyLimit} AI calls for this month. They renew on ${nextMonth.toISOString().slice(0, 10)}.`,
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
   }
