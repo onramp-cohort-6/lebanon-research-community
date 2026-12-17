@@ -29,11 +29,15 @@ describe('AiService', () => {
   let create: jest.Mock;
   let userFound: jest.Mock;
   let workspaceFound: jest.Mock;
+  let workspaceLimit: jest.Mock;
+  let usedThisMonth: jest.Mock;
 
   async function serviceWith(provider: AiProvider) {
     create = jest.fn().mockResolvedValue({});
     userFound = jest.fn().mockResolvedValue({ id: 'user-1' });
     workspaceFound = jest.fn().mockResolvedValue({ id: 'workspace-1' });
+    workspaceLimit = jest.fn().mockResolvedValue({ aiMonthlyLimit: 1000 });
+    usedThisMonth = jest.fn().mockResolvedValue(0);
     const moduleRef = await Test.createTestingModule({
       providers: [
         AiService,
@@ -41,9 +45,12 @@ describe('AiService', () => {
         {
           provide: PrismaService,
           useValue: {
-            aiRun: { create },
+            aiRun: { create, count: usedThisMonth },
             user: { findFirst: userFound },
-            workspace: { findFirst: workspaceFound },
+            workspace: {
+              findFirst: workspaceFound,
+              findUnique: workspaceLimit,
+            },
           },
         },
       ],
@@ -273,6 +280,67 @@ describe('AiService', () => {
     const ai = await serviceWith(new FakeAiProvider());
     create.mockRejectedValueOnce(new Error('database down'));
     await expect(ai.embed(context, ['text'], 'query')).resolves.toHaveLength(1);
+  });
+});
+
+describe('AiService monthly limit', () => {
+  async function serviceWith(used: number, limit = 3) {
+    const create = jest.fn().mockResolvedValue({});
+    const count = jest.fn().mockResolvedValue(used);
+    const provider = new FakeAiProvider();
+    const embed = jest.spyOn(provider, 'embed');
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AiService,
+        { provide: AI_PROVIDER, useValue: provider },
+        {
+          provide: PrismaService,
+          useValue: {
+            aiRun: { create, count },
+            workspace: {
+              findUnique: jest
+                .fn()
+                .mockResolvedValue({ aiMonthlyLimit: limit }),
+            },
+          },
+        },
+      ],
+    }).compile();
+    return { ai: moduleRef.get(AiService), create, count, embed };
+  }
+
+  it("counts only this month's successful calls of the workspace", async () => {
+    const { ai, count } = await serviceWith(0);
+    await ai.embed(context, ['text'], 'query');
+    const where = (
+      count.mock.calls[0] as [{ where: Record<string, unknown> }]
+    )[0].where;
+    expect(where).toMatchObject({ workspaceId: 'workspace-1', status: 'OK' });
+    const since = (where.createdAt as { gte: Date }).gte;
+    expect(since.getUTCDate()).toBe(1);
+    expect(since.getUTCHours()).toBe(0);
+  });
+
+  it('refuses with 429 at the limit, without calling the model or writing a row', async () => {
+    const { ai, create, embed } = await serviceWith(3);
+    await expect(ai.embed(context, ['text'], 'query')).rejects.toMatchObject({
+      status: 429,
+    });
+    await expect(
+      (async () => {
+        for await (const piece of ai.streamChat(context, request)) {
+          void piece;
+        }
+      })(),
+    ).rejects.toMatchObject({ status: 429 });
+    expect(embed).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('has no monthly limit outside a workspace (scheduled jobs)', async () => {
+    const { ai, count } = await serviceWith(99);
+    await ai.embed({ ...context, workspaceId: null }, ['text'], 'query');
+    expect(count).not.toHaveBeenCalled();
   });
 });
 
