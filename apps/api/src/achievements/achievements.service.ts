@@ -222,9 +222,10 @@ export class AchievementsService {
         };
     const status = query.status ?? 'PENDING';
     const q = query.q?.trim();
-    const where: Prisma.AchievementWhereInput = {
+    // The type and text filters narrow the tab counts too, so each tab's
+    // number matches the rows it lists
+    const filters: Prisma.AchievementWhereInput = {
       ...scope,
-      status,
       ...(query.type ? { type: query.type } : {}),
       ...(q
         ? {
@@ -235,6 +236,7 @@ export class AchievementsService {
           }
         : {}),
     };
+    const where: Prisma.AchievementWhereInput = { ...filters, status };
 
     const [rows, grouped] = await Promise.all([
       this.prisma.achievement.findMany({
@@ -250,7 +252,7 @@ export class AchievementsService {
       this.prisma.achievement.groupBy({
         by: ['status'],
         where: {
-          ...scope,
+          ...filters,
           status: { in: ['PENDING', 'VERIFIED', 'REJECTED'] },
         },
         _count: { _all: true },
