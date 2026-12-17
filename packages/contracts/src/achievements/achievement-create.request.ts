@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { achievementTypeSchema } from './achievement-type.schema';
 
-// POST /achievements, and PATCH /achievements/:id (the whole entry again).
+// POST /achievements. PATCH /achievements/:id sends the whole entry again
+// (achievement-update.request.ts).
 // An entry starts SELF_REPORTED; naming an institution does not ask it yet.
 export const achievementCreateRequestSchema = z
   .object({
@@ -20,7 +21,3 @@ export const achievementCreateRequestSchema = z
 export type AchievementCreateRequest = z.infer<
   typeof achievementCreateRequestSchema
 >;
-
-// An edit of an entry that was already asked sends it back to PENDING
-export const achievementUpdateRequestSchema = achievementCreateRequestSchema;
-export type AchievementUpdateRequest = AchievementCreateRequest;
