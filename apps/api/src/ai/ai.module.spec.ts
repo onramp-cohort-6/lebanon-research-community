@@ -2,7 +2,11 @@ import { ApiError } from '@google/genai';
 import { validateEnv } from '../config/env';
 import { chooseAiProvider } from './ai.module';
 import { AiProviderError } from './ai-provider';
-import { toProviderError } from './gemini.provider';
+import {
+  GEMINI_TIMEOUT_MS,
+  geminiClientOptions,
+  toProviderError,
+} from './gemini.provider';
 
 const base = {
   DATABASE_URL: 'postgresql://localhost/test',
@@ -62,5 +66,16 @@ describe('toProviderError', () => {
   it('keeps a status already sorted', () => {
     const refused = new AiProviderError('REFUSED', 'blocked');
     expect(toProviderError('chat', refused)).toBe(refused);
+  });
+});
+
+describe('geminiClientOptions', () => {
+  it('sets a timeout and retries before the answer starts', () => {
+    const options = geminiClientOptions('test-key');
+    expect(options.httpOptions?.timeout).toBe(GEMINI_TIMEOUT_MS);
+    expect(options.httpOptions?.retryOptions).toMatchObject({
+      attempts: 3,
+      jitter: 1,
+    });
   });
 });
