@@ -6,9 +6,12 @@
 	migrate generate deploy seed db-reset lint lint-fix types test e2e format format-check check
 
 help: ## List the targets
-	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+	@echo 'Usage: make <target>   (each one runs the npm script of the same purpose)'
+	@awk 'BEGIN { FS = ":.*## " } \
+		/^##@ / { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } \
+		/^[a-z0-9-]+:.*## / { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-# Getting started
+##@ Getting started
 setup: ## First run, or after pulling changes to deps or the database (safe to re-run)
 	npm run setup
 dev: ## Run web :3000 and api :3001 with hot reload
@@ -16,7 +19,7 @@ dev: ## Run web :3000 and api :3001 with hot reload
 build: ## Build every app and package
 	npm run build
 
-# Docker
+##@ Docker
 services: ## Start Postgres, Redis, Mailpit and storage
 	npm run services:init
 services-stop: ## Stop them, keeping your data
@@ -28,7 +31,7 @@ docker-down: ## Stop the whole Docker stack
 docker-logs: ## Follow the api and web logs in Docker
 	npm run docker:logs
 
-# Database
+##@ Database
 migrate: ## Create and apply a migration: make migrate name=add_clubs
 	@test -n "$(name)" || { echo "Usage: make migrate name=<change>"; exit 1; }
 	npm run db:migrate -- --name $(name)
@@ -41,7 +44,7 @@ seed: ## Seed sample data
 db-reset: ## Drop the local database, migrate and seed again (deletes your local data)
 	npm run db:reset
 
-# Quality
+##@ Quality
 lint: ## Lint every workspace
 	npm run lint
 lint-fix: ## Auto-fix API lint issues
