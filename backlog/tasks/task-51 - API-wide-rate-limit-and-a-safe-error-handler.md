@@ -1,10 +1,11 @@
 ---
 id: TASK-51
 title: API-wide rate limit and a safe error handler
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T12:41:08Z'
-updated_date: '2026-12-07T13:19:39Z'
+updated_date: '2026-12-18T18:21:23Z'
 labels:
   - backend
   - testing
