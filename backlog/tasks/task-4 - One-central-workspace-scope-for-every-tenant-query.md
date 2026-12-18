@@ -24,23 +24,23 @@ The guide: the active tenant is resolved server-side on every request, and queri
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A non-member gets 404, so the resource's existence is not revealed (PROJECT_CONTEXT.md section 12)
-- [ ] #2 A member with too low a role gets 403, through a role decorator such as @WorkspaceRole('ADMIN')
-- [ ] #3 Services reach tenant tables only through the scoped helper
-- [ ] #4 Unit tests for member, non-member and wrong role
-- [ ] #5 AGENTS.md explains the pattern in a few lines
-- [ ] #6 The scoped helper is one Prisma client extension, forWorkspace(workspaceId, userId), that runs the request in a transaction and sets app.workspace_id, ready for RLS (docs/schema-review.md section 1)
-- [ ] #7 AGENTS.md also says derived private tables (paper ratings, summaries, notes, chat messages and citations) carry workspaceId, so every policy is a plain column check (docs/schema-review.md section 3)
+- [x] #1 A non-member gets 404, so the resource's existence is not revealed (PROJECT_CONTEXT.md section 12)
+- [x] #2 A member with too low a role gets 403, through a role decorator such as @WorkspaceRole('ADMIN')
+- [x] #3 Services reach tenant tables only through the scoped helper
+- [x] #4 Unit tests for member, non-member and wrong role
+- [x] #5 AGENTS.md explains the pattern in a few lines
+- [x] #6 The scoped helper is one Prisma client extension, forWorkspace(workspaceId, userId), that runs the request in a transaction and sets app.workspace_id, ready for RLS (docs/schema-review.md section 1)
+- [x] #7 AGENTS.md also says derived private tables (paper ratings, summaries, notes, chat messages and citations) carry workspaceId, so every policy is a plain column check (docs/schema-review.md section 3)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
