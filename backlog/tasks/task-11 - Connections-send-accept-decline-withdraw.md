@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:42Z'
-updated_date: '2026-12-18T09:22:48Z'
+updated_date: '2026-12-18T09:28:05Z'
 labels:
   - backend
   - frontend
@@ -33,7 +33,7 @@ PROJECT_CONTEXT.md 4.1 and section 8 (tests that matter). Independent of the ten
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
