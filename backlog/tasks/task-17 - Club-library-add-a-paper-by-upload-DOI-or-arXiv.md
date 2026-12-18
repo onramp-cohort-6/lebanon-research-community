@@ -1,10 +1,11 @@
 ---
 id: TASK-17
 title: 'Club library: add a paper by upload, DOI or arXiv'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T11:51:50Z'
-updated_date: '2026-12-07T12:53:38Z'
+updated_date: '2026-12-18T19:20:00Z'
 labels:
   - backend
   - frontend
