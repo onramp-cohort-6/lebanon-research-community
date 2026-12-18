@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:37Z'
-updated_date: '2026-12-14T10:47:48Z'
+updated_date: '2026-12-17T07:48:12Z'
 labels:
   - ai
   - infra
@@ -42,6 +42,6 @@ Guide (AI engineering): provider chosen and documented, AI client configured, ke
 - [x] #4 Request and response shapes live in packages/contracts
 - [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 400 changed lines
+- [x] #7 PR template filled, this task linked, under about 400 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
