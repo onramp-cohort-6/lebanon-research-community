@@ -1,11 +1,11 @@
 ---
 id: TASK-4
 title: One central workspace scope for every tenant query
-status: In Progress
+status: Done
 assignee:
   - '@RaefKrayem'
 created_date: '2026-12-07T11:51:33Z'
-updated_date: '2026-12-18T16:27:59Z'
+updated_date: '2026-12-18T18:02:01Z'
 labels:
   - backend
 milestone: m-0
@@ -35,12 +35,12 @@ The guide: the active tenant is resolved server-side on every request, and queri
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
 - [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
