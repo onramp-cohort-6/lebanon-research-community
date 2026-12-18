@@ -13,6 +13,7 @@
     "postdb:reset": "npm run db:seed",
     "predb:seed": "prisma generate",
     "db:seed": "prisma db seed",
+    "db:demo": "tsx prisma/seeders/demoPeople.ts",
     "db:build": "tsc",
     "check-types": "tsc --noEmit"
   },
