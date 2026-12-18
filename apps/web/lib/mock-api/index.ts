@@ -133,24 +133,9 @@ const routes: [string, string, Handler][] = [
     'GET',
     '/researchers/:id',
     ({ params }) => {
-      const r = db.researchers.find((x) => x.id === params.id);
-      if (!r) throw new ApiError(404, 'Researcher not found.');
-      return r;
-    },
-  ],
-
-  [
-    'POST',
-    '/researchers/:id/connection',
-    ({ params }) => {
-      const r = db.researchers.find((x) => x.id === params.id);
-      if (!r) throw new ApiError(404, 'Researcher not found.');
-      if (r.connectionStatus === 'PENDING_RECEIVED')
-        r.connectionStatus = 'CONNECTED';
-      else if (r.connectionStatus === 'NONE')
-        r.connectionStatus = 'PENDING_SENT';
-      else throw new ApiError(409, 'A connection request already exists.');
-      return r;
+      // The fake directory's people only; real people come from the real
+      // API (task-11), which task-10 completes before this route goes
+      return db.researchers.find((x) => x.id === params.id) ?? NOT_MOCKED;
     },
   ],
 
@@ -473,8 +458,11 @@ export async function mockRequest(
     // Reads answer at once so pages open instantly; writes keep a short
     // delay so their pending states stay visible.
     if (method !== 'GET') await new Promise((r) => setTimeout(r, 400));
+    const out = handler({ params, query: url.searchParams, body });
+    // A handler may pass a request it does not know to the real API
+    if (out === NOT_MOCKED) return NOT_MOCKED;
     // Return copies so SWR sees new references after mutations
-    return structuredClone(handler({ params, query: url.searchParams, body }));
+    return structuredClone(out);
   }
   return NOT_MOCKED;
 }
