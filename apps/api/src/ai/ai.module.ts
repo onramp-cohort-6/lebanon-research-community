@@ -2,6 +2,7 @@ import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AI_PROVIDER } from './ai.constants';
 import type { AiProvider } from './ai-provider';
+import { AiService } from './ai.service';
 import { FakeAiProvider } from './fake.provider';
 import { GeminiAiProvider } from './gemini.provider';
 
@@ -27,8 +28,8 @@ export function chooseAiProvider(apiKey: string | undefined): AiProvider {
         chooseAiProvider(config.get<string>('GEMINI_API_KEY')),
       inject: [ConfigService],
     },
+    AiService,
   ],
-  // AiService (metering every call in ai_run) arrives in task-7 part 3
-  exports: [AI_PROVIDER],
+  exports: [AiService],
 })
 export class AiModule {}

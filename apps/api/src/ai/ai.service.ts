@@ -1,0 +1,260 @@
+import {
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import type { AiFeature } from '@repo/contracts';
+import { PrismaService } from '../database/prisma.service';
+import {
+  AI_PROVIDER,
+  CHAT_MODEL,
+  EMBEDDING_MODEL,
+  PRICES_PER_MILLION,
+} from './ai.constants';
+import {
+  AiProviderError,
+  estimateTokens,
+  type AiProvider,
+  type AiRunStatusName,
+  type ChatRequest,
+  type Usage,
+} from './ai-provider';
+
+const NO_USAGE: Usage = { inputTokens: 0, outputTokens: 0 };
+
+/** Who and what a model call is for: the ai_run row's labels. */
+export interface AiCallContext {
+  feature: AiFeature;
+  promptVersion: string;
+  userId?: string | null; // null for scheduled jobs
+  workspaceId?: string | null; // set for every call made inside a workspace
+}
+
+/**
+ * The one way features call a model. Every call, whatever its outcome,
+ * writes one ai_run row with counts only: never the prompt or the response
+ * (docs/DATABASE_DESIGN.md sections 1 and 2).
+ */
+@Injectable()
+export class AiService {
+  private readonly logger = new Logger(AiService.name);
+
+  constructor(
+    @Inject(AI_PROVIDER) private readonly provider: AiProvider,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /**
+   * Pass every text the job has in one call: up to 100 go in each request.
+   * Never call this once per chunk in a loop (AGENTS.md, batch to save cost).
+   */
+  async embed(
+    context: AiCallContext,
+    texts: string[],
+    kind: 'document' | 'query',
+  ): Promise<number[][]> {
+    await this.checkMonthlyLimit(context);
+    const startedAt = Date.now();
+    try {
+      const result = await this.provider.embed(texts, kind);
+      await this.record(
+        context,
+        EMBEDDING_MODEL,
+        result.usage,
+        startedAt,
+        'OK',
+      );
+      return result.vectors;
+    } catch (error) {
+      // A failed request is not billed; batches that succeeded before it are
+      await this.record(
+        context,
+        EMBEDDING_MODEL,
+        (error instanceof AiProviderError && error.partialUsage) || NO_USAGE,
+        startedAt,
+        statusOf(error),
+      );
+      throw error;
+    }
+  }
+
+  /** Streams an answer piece by piece; the ai_run row is written at the end. */
+  async *streamChat(
+    context: AiCallContext,
+    request: ChatRequest,
+  ): AsyncGenerator<string> {
+    await this.checkMonthlyLimit(context);
+    const startedAt = Date.now();
+    let usage: Usage | undefined;
+    let written = '';
+    let status: AiRunStatusName = 'OK';
+    try {
+      for await (const event of this.provider.streamChat(request)) {
+        if (event.type === 'done') {
+          usage = event.usage;
+        } else {
+          written += event.text;
+          yield event.text;
+        }
+      }
+    } catch (error) {
+      status = statusOf(error);
+      throw error;
+    } finally {
+      if (status === 'OK' && !usage) {
+        // The caller stopped reading (the browser closed the stream)
+        this.logger.log(`${context.feature}: answer stopped before the end`);
+      }
+      // No usage from the provider: a request refused before any text is not
+      // billed; once text has streamed (or the reader left early), estimate
+      const rejectedAtStart = status !== 'OK' && written === '';
+      await this.record(
+        context,
+        CHAT_MODEL,
+        usage ??
+          (rejectedAtStart
+            ? NO_USAGE
+            : {
+                inputTokens: estimateTokens(
+                  request.system + request.messages.map((m) => m.text).join(''),
+                ),
+                outputTokens: estimateTokens(written),
+              }),
+        startedAt,
+        status,
+      );
+    }
+  }
+
+  /**
+   * A workspace's model calls this calendar month (UTC) against its quota,
+   * Workspace.aiMonthlyLimit. Only successful calls count, as for the hourly
+   * limit (task-28); a refused call writes no ai_run row. Calls made outside
+   * a workspace (scheduled jobs) have no monthly quota.
+   */
+  private async checkMonthlyLimit(context: AiCallContext) {
+    const workspaceId = context.workspaceId;
+    if (!workspaceId) return;
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { aiMonthlyLimit: true },
+    });
+    if (!workspace) return; // gone: the call fails or records without it
+    const now = new Date();
+    const monthStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+    );
+    const used = await this.prisma.aiRun.count({
+      where: { workspaceId, status: 'OK', createdAt: { gte: monthStart } },
+    });
+    if (used >= workspace.aiMonthlyLimit) {
+      const nextMonth = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+      );
+      this.logger.warn(
+        `${context.feature}: workspace ${workspaceId} reached its monthly AI limit (${used}/${workspace.aiMonthlyLimit})`,
+      );
+      throw new HttpException(
+        `This workspace used its ${workspace.aiMonthlyLimit} AI calls for this month. They renew on ${nextMonth.toISOString().slice(0, 10)}.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private async record(
+    context: AiCallContext,
+    model: string,
+    usage: Usage,
+    startedAt: number,
+    status: AiRunStatusName,
+  ) {
+    const latencyMs = Date.now() - startedAt;
+    // The fake provider spends nothing: its rows say so and cost zero
+    const fake = this.provider.name === 'fake';
+    const label = fake ? `fake:${model}` : model;
+    const costMicros = fake ? 0n : costInMicros(model, usage);
+    this.logger.log(
+      `${context.feature} ${label} ${status}: ${usage.inputTokens} in, ${usage.outputTokens} out, ${costMicros} micro-USD, ${latencyMs} ms (${this.provider.name})`,
+    );
+    const row = {
+      feature: context.feature,
+      promptVersion: context.promptVersion,
+      userId: context.userId ?? null,
+      workspaceId: context.workspaceId ?? null,
+      model: label,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      costMicros,
+      latencyMs,
+      status,
+    };
+    try {
+      try {
+        await this.prisma.aiRun.create({ data: row });
+      } catch (error) {
+        // The user or workspace was deleted while the call ran: clear only
+        // the one that is gone, as SetNull would after the insert
+        if ((error as { code?: string }).code !== 'P2003') throw error;
+        const [user, workspace] = await Promise.all([
+          row.userId
+            ? this.prisma.user.findFirst({
+                where: { id: row.userId },
+                select: { id: true },
+              })
+            : null,
+          row.workspaceId
+            ? this.prisma.workspace.findFirst({
+                where: { id: row.workspaceId },
+                select: { id: true },
+              })
+            : null,
+        ]);
+        this.logger.warn(
+          `${context.feature}: ${user ? '' : 'user '}${workspace ? '' : 'workspace '}gone during the call, ai_run kept without it`,
+        );
+        try {
+          await this.prisma.aiRun.create({
+            data: {
+              ...row,
+              userId: user ? row.userId : null,
+              workspaceId: workspace ? row.workspaceId : null,
+            },
+          });
+        } catch (retryError) {
+          // The other one went too, between the check and this insert: keep
+          // the cost unattributed rather than lose it (one last try)
+          if ((retryError as { code?: string }).code !== 'P2003') {
+            throw retryError;
+          }
+          await this.prisma.aiRun.create({
+            data: { ...row, userId: null, workspaceId: null },
+          });
+        }
+      }
+    } catch (error) {
+      // Metering must never break the answer the user is waiting for
+      this.logger.error(
+        `Could not write the ai_run row for ${context.feature}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+}
+
+/** Cost in millionths of a dollar; zero on the fake provider's models too. */
+export function costInMicros(model: string, usage: Usage): bigint {
+  const price = PRICES_PER_MILLION[model];
+  if (!price) return 0n;
+  // tokens x USD per million tokens = micro-USD
+  return BigInt(
+    Math.round(
+      usage.inputTokens * price.input + usage.outputTokens * price.output,
+    ),
+  );
+}
+
+function statusOf(error: unknown): AiRunStatusName {
+  return error instanceof AiProviderError ? error.status : 'ERROR';
+}

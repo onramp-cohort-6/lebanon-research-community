@@ -1,11 +1,16 @@
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { AI_PROVIDER, EMBEDDING_MODEL } from '../src/ai/ai.constants';
+import { AiService } from '../src/ai/ai.service';
+import { FakeAiProvider } from '../src/ai/fake.provider';
 import { PrismaService } from '../src/database/prisma.service';
 
 // pgvector and the ai_run rules (task-7), checked against the real Postgres:
-// needs `npm run services:init` and the migrations applied.
+// needs `npm run services:init` and the migrations applied. The fake provider
+// stands in for Gemini, so no test calls the real API.
 describe('AI metering and pgvector (database)', () => {
   let prisma: PrismaService;
+  let ai: AiService;
   const run = Date.now().toString(36);
   // Undefined until created: teardown deletes only what this run made
   let userId: string | undefined;
@@ -15,7 +20,7 @@ describe('AI metering and pgvector (database)', () => {
     prisma.aiRun.create({
       data: {
         feature: 'SEMANTIC_SEARCH',
-        model: 'gemini-embedding-001',
+        model: EMBEDDING_MODEL,
         promptVersion: 'test-v1',
         inputTokens: 10,
         outputTokens: 0,
@@ -29,9 +34,14 @@ describe('AI metering and pgvector (database)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot()],
-      providers: [PrismaService],
+      providers: [
+        PrismaService,
+        AiService,
+        { provide: AI_PROVIDER, useValue: new FakeAiProvider() },
+      ],
     }).compile();
     prisma = moduleRef.get(PrismaService);
+    ai = moduleRef.get(AiService);
 
     userId = (
       await prisma.user.create({
@@ -75,11 +85,43 @@ describe('AI metering and pgvector (database)', () => {
     expect(measured[0]?.distance).toBe(1); // cosine distance of two perpendicular vectors
   });
 
-  it('stores a row counted against its workspace', async () => {
-    await row({ userId, workspaceId });
+  it('writes one row per call through AiService, counted per workspace', async () => {
+    await ai.embed(
+      {
+        feature: 'SEMANTIC_SEARCH',
+        promptVersion: 'test-v1',
+        userId,
+        workspaceId,
+      },
+      ['a question about pgvector'],
+      'query',
+    );
     const rows = await prisma.aiRun.findMany({ where: { workspaceId } });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ userId, status: 'OK', costMicros: 2n });
+    expect(rows[0]).toMatchObject({
+      userId,
+      feature: 'SEMANTIC_SEARCH',
+      model: `fake:${EMBEDDING_MODEL}`, // the fake provider labels its rows
+      status: 'OK',
+    });
+  });
+
+  it('keeps the workspace on the row when its user is gone before the insert', async () => {
+    const goneUserId = '01900000-0000-7000-8000-000000000000'; // never created
+    await ai.embed(
+      {
+        feature: 'SEMANTIC_SEARCH',
+        promptVersion: `gone-${run}`,
+        userId: goneUserId,
+        workspaceId,
+      },
+      ['a question asked by a user deleted mid-call'],
+      'query',
+    );
+    const kept = await prisma.aiRun.findFirst({
+      where: { promptVersion: `gone-${run}`, workspaceId },
+    });
+    expect(kept).toMatchObject({ userId: null, workspaceId });
   });
 
   it('refuses a feature not in the contracts list', async () => {
