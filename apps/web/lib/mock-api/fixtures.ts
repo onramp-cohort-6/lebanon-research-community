@@ -66,6 +66,9 @@ const ach = (
   proofUrl: `https://doi.org/10.0000/demo.${n}`,
   verifiedAt: status === 'VERIFIED' ? `${year}-11-02T09:00:00.000Z` : null,
   rejectionReason: null,
+  unit: null,
+  submittedAt:
+    status === 'SELF_REPORTED' ? null : `${year}-10-01T09:00:00.000Z`,
 });
 
 const seeds: Seed[] = [

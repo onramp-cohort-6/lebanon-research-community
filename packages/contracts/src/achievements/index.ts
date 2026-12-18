@@ -3,6 +3,7 @@ export * from './achievement-status.schema';
 export * from './achievement.response';
 export * from './achievement-list.response';
 export * from './achievement-create.request';
+export * from './achievement-update.request';
 export * from './achievement-review.request';
 export * from './verification-queue.request';
 export * from './verification-item.response';

@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { OrganizationsModule } from './organizations/organizations.module';
+import { AchievementsModule } from './achievements/achievements.module';
 import { UsersModule } from './users/users.module';
 import { StorageModule } from './storage/storage.module';
 import { FilesModule } from './files/files.module';
@@ -25,6 +26,7 @@ import { validateEnv } from './config/env';
     AuthModule,
     MailModule,
     OrganizationsModule,
+    AchievementsModule,
     UsersModule,
     StorageModule,
     FilesModule,

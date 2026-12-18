@@ -47,6 +47,7 @@ function item(
     year,
     proofUrl,
     institution,
+    unit: null,
     status: decided?.status ?? 'PENDING',
     verifiedAt:
       decided?.status === 'VERIFIED' ? daysAgo(decided.daysAgo) : null,
