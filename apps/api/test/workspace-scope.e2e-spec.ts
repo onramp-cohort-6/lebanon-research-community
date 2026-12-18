@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../src/database/prisma.service';
@@ -7,7 +8,8 @@ import { PrismaService } from '../src/database/prisma.service';
 // Needs `npm run services:init` and the migrations applied.
 describe('forWorkspace (database)', () => {
   let prisma: PrismaService;
-  const run = Date.now().toString(36);
+  // Random, so another suite starting in the same millisecond cannot clash
+  const run = randomUUID().slice(0, 8);
   let alice: string;
   let bob: string;
   let clubA: string;
@@ -121,6 +123,38 @@ describe('forWorkspace (database)', () => {
     ).rejects.toThrow(/is not scoped/);
     const kept = await prisma.membership.count({ where: { userId: alice } });
     expect(kept).toBe(2);
+  });
+
+  it('refuses a connect from the workspace side, so no membership moves between workspaces', async () => {
+    await expect(
+      prisma.forWorkspace(clubA, alice, (tx) =>
+        tx.workspace.update({
+          where: { id: clubA },
+          data: {
+            memberships: {
+              connect: {
+                workspaceId_userId: { workspaceId: clubB, userId: bob },
+              },
+            },
+          },
+        }),
+      ),
+    ).rejects.toThrow(/is not scoped/);
+    const bobInB = await prisma.membership.findUnique({
+      where: { workspaceId_userId: { workspaceId: clubB, userId: bob } },
+    });
+    expect(bobInB).not.toBeNull();
+  });
+
+  it('refuses a read of tenant rows through a public model', async () => {
+    await expect(
+      prisma.forWorkspace(clubA, alice, (tx) =>
+        tx.user.findUnique({
+          where: { id: alice },
+          include: { memberships: true },
+        }),
+      ),
+    ).rejects.toThrow(/rows of every workspace/);
   });
 
   it('sets app.workspace_id and app.user_id for the transaction only', async () => {
