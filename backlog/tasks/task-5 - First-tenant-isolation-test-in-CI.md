@@ -1,10 +1,11 @@
 ---
 id: TASK-5
 title: First tenant isolation test, in CI
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T11:51:34Z'
-updated_date: '2026-12-07T13:19:42Z'
+updated_date: '2026-12-18T18:02:01Z'
 labels:
   - testing
   - backend
