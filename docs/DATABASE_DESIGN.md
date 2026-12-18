@@ -311,8 +311,8 @@ erDiagram
   Organization ||--o{ OrganizationAdmin : "has admins"
   OrganizationUnit |o--o{ OrganizationAdmin : "scoped to"
   OrganizationUnit |o--o{ Achievement : "asked to verify"
-  User ||--o{ Connection : "requests"
-  User ||--o{ Connection : "receives"
+  User ||--o{ Connection : "is one of the pair"
+  User ||--o{ Connection : "requested"
   User ||--o{ ResearcherInterest : "lists"
   Subtopic ||--o{ ResearcherInterest : "chosen in"
   Topic ||--o{ Subtopic : "groups"
@@ -386,9 +386,13 @@ erDiagram
   }
   Connection {
     uuid id PK
-    uuid requesterId FK
-    uuid addresseeId FK
+    uuid userLowId FK "the two ids sorted: one row per pair"
+    uuid userHighId FK
+    uuid requesterId FK "one of the pair"
     text status "PENDING, ACCEPTED, DECLINED"
+    timestamptz requestedAt
+    timestamptz respondedAt "null only while PENDING"
+    timestamptz withdrawnAt "sender withdrew a hidden decline"
   }
   Topic {
     uuid id PK

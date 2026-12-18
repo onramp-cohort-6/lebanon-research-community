@@ -147,13 +147,14 @@ The schema lives at [packages/database/prisma/schema.prisma](packages/database/p
 npm run db:migrate -- --name add_projects
 ```
 
-| Command               | What it does                                                           |
-| --------------------- | ---------------------------------------------------------------------- |
-| `npm run db:migrate`  | Create + apply a migration from your schema changes, update the client |
-| `npm run db:deploy`   | Apply existing migrations, for example after pulling                   |
-| `npm run db:seed`     | Insert the sample data (safe to re-run)                                |
-| `npm run db:reset`    | Delete **all** local data, re-apply migrations and seed                |
-| `npm run db:generate` | Regenerate the Prisma client                                           |
+| Command                  | What it does                                                           |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `npm run db:migrate`     | Create + apply a migration from your schema changes, update the client |
+| `npm run db:deploy`      | Apply existing migrations, for example after pulling                   |
+| `npm run db:seed`        | Insert the sample data (safe to re-run)                                |
+| `npm run db:demo -- add` | Add demo people with connections; `-- remove` deletes them only        |
+| `npm run db:reset`       | Delete **all** local data, re-apply migrations and seed                |
+| `npm run db:generate`    | Regenerate the Prisma client                                           |
 
 Slow queries are found with `pg_stat_statements`, ranked by total time: see [docs/DATABASE_DESIGN.md §10](docs/DATABASE_DESIGN.md#finding-slow-queries).
 
