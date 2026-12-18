@@ -60,6 +60,9 @@ model User {
   reviewedAchievements   Achievement[]       @relation("AchievementReviewer")
   auditLogs              AuditLog[]
   aiRuns                 AiRun[]
+  connectionsAsLow       Connection[]        @relation("ConnectionLow")
+  connectionsAsHigh      Connection[]        @relation("ConnectionHigh")
+  connectionsRequested   Connection[]        @relation("ConnectionRequester")
 
   @@map("user_account")
   @@schema("public")
@@ -113,6 +116,36 @@ model MagicLink {
   @@index([email], map: "magic_link_email_idx")
   @@map("magic_link")
   @@schema("private")
+}
+
+// ---------------------------------------------------------------- connections
+
+// One row per pair of people, whatever its state (task-11, PROJECT_CONTEXT.md
+// 4.1). The pair is stored sorted (docs/schema-review.md section 5), so the
+// unique key alone blocks duplicates and requests in both directions, and a
+// CHECK blocks connecting to yourself. Withdrawing a waiting request deletes
+// the row; a decline keeps it, so the sender waits 30 days to ask again.
+model Connection {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userLowId   String    @map("user_low_id") @db.Uuid // the smaller user id: CHECK connection_pair_order_check
+  userHighId  String    @map("user_high_id") @db.Uuid
+  requesterId String    @map("requester_id") @db.Uuid // one of the two: CHECK connection_requester_in_pair_check
+  status      String    @default("PENDING") // CHECK connection_status_check: PENDING, ACCEPTED, DECLINED
+  requestedAt DateTime  @default(now()) @map("requested_at") @db.Timestamptz(3) // when the current request was sent
+  respondedAt DateTime? @map("responded_at") @db.Timestamptz(3) // set exactly when ACCEPTED or DECLINED; the 30-day wait counts from it
+  withdrawnAt DateTime? @map("withdrawn_at") @db.Timestamptz(3) // only on DECLINED: the sender withdrew it, never told of the decline
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  userLow   User @relation("ConnectionLow", fields: [userLowId], references: [id], onDelete: Cascade)
+  userHigh  User @relation("ConnectionHigh", fields: [userHighId], references: [id], onDelete: Cascade)
+  requester User @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@unique([userLowId, userHighId], map: "connection_user_low_id_user_high_id_key") // also serves lookups by user_low_id
+  @@index([userHighId, status], map: "connection_user_high_id_status_idx")
+  @@index([requesterId, status], map: "connection_requester_id_status_idx") // requests I sent
+  @@map("connection")
+  @@schema("public")
 }
 
 // ---------------------------------------------------------------- institutions
