@@ -9,7 +9,7 @@ definition_of_done:
   - "Request and response shapes live in packages/contracts"
   - "The mock routes this task replaces are deleted from apps/web/lib/mock-api"
   - "New endpoints are listed in the API contract in ARCHITECTURE.md"
-  - "PR template filled, this task linked, under about 400 changed lines"
+  - "PR template filled, this task linked, under about 1,500 changed lines"
   - "Approved by a teammate before merge"
 date_format: "yyyy-mm-dd"
 max_column_width: 20
