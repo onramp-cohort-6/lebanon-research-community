@@ -12,6 +12,7 @@ import { PaperListItem } from '@/components/paper-list-item';
 import { PostCard } from '@/components/post-card';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { StatePanel } from '@/components/state-panel';
+import { ShowMore } from '@/components/connection-person-row';
 
 const TABS = ['papers', 'posts', 'people'] as const;
 type Tab = (typeof TABS)[number];
@@ -24,12 +25,12 @@ function Results() {
   const tab: Tab = raw === 'posts' || raw === 'people' ? raw : 'papers';
   const papers = usePaperSearch({ q }, q.length > 0);
   const posts = usePosts({ q });
-  const people = useResearchers({ q });
+  const people = useResearchers({ q }, q.length > 0);
 
   const counts: Record<Tab, number | undefined> = {
     papers: papers.papers?.length,
     posts: q ? posts.posts?.length : undefined,
-    people: q ? people.researchers?.length : undefined,
+    people: q ? people.total : undefined,
   };
 
   if (!q) {
@@ -122,24 +123,33 @@ function Results() {
         (people.isLoading && !people.researchers ? (
           loading
         ) : people.researchers?.length ? (
-          <ul className="divide-y divide-border">
-            {people.researchers.map((r) => (
-              <li key={r.id}>
-                <Link
-                  href={`/community/${r.id}`}
-                  className="flex items-center gap-3 py-3 hover:opacity-80"
-                >
-                  <ResearcherAvatar name={r.name} />
-                  <span className="min-w-0">
-                    <span className="block font-semibold">{r.name}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      {r.headline}
+          <div className="space-y-3">
+            <ul className="divide-y divide-border">
+              {people.researchers.map((r) => (
+                <li key={r.id}>
+                  <Link
+                    href={`/community/${r.id}`}
+                    className="flex items-center gap-3 py-3 hover:opacity-80"
+                  >
+                    <ResearcherAvatar name={r.name} />
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{r.name}</span>
+                      <span className="block truncate text-sm text-muted-foreground">
+                        {r.headline}
+                      </span>
                     </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <ShowMore
+              shown={people.researchers.length}
+              total={people.total}
+              hasMore={people.hasMore}
+              loading={people.loadingMore}
+              onClick={people.showMore}
+            />
+          </div>
         ) : (
           empty('researchers')
         ))}
