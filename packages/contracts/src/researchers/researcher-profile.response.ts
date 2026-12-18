@@ -24,6 +24,8 @@ export const researcherProfileResponseSchema =
       z.object({ id: z.uuid(), slug: z.string(), name: z.string() }),
     ),
     connectionStatus: connectionStatusSchema,
+    // The request to answer when connectionStatus is PENDING_RECEIVED
+    connectionRequestId: z.uuid().nullable(),
   });
 export type ResearcherProfileResponse = z.infer<
   typeof researcherProfileResponseSchema

@@ -6,12 +6,21 @@ import { toast } from 'sonner';
 import {
   ArrowLeft,
   Check,
+  Clock,
   ExternalLink,
   Loader2,
+  Undo2,
   UserPlus,
+  X,
 } from 'lucide-react';
 import type { ConnectionStatus } from '@repo/contracts';
 import { useResearcher } from '@/hooks/use-researchers';
+import {
+  useConnectionActions,
+  useConnections,
+  type ConnectionAction,
+} from '@/hooks/use-connections';
+import { plural, timeAgo } from '@/lib/format';
 import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,14 +29,158 @@ import { PaperCover } from '@/components/paper-cover';
 import { topicFor } from '@/lib/topics';
 import { AchievementMark } from '@/components/provenance';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
+import {
+  ConnectionPersonRow,
+  ShowMore,
+} from '@/components/connection-person-row';
 
-const connectLabel: Record<ConnectionStatus, string> = {
-  SELF: 'This is you',
-  NONE: 'Connect',
-  PENDING_SENT: 'Request sent',
-  PENDING_RECEIVED: 'Accept request',
-  CONNECTED: 'Connected',
+const SUCCESS: Record<ConnectionAction, (name: string) => string> = {
+  connect: (n) => `Request sent to ${n}.`,
+  accept: (n) => `You are now connected with ${n}.`,
+  decline: () => 'Request declined. They are not told.',
+  withdraw: () => 'Request withdrawn.',
 };
+
+/** What the viewer can do about this person, by their current status. */
+function ConnectionButtons({
+  personId,
+  name,
+  status,
+  requestId,
+}: {
+  personId: string;
+  name: string;
+  status: ConnectionStatus;
+  requestId: string | null; // the request to answer, when they asked
+}) {
+  const act = useConnectionActions();
+  const [busy, setBusy] = useState<ConnectionAction | null>(null);
+
+  const run = async (action: ConnectionAction) => {
+    setBusy(action);
+    try {
+      const state = await act(personId, action, requestId);
+      // A request to someone who had already asked you connects at once
+      toast.success(
+        action === 'connect' && state.connectionStatus === 'CONNECTED'
+          ? SUCCESS.accept(name)
+          : SUCCESS[action](name),
+      );
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError ? e.message : 'That did not work. Try again.',
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+  const icon = (action: ConnectionAction, Icon: typeof UserPlus) =>
+    busy === action ? (
+      <Loader2 className="h-4 w-4 animate-spin" />
+    ) : (
+      <Icon className="h-4 w-4" />
+    );
+
+  switch (status) {
+    case 'SELF':
+      return null;
+    case 'NONE':
+      return (
+        <Button disabled={!!busy} onClick={() => run('connect')}>
+          {icon('connect', UserPlus)} Connect
+        </Button>
+      );
+    case 'PENDING_SENT':
+      return (
+        <>
+          <Button variant="outline" className="bg-card" disabled>
+            <Clock className="h-4 w-4" /> Request sent
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={!!busy}
+            onClick={() => run('withdraw')}
+          >
+            {icon('withdraw', Undo2)} Withdraw
+          </Button>
+        </>
+      );
+    case 'PENDING_RECEIVED':
+      return (
+        <>
+          <Button disabled={!!busy} onClick={() => run('accept')}>
+            {icon('accept', Check)} Accept
+          </Button>
+          <Button
+            variant="outline"
+            className="bg-card"
+            disabled={!!busy}
+            onClick={() => run('decline')}
+          >
+            {icon('decline', X)} Decline
+          </Button>
+        </>
+      );
+    case 'CONNECTED':
+      return (
+        <Button variant="outline" className="bg-card" disabled>
+          <Check className="h-4 w-4" /> Connected
+        </Button>
+      );
+  }
+}
+
+/** The person's connections, newest first, with "Show more" (task-11). */
+function ConnectionsSection({
+  personId,
+  count,
+}: {
+  personId: string;
+  count: number;
+}) {
+  const list = useConnections(personId);
+  const { items, error, isLoading } = list;
+  return (
+    <section aria-labelledby="connections" className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <h2 id="connections" className="text-xl">
+          Connections
+        </h2>
+        <span className="text-sm text-gray-600 tabular-nums">{count}</span>
+      </div>
+      {error ? (
+        <ErrorPanel error={error} />
+      ) : isLoading && !items ? (
+        <div className="space-y-2">
+          {[0, 1].map((i) => (
+            <Skeleton key={i} className="h-20 rounded-2xl" />
+          ))}
+        </div>
+      ) : items?.length ? (
+        <>
+          <ul className="space-y-2">
+            {items.map((p) => (
+              <ConnectionPersonRow
+                key={p.researcher.id}
+                person={p}
+                meta={`Connected ${timeAgo(p.since)}`}
+              />
+            ))}
+          </ul>
+          <ShowMore
+            shown={items.length}
+            total={list.total}
+            hasMore={list.hasMore}
+            loading={list.loadingMore}
+            onClick={list.showMore}
+          />
+        </>
+      ) : (
+        <StatePanel title="No connections yet" />
+      )}
+    </section>
+  );
+}
 
 export default function ResearcherPage({
   params,
@@ -35,31 +188,10 @@ export default function ResearcherPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { researcher: r, error, isLoading, connect } = useResearcher(id);
-  const [busy, setBusy] = useState(false);
+  const { researcher: r, error, isLoading } = useResearcher(id);
 
   if (error) return <ErrorPanel error={error} />;
   if (isLoading || !r) return <Skeleton className="h-72 rounded-lg" />;
-
-  const canConnect =
-    r.connectionStatus === 'NONE' || r.connectionStatus === 'PENDING_RECEIVED';
-  const onConnect = async () => {
-    setBusy(true);
-    try {
-      const updated = await connect();
-      toast.success(
-        updated.connectionStatus === 'CONNECTED'
-          ? `You are now connected with ${r.name}.`
-          : `Request sent to ${r.name}.`,
-      );
-    } catch (e) {
-      toast.error(
-        e instanceof ApiError ? e.message : 'The request could not be sent.',
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="space-y-5">
@@ -90,7 +222,7 @@ export default function ResearcherPage({
                 {r.city}
                 {r.isAbroad && ', abroad'}
               </span>
-              <span>{r.connectionCount} connections</span>
+              <span>{plural(r.connectionCount, 'connection')}</span>
               {r.orcid && (
                 <span className="font-mono text-xs">ORCID {r.orcid}</span>
               )}
@@ -107,71 +239,65 @@ export default function ResearcherPage({
             </div>
           </div>
           <div className="flex gap-2">
-            <Button
-              onClick={onConnect}
-              disabled={!canConnect || busy}
-              variant={canConnect ? 'default' : 'outline'}
-              className={!canConnect ? 'bg-card' : undefined}
-            >
-              {busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : r.connectionStatus === 'CONNECTED' ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <UserPlus className="h-4 w-4" />
-              )}
-              {connectLabel[r.connectionStatus]}
-            </Button>
+            <ConnectionButtons
+              personId={r.id}
+              name={r.name}
+              status={r.connectionStatus}
+              requestId={r.connectionRequestId}
+            />
           </div>
         </div>
       </header>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section aria-labelledby="ledger">
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 id="ledger" className="text-xl">
-              Achievement ledger
-            </h2>
-            <span className="flex items-center gap-1 text-sm text-cedar-700">
-              {r.verifiedAchievementCount} verified
-            </span>
-          </div>
-          {r.achievements.length ? (
-            <ol className="relative space-y-0 border-l border-border pl-6">
-              {r.achievements.map((a) => (
-                <li key={a.id} className="relative pb-6 last:pb-0">
-                  <span
-                    className={`absolute top-1.5 -left-[29px] h-2.5 w-2.5 rounded-full ring-4 ring-background ${a.status === 'VERIFIED' ? 'bg-cedar-700' : 'bg-gray-400'}`}
-                    aria-hidden="true"
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-gray-500">
-                      {a.year}
-                    </span>
-                    <span className="eyebrow">{a.type.toLowerCase()}</span>
-                    <AchievementMark
-                      status={a.status}
-                      org={a.institution?.shortName}
+        <div className="min-w-0 space-y-8">
+          <section aria-labelledby="ledger">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 id="ledger" className="text-xl">
+                Achievement ledger
+              </h2>
+              <span className="flex items-center gap-1 text-sm text-cedar-700">
+                {r.verifiedAchievementCount} verified
+              </span>
+            </div>
+            {r.achievements.length ? (
+              <ol className="relative space-y-0 border-l border-border pl-6">
+                {r.achievements.map((a) => (
+                  <li key={a.id} className="relative pb-6 last:pb-0">
+                    <span
+                      className={`absolute top-1.5 -left-[29px] h-2.5 w-2.5 rounded-full ring-4 ring-background ${a.status === 'VERIFIED' ? 'bg-cedar-700' : 'bg-gray-400'}`}
+                      aria-hidden="true"
                     />
-                  </div>
-                  <p className="mt-1 font-medium text-ink">{a.title}</p>
-                  {a.proofUrl && (
-                    <a
-                      href={a.proofUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-0.5 inline-flex items-center gap-1 text-xs text-cedar-700 hover:underline"
-                    >
-                      Proof <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <StatePanel title="No achievements logged yet" />
-          )}
-        </section>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs text-gray-500">
+                        {a.year}
+                      </span>
+                      <span className="eyebrow">{a.type.toLowerCase()}</span>
+                      <AchievementMark
+                        status={a.status}
+                        org={a.institution?.shortName}
+                      />
+                    </div>
+                    <p className="mt-1 font-medium text-ink">{a.title}</p>
+                    {a.proofUrl && (
+                      <a
+                        href={a.proofUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-0.5 inline-flex items-center gap-1 text-xs text-cedar-700 hover:underline"
+                      >
+                        Proof <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <StatePanel title="No achievements logged yet" />
+            )}
+          </section>
+          <ConnectionsSection personId={r.id} count={r.connectionCount} />
+        </div>
 
         <aside className="space-y-4">
           {r.bio && (

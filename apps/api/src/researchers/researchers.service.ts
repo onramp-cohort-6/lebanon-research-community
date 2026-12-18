@@ -1,0 +1,225 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@repo/db';
+import type {
+  ConnectionStatus,
+  ResearcherProfileResponse,
+  ResearcherSummaryResponse,
+} from '@repo/contracts';
+import { PrismaService } from '../database/prisma.service';
+import { AchievementsService } from '../achievements/achievements.service';
+import {
+  sortedPair,
+  statusFor,
+  type PairRow,
+} from '../connections/connection-rules';
+
+const institution = { select: { id: true, name: true, shortName: true } };
+
+const summarySelect = {
+  id: true,
+  name: true,
+  profile: { select: { headline: true, city: true, isAbroad: true } },
+  affiliations: {
+    where: { isPrimary: true },
+    select: { organization: institution },
+    take: 1,
+  },
+} satisfies Prisma.UserSelect;
+
+// Only people who finished the /welcome form are researchers others can see
+const visible = { onboardedAt: { not: null } } satisfies Prisma.UserWhereInput;
+
+/**
+ * Public reads about researchers: the summary card used in lists, and a
+ * minimal profile (task-11). The full profile, with clubs and interests, is
+ * task-10's; it replaces getProfile and keeps the summaries.
+ */
+@Injectable()
+export class ResearchersService {
+  private readonly logger = new Logger(ResearchersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly achievements: AchievementsService,
+  ) {}
+
+  /** 404 unless the id is a researcher others can see. */
+  async assertVisible(id: string): Promise<void> {
+    if (!(await this.isVisible(id)))
+      throw new NotFoundException('Researcher not found');
+  }
+
+  /** True once the account has finished onboarding. */
+  async isVisible(id: string): Promise<boolean> {
+    const found = await this.prisma.user.findFirst({
+      where: { id, ...visible },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  async getProfile(
+    viewerId: string,
+    id: string,
+  ): Promise<ResearcherProfileResponse> {
+    const user = await this.prisma.user.findFirst({
+      where: { id, ...visible },
+      select: {
+        ...summarySelect,
+        profile: {
+          select: {
+            headline: true,
+            city: true,
+            isAbroad: true,
+            bio: true,
+            orcid: true,
+            scholarUrl: true,
+            websiteUrl: true,
+          },
+        },
+        affiliations: {
+          select: {
+            organization: institution,
+            title: true,
+            isPrimary: true,
+          },
+          orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+        },
+      },
+    });
+    if (!user) throw new NotFoundException('Researcher not found');
+
+    const [summary] = await this.summaries([id]);
+    const [achievements, connection] = await Promise.all([
+      this.achievements.listPublic(id),
+      this.connectionBetween(viewerId, id),
+    ]);
+    this.logger.log(`profile ${id} read by ${viewerId}`);
+    return {
+      ...(summary as ResearcherSummaryResponse),
+      bio: user.profile?.bio ?? null,
+      orcid: user.profile?.orcid ?? null,
+      scholarUrl: user.profile?.scholarUrl ?? null,
+      website: user.profile?.websiteUrl ?? null,
+      affiliations: user.affiliations.map((a) => ({
+        institution: a.organization,
+        role: a.title ?? '',
+        isPrimary: a.isPrimary,
+      })),
+      achievements,
+      clubs: [], // task-10: directory information about the person's clubs
+      ...connection,
+    };
+  }
+
+  /**
+   * The viewer's relationship to another researcher, as the profile shows it,
+   * and the request to answer when that person asked the viewer.
+   */
+  async connectionBetween(
+    viewerId: string,
+    id: string,
+  ): Promise<{
+    connectionStatus: ConnectionStatus;
+    connectionRequestId: string | null;
+  }> {
+    if (viewerId === id)
+      return { connectionStatus: 'SELF', connectionRequestId: null };
+    const [userLowId, userHighId] = sortedPair(viewerId, id);
+    const row = await this.prisma.connection.findUnique({
+      where: { userLowId_userHighId: { userLowId, userHighId } },
+      select: {
+        id: true,
+        requesterId: true,
+        status: true,
+        respondedAt: true,
+        withdrawnAt: true,
+      },
+    });
+    const connectionStatus = statusFor(
+      viewerId,
+      row as PairRow | null,
+      new Date(),
+    );
+    return {
+      connectionStatus,
+      connectionRequestId:
+        connectionStatus === 'PENDING_RECEIVED' && row ? row.id : null,
+    };
+  }
+
+  /** Summary cards, in the order of `ids`; ids that are not visible are left out. */
+  async summaries(ids: string[]): Promise<ResearcherSummaryResponse[]> {
+    if (ids.length === 0) return [];
+    const [users, verified, connections] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { id: { in: ids }, ...visible },
+        select: summarySelect,
+      }),
+      this.prisma.achievement.groupBy({
+        by: ['userId'],
+        where: { userId: { in: ids }, status: 'VERIFIED' },
+        _count: { _all: true },
+      }),
+      this.connectionCounts(ids),
+    ]);
+    const byId = new Map(users.map((u) => [u.id, u]));
+    const verifiedBy = new Map(verified.map((v) => [v.userId, v._count._all]));
+    return ids.flatMap((id) => {
+      const u = byId.get(id);
+      if (!u) return [];
+      return [
+        {
+          id: u.id,
+          name: u.name,
+          headline: u.profile?.headline ?? '',
+          city: u.profile?.city ?? '',
+          isAbroad: u.profile?.isAbroad ?? false,
+          primaryAffiliation: u.affiliations[0]?.organization ?? null,
+          fields: [], // research interests arrive with ResearcherInterest (task-10)
+          verifiedAchievementCount: verifiedBy.get(id) ?? 0,
+          connectionCount: connections.get(id) ?? 0,
+        },
+      ];
+    });
+  }
+
+  /** Each person's number of connections (accepted only). */
+  async connectionCounts(ids: string[]): Promise<Map<string, number>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<{ id: string; n: number }[]>`
+      SELECT u.id::text AS id, count(c.id)::int AS n
+      FROM unnest(${ids}::uuid[]) AS u(id)
+      JOIN "public"."connection" c
+        ON c.status = 'ACCEPTED'
+       AND (c.user_low_id = u.id OR c.user_high_id = u.id)
+      GROUP BY u.id`;
+    return new Map(rows.map((r) => [r.id, r.n]));
+  }
+
+  /** For each of `others`, how many people are connected to both them and `me`. */
+  async mutualCounts(
+    me: string,
+    others: string[],
+  ): Promise<Map<string, number>> {
+    if (others.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<{ id: string; n: number }[]>`
+      WITH mine AS (
+        SELECT CASE WHEN c.user_low_id = ${me}::uuid
+                    THEN c.user_high_id ELSE c.user_low_id END AS id
+        FROM "public"."connection" c
+        WHERE c.status = 'ACCEPTED'
+          AND (c.user_low_id = ${me}::uuid OR c.user_high_id = ${me}::uuid)
+      )
+      SELECT o.id::text AS id, count(*)::int AS n
+      FROM unnest(${others}::uuid[]) AS o(id)
+      JOIN "public"."connection" c
+        ON c.status = 'ACCEPTED'
+       AND (c.user_low_id = o.id OR c.user_high_id = o.id)
+      JOIN mine m
+        ON m.id = CASE WHEN c.user_low_id = o.id
+                       THEN c.user_high_id ELSE c.user_low_id END
+      GROUP BY o.id`;
+    return new Map(rows.map((r) => [r.id, r.n]));
+  }
+}

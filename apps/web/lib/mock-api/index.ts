@@ -13,6 +13,8 @@ import {
   type AskPaperResponse,
   type ClubDetailResponse,
   type ClubListResponse,
+  type ConnectionAnswerRequest,
+  type ConnectionStateResponse,
   type PaperReaderResponse,
   type PaperSummaryResponse,
   type ResearcherListResponse,
@@ -35,6 +37,26 @@ export type Handler = (ctx: {
 const AI_QUESTIONS_PER_HOUR = 20;
 let questionsUsed = 3;
 let nextId = 9000;
+
+/** Applies `change` to a fake person, or leaves a real person to the API. */
+function fakeConnection(
+  id: string | undefined,
+  change: (r: (typeof db.researchers)[number]) => void,
+): ConnectionStateResponse | typeof NOT_MOCKED {
+  const r = db.researchers.find((x) => x.id === id);
+  if (!r) return NOT_MOCKED;
+  change(r);
+  return {
+    connectionStatus: r.connectionStatus,
+    connectionCount: r.connectionCount,
+  };
+}
+
+function connect(r: (typeof db.researchers)[number]) {
+  r.connectionStatus = 'CONNECTED';
+  r.connectionRequestId = null;
+  r.connectionCount += 1;
+}
 
 const notFoundInWorkspace = () =>
   new ApiError(404, 'This paper was not found in this workspace.');
@@ -133,25 +155,51 @@ const routes: [string, string, Handler][] = [
     'GET',
     '/researchers/:id',
     ({ params }) => {
-      const r = db.researchers.find((x) => x.id === params.id);
-      if (!r) throw new ApiError(404, 'Researcher not found.');
-      return r;
+      // The fake directory's people only; real people come from the real
+      // API (task-11), which task-10 completes before this route goes
+      return db.researchers.find((x) => x.id === params.id) ?? NOT_MOCKED;
     },
   ],
 
+  // Connection actions on the fake directory's people stay fake too; real
+  // people's ids go to the real API (task-11)
   [
     'POST',
     '/researchers/:id/connection',
-    ({ params }) => {
-      const r = db.researchers.find((x) => x.id === params.id);
-      if (!r) throw new ApiError(404, 'Researcher not found.');
-      if (r.connectionStatus === 'PENDING_RECEIVED')
-        r.connectionStatus = 'CONNECTED';
-      else if (r.connectionStatus === 'NONE')
-        r.connectionStatus = 'PENDING_SENT';
-      else throw new ApiError(409, 'A connection request already exists.');
-      return r;
-    },
+    ({ params }) =>
+      fakeConnection(params.id, (r) => {
+        if (r.connectionStatus === 'PENDING_RECEIVED') connect(r);
+        else if (r.connectionStatus === 'NONE')
+          r.connectionStatus = 'PENDING_SENT';
+        else throw new ApiError(409, 'You already sent a request.');
+      }),
+  ],
+  [
+    'POST',
+    '/researchers/:id/connection/:answer',
+    ({ params, body }) =>
+      fakeConnection(params.id, (r) => {
+        const { requestId } = body as Partial<ConnectionAnswerRequest>;
+        if (r.connectionStatus !== 'PENDING_RECEIVED')
+          throw new ApiError(404, 'No request from this person.');
+        if (requestId !== r.connectionRequestId)
+          throw new ApiError(409, 'This person sent a newer request.');
+        if (params.answer === 'accept') connect(r);
+        else {
+          r.connectionStatus = 'NONE';
+          r.connectionRequestId = null;
+        }
+      }),
+  ],
+  [
+    'DELETE',
+    '/researchers/:id/connection',
+    ({ params }) =>
+      fakeConnection(params.id, (r) => {
+        if (r.connectionStatus !== 'PENDING_SENT')
+          throw new ApiError(404, 'No request to withdraw.');
+        r.connectionStatus = 'NONE';
+      }),
   ],
 
   [
@@ -473,8 +521,11 @@ export async function mockRequest(
     // Reads answer at once so pages open instantly; writes keep a short
     // delay so their pending states stay visible.
     if (method !== 'GET') await new Promise((r) => setTimeout(r, 400));
+    const out = handler({ params, query: url.searchParams, body });
+    // A handler may pass a request it does not know to the real API
+    if (out === NOT_MOCKED) return NOT_MOCKED;
     // Return copies so SWR sees new references after mutations
-    return structuredClone(handler({ params, query: url.searchParams, body }));
+    return structuredClone(out);
   }
   return NOT_MOCKED;
 }

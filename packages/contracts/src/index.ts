@@ -4,6 +4,7 @@ export * from './users';
 export * from './files';
 export * from './organizations';
 export * from './researchers';
+export * from './connections';
 export * from './achievements';
 export * from './workspaces';
 export * from './papers';

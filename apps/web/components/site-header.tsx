@@ -10,9 +10,11 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { useAuth, useUser } from '@/hooks/use-auth';
 import { useVerificationQueue } from '@/hooks/use-achievements';
+import { useConnectionRequestCounts } from '@/hooks/use-connections';
 import { cn } from '@/lib/utils';
 import { Wordmark, CedarMark } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -34,6 +36,8 @@ export function SiteHeader() {
   const router = useRouter();
   const { user } = useUser({ redirectOnUnauthenticated: false });
   const { isOrgAdmin, counts } = useVerificationQueue();
+  // Requests waiting for me: the badge on the avatar and the menu item
+  const waiting = useConnectionRequestCounts(!!user)?.received ?? 0;
   const { logout } = useAuth();
   const searchRef = useRef<HTMLInputElement>(null);
   const displayName = user?.name || user?.email.split('@')[0] || 'Account';
@@ -114,14 +118,24 @@ export function SiteHeader() {
           <NotificationsMenu />
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cedar-500"
-              aria-label="Account menu"
+              className="relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cedar-500"
+              aria-label={
+                waiting
+                  ? `Account menu, ${waiting} connection ${waiting === 1 ? 'request' : 'requests'} waiting`
+                  : 'Account menu'
+              }
             >
               <ResearcherAvatar
                 name={displayName}
                 src={fileUrl(user?.avatarUrl)}
                 size="sm"
               />
+              {waiting > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-cedar-700 ring-2 ring-background"
+                />
+              )}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
               <DropdownMenuLabel className="font-normal">
@@ -131,6 +145,17 @@ export function SiteHeader() {
                 </p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem asChild className="rounded-lg">
+                <Link href="/connections">
+                  <Users className="h-4 w-4" />
+                  Connections
+                  {waiting ? (
+                    <span className="ml-auto rounded-full bg-cedar-50 px-1.5 text-xs font-semibold text-cedar-800 tabular-nums">
+                      {waiting}
+                    </span>
+                  ) : null}
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem asChild className="rounded-lg">
                 <Link href="/achievements">
                   <Award className="h-4 w-4" />
