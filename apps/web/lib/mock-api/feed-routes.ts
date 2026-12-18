@@ -57,7 +57,12 @@ export function toCard(p: (typeof feed.feedPapers)[number]): PaperCardResponse {
 
 // ---------------------------------------------------------------- posts
 
-const memberSlugs = () => new Set(db.myWorkspaces.map((w) => w.slug));
+// The composer offers the viewer's real clubs (GET /workspaces/mine, task-6),
+// which the mock data does not know: the real API decides membership, so a
+// club the viewer posted to counts as theirs here
+const postedSlugs = new Set<string>();
+const memberSlugs = () =>
+  new Set([...db.myWorkspaces.map((w) => w.slug), ...postedSlugs]);
 
 /** The viewer sees public posts and posts from their own workspaces only. */
 function canSee(p: feed.StoredPost) {
@@ -302,10 +307,10 @@ export const feedRoutes: [string, string, Handler][] = [
       const input = parse(postCreateRequestSchema, body);
       let workspace: PostResponse['workspace'] = null;
       if (input.visibility === 'WORKSPACE') {
-        const w = db.myWorkspaces.find((x) => x.slug === input.workspaceSlug);
-        if (!w)
-          throw new ApiError(403, 'You can only post in your clubs and labs.');
-        workspace = { slug: w.slug, name: w.name };
+        const slug = input.workspaceSlug ?? '';
+        const w = db.myWorkspaces.find((x) => x.slug === slug);
+        if (!w) postedSlugs.add(slug);
+        workspace = { slug, name: w?.name ?? slug };
       }
       let attachment: feed.StoredAttachment | null = null;
       const a = input.attachment;

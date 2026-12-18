@@ -5,8 +5,6 @@
  */
 import type {
   AchievementResponse,
-  ClubCardResponse,
-  ClubDetailResponse,
   ClubSessionResponse,
   InstitutionSummary,
   MemberListResponse,
@@ -462,164 +460,15 @@ export const researchers: ResearcherProfileResponse[] = seeds.map((s) => ({
     s.id === id(6) ? '00000000-0000-4000-8000-00000000c006' : null,
 }));
 
-// ---------------------------------------------------------------- clubs
+// ---------------------------------------------------------------- workspaces
+/**
+ * A real workspace as the mocks see it: no mock data, and no known role, as
 
-export const PLATFORM_AVERAGE = 4.1;
-const CONFIDENCE_WEIGHT = 10;
-
-export function bayesianScore(count: number, average: number | null) {
-  if (count === 0 || average === null) return PLATFORM_AVERAGE;
-  const v = count;
-  const m = CONFIDENCE_WEIGHT;
-  return (v / (v + m)) * average + (m / (v + m)) * PLATFORM_AVERAGE;
+ * the real API decides membership (task-4).
+ */
+export function realWorkspace(id: string) {
+  return { id, slug: '', name: 'this club', role: null };
 }
-
-type ClubSeed = Omit<ClubCardResponse, 'score'> &
-  Pick<
-    ClubDetailResponse,
-    | 'founder'
-    | 'institution'
-    | 'subScores'
-    | 'myRole'
-    | 'hasPendingJoinRequest'
-    | 'myRating'
-  >;
-
-const clubSeeds: ClubSeed[] = [
-  {
-    id: id(201),
-    slug: 'beirut-ai-reading-club',
-    name: 'Beirut AI Paper Reading Club',
-    kind: 'CLUB',
-    description:
-      'One landmark or recent machine-learning paper every week, read closely. Students welcome; we start each session with a plain-English walkthrough.',
-    subtopics: ['Machine learning', 'Natural language processing'],
-    city: 'Beirut',
-    cadence: 'Weekly, Thursdays',
-    joinPolicy: 'APPROVAL_REQUIRED',
-    memberCount: 42,
-    ratingCount: 25,
-    ratingAverage: 4.8,
-    founder: { id: id(1), name: 'Layla Haddad' },
-    institution: null,
-    subScores: { clarity: 4.9, activity: 4.8, mentorship: 4.6 },
-    myRole: 'MODERATOR',
-    hasPendingJoinRequest: false,
-    myRating: 5,
-  },
-  {
-    id: id(202),
-    slug: 'arabic-nlp-circle',
-    name: 'Arabic NLP Circle',
-    kind: 'CLUB',
-    description:
-      'Researchers in Lebanon and abroad working on Arabic and its dialects. Monthly online sessions, alternating between published work and members’ drafts.',
-    subtopics: ['Natural language processing'],
-    city: null,
-    cadence: 'Monthly',
-    joinPolicy: 'OPEN',
-    memberCount: 18,
-    ratingCount: 1,
-    ratingAverage: 5,
-    founder: { id: id(1), name: 'Layla Haddad' },
-    institution: null,
-    subScores: { clarity: null, activity: null, mentorship: null },
-    myRole: 'ADMIN',
-    hasPendingJoinRequest: false,
-    myRating: null,
-  },
-  {
-    id: id(203),
-    slug: 'med-climate-group',
-    name: 'Mediterranean Climate Reading Group',
-    kind: 'CLUB',
-    description:
-      'Climate, ocean and water papers with a Levant focus. Every second session hosts a guest from CNRS-L or a regional university.',
-    subtopics: ['Climate science', 'Water resources'],
-    city: 'Batroun',
-    cadence: 'Every two weeks',
-    joinPolicy: 'APPROVAL_REQUIRED',
-    memberCount: 27,
-    ratingCount: 14,
-    ratingAverage: 4.5,
-    founder: { id: id(2), name: 'Karim Nassar' },
-    institution: null,
-    subScores: { clarity: 4.4, activity: 4.6, mentorship: 4.3 },
-    myRole: null,
-    hasPendingJoinRequest: false,
-    myRating: null,
-  },
-  {
-    id: id(204),
-    slug: 'aub-ai-lab',
-    name: 'AUB AI & Data Science Lab',
-    kind: 'LAB',
-    description:
-      'Research lab at the American University of Beirut. Drafts and internal papers stay private to lab members.',
-    subtopics: ['Machine learning', 'Natural language processing'],
-    city: 'Beirut',
-    cadence: 'Weekly lab meeting',
-    joinPolicy: 'INVITE_ONLY',
-    memberCount: 16,
-    ratingCount: 8,
-    ratingAverage: 4.4,
-    founder: { id: id(1), name: 'Layla Haddad' },
-    institution: 'American University of Beirut',
-    subScores: { clarity: 4.3, activity: 4.5, mentorship: 4.4 },
-    myRole: 'MEMBER',
-    hasPendingJoinRequest: false,
-    myRating: null,
-  },
-  {
-    id: id(205),
-    slug: 'biomed-journal-club',
-    name: 'LAU Biomedical Journal Club',
-    kind: 'CLUB',
-    description:
-      'Imaging, devices and clinical machine learning. Graduate students present; faculty respond.',
-    subtopics: ['Biomedical engineering', 'Medical imaging'],
-    city: 'Byblos',
-    cadence: 'Weekly, Tuesdays',
-    joinPolicy: 'APPROVAL_REQUIRED',
-    memberCount: 23,
-    ratingCount: 19,
-    ratingAverage: 4.2,
-    founder: { id: id(3), name: 'Rana Khoury' },
-    institution: null,
-    subScores: { clarity: 4.1, activity: 4.4, mentorship: 4.0 },
-    myRole: null,
-    hasPendingJoinRequest: true,
-    myRating: null,
-  },
-  {
-    id: id(206),
-    slug: 'public-health-evidence',
-    name: 'Public Health Evidence Club',
-    kind: 'CLUB',
-    description:
-      'Reading systematic reviews and field studies relevant to public health in Lebanon. New this term.',
-    subtopics: ['Public health', 'Epidemiology'],
-    city: 'Hadath',
-    cadence: 'Monthly',
-    joinPolicy: 'OPEN',
-    memberCount: 9,
-    ratingCount: 0,
-    ratingAverage: null,
-    founder: { id: id(5), name: 'Maya Fares' },
-    institution: null,
-    subScores: { clarity: null, activity: null, mentorship: null },
-    myRole: null,
-    hasPendingJoinRequest: false,
-    myRating: null,
-  },
-];
-
-export const clubs: ClubDetailResponse[] = clubSeeds.map((c) => ({
-  ...c,
-  score: bayesianScore(c.ratingCount, c.ratingAverage),
-  rateBlockedReason:
-    c.myRole === null ? 'NOT_MEMBER' : c.myRole === 'ADMIN' ? 'IS_ADMIN' : null,
-}));
 
 export const myWorkspaces: WorkspaceSummaryResponse[] = [
   {

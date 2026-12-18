@@ -7,12 +7,9 @@
 import {
   aiModeSchema,
   askPaperRequestSchema,
-  clubRatingCreateRequestSchema,
   joinRequestReviewRequestSchema,
   paperAddRequestSchema,
   type AskPaperResponse,
-  type ClubDetailResponse,
-  type ClubListResponse,
   type ConnectionAnswerRequest,
   type ConnectionStateResponse,
   type PaperReaderResponse,
@@ -61,10 +58,16 @@ function connect(r: (typeof db.researchers)[number]) {
 const notFoundInWorkspace = () =>
   new ApiError(404, 'This paper was not found in this workspace.');
 
+/**
+ * The mock data of a workspace. The real API decides who is a member (task-4),
+ * so any workspace the screens reach is answered: a real one has no mock
+ * papers or sessions, so its lists are empty.
+ */
 function requireMyWorkspace(workspaceId: string) {
-  const workspace = db.myWorkspaces.find((w) => w.id === workspaceId);
-  if (!workspace) throw new ApiError(404, 'Workspace not found.');
-  return workspace;
+  return (
+    db.myWorkspaces.find((w) => w.id === workspaceId) ??
+    db.realWorkspace(workspaceId)
+  );
 }
 
 function findPaper(workspaceId: string, paperId: string) {
@@ -74,12 +77,6 @@ function findPaper(workspaceId: string, paperId: string) {
   );
   if (!paper) throw notFoundInWorkspace();
   return paper;
-}
-
-function findClub(slug: string) {
-  const club = db.clubs.find((c) => c.slug === slug);
-  if (!club) throw new ApiError(404, 'Club not found.');
-  return club;
 }
 
 export function parse<T>(
@@ -103,8 +100,6 @@ export function parse<T>(
 }
 
 const routes: [string, string, Handler][] = [
-  ['GET', '/workspaces/mine', () => ({ workspaces: db.myWorkspaces })],
-
   [
     'GET',
     '/me/reading',
@@ -203,84 +198,18 @@ const routes: [string, string, Handler][] = [
   ],
 
   [
-    'GET',
-    '/clubs',
-    ({ query }): ClubListResponse => {
-      const q = query.get('q')?.toLowerCase().trim();
-      const subtopic = query.get('subtopic');
-      const joinPolicy = query.get('joinPolicy');
-      const sort = query.get('sort') ?? 'score';
-      const limit = Number(query.get('limit') ?? 20);
-      const list = db.clubs
-        .filter(
-          (c) =>
-            (!q || `${c.name} ${c.description}`.toLowerCase().includes(q)) &&
-            (!subtopic || c.subtopics.includes(subtopic)) &&
-            (!joinPolicy || c.joinPolicy === joinPolicy),
-        )
-        .sort((a, b) =>
-          sort === 'members'
-            ? b.memberCount - a.memberCount
-            : b.score - a.score,
-        );
-      return {
-        clubs: list.slice(0, limit),
-        total: list.length,
-        platformAverage: db.PLATFORM_AVERAGE,
-      };
-    },
-  ],
-
-  ['GET', '/clubs/:slug', ({ params }) => findClub(params.slug ?? '')],
-
-  [
     'POST',
     '/clubs/:slug/join',
-    ({ params }): ClubDetailResponse => {
-      const club = findClub(params.slug ?? '');
-      if (club.myRole) throw new ApiError(409, 'You are already a member.');
-      if (club.joinPolicy === 'INVITE_ONLY')
-        throw new ApiError(403, 'This workspace is invite-only.');
-      if (club.joinPolicy === 'APPROVAL_REQUIRED') {
-        if (club.hasPendingJoinRequest)
-          throw new ApiError(409, 'You already have a pending request.');
-        club.hasPendingJoinRequest = true;
-        return club;
-      }
-      club.myRole = 'MEMBER';
-      club.memberCount += 1;
-      club.rateBlockedReason = null;
-      db.myWorkspaces.push({
-        id: club.id,
-        slug: club.slug,
-        name: club.name,
-        kind: club.kind,
-        role: 'MEMBER',
-      });
-      db.members[club.id] ??= { members: [], joinRequests: [] };
-      return club;
+    () => {
+      throw new ApiError(501, 'Joining a club arrives with task-13.');
     },
   ],
 
   [
     'PUT',
     '/clubs/:slug/rating',
-    ({ params, body }): ClubDetailResponse => {
-      const club = findClub(params.slug ?? '');
-      if (club.rateBlockedReason === 'NOT_MEMBER')
-        throw new ApiError(403, 'Only members can rate this club.');
-      if (club.rateBlockedReason === 'IS_ADMIN')
-        throw new ApiError(403, 'Admins cannot rate their own club.');
-      const { stars } = parse(clubRatingCreateRequestSchema, body);
-      const sum =
-        (club.ratingAverage ?? 0) * club.ratingCount -
-        (club.myRating ?? 0) +
-        stars;
-      if (club.myRating === null) club.ratingCount += 1;
-      club.ratingAverage = sum / club.ratingCount;
-      club.myRating = stars;
-      club.score = db.bayesianScore(club.ratingCount, club.ratingAverage);
-      return club;
+    () => {
+      throw new ApiError(501, 'Rating a club arrives with task-16.');
     },
   ],
 
@@ -446,11 +375,11 @@ const routes: [string, string, Handler][] = [
     '/workspaces/:wid/join-requests/:rid',
     ({ params, body }) => {
       const workspace = requireMyWorkspace(params.wid ?? '');
-      if (workspace.role !== 'ADMIN')
-        throw new ApiError(403, 'Only admins can review join requests.');
       const list = db.members[workspace.id];
       const request = list?.joinRequests.find((r) => r.id === params.rid);
       if (!list || !request) throw new ApiError(404, 'Join request not found.');
+      if (workspace.role !== 'ADMIN')
+        throw new ApiError(403, 'Only admins can review join requests.');
       const { decision } = parse(joinRequestReviewRequestSchema, body);
       list.joinRequests = list.joinRequests.filter((r) => r.id !== request.id);
       if (decision === 'APPROVE') {
@@ -472,19 +401,6 @@ const routes: [string, string, Handler][] = [
       return {
         sessions: db.sessions.filter((s) => s.workspace.id === params.wid),
       };
-    },
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/members',
-    ({ params }) => {
-      const workspace = requireMyWorkspace(params.wid ?? '');
-      const list = db.members[workspace.id] ?? {
-        members: [],
-        joinRequests: [],
-      };
-      return workspace.role === 'ADMIN' ? list : { ...list, joinRequests: [] };
     },
   ],
 ];
