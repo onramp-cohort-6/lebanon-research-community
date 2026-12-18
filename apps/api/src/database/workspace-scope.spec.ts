@@ -1,8 +1,18 @@
-import { scopeArgs, tenantColumn } from './workspace-scope';
+import { PrismaClient, PrismaPg } from '@repo/db';
+import { loadDataModel, scopeArgs, tenantColumn } from './workspace-scope';
 
 describe('workspace scope', () => {
   const ws = '01890a5d-ac96-774b-bcce-b302099a8057';
   const other = '01890a5d-ac96-774b-bcce-b302099a8059';
+
+  beforeAll(() => {
+    // The relations come from the generated client; it never connects here
+    loadDataModel(
+      new PrismaClient({
+        adapter: new PrismaPg({ connectionString: 'postgresql://unused' }),
+      }),
+    );
+  });
 
   it('scopes every model with a workspaceId column, and Workspace by id', () => {
     expect(tenantColumn('Membership')).toBe('workspaceId');
@@ -183,6 +193,137 @@ describe('workspace scope', () => {
   it('refuses to create a workspace inside a scope', () => {
     expect(() =>
       scopeArgs('Workspace', 'create', { data: { name: 'x' } }, ws),
+    ).toThrow(/outside forWorkspace/);
+  });
+
+  it.each([
+    [
+      'Workspace',
+      'update',
+      {
+        where: {},
+        data: {
+          memberships: {
+            connect: {
+              workspaceId_userId: { workspaceId: other, userId: 'u' },
+            },
+          },
+        },
+      },
+    ],
+    [
+      'Workspace',
+      'update',
+      { where: {}, data: { auditLogs: { connect: { id: 'log' } } } },
+    ],
+    [
+      'Workspace',
+      'updateMany',
+      { data: { aiRuns: { connect: [{ id: 'run' }] } } },
+    ],
+  ])(
+    'refuses a connect from the other side, which would move another workspace row (%s %s)',
+    (model, operation, args) => {
+      expect(() => scopeArgs(model, operation, args, ws)).toThrow(
+        /is not scoped/,
+      );
+    },
+  );
+
+  it('connects a public row the scoped row points at by its own key', () => {
+    const args = {
+      where: {},
+      data: { founder: { connect: { id: 'u' } } },
+    };
+    expect(scopeArgs('Workspace', 'update', args, ws)).toEqual({
+      ...args,
+      where: { AND: [{ id: ws }] },
+    });
+  });
+
+  it.each([
+    [
+      'User',
+      'findUnique',
+      { where: { id: 'u' }, include: { memberships: true } },
+    ],
+    [
+      'User',
+      'findMany',
+      { select: { id: true, memberships: { select: { role: true } } } },
+    ],
+    ['User', 'findFirst', { include: { foundedWorkspaces: true } }],
+    ['User', 'findMany', { include: { _count: true } }],
+    ['User', 'findMany', { select: { _count: { select: { aiRuns: true } } } }],
+    [
+      'Membership',
+      'findMany',
+      { include: { user: { include: { memberships: true } } } },
+    ],
+    [
+      'User',
+      'update',
+      { where: { id: 'u' }, data: { name: 'x' }, include: { auditLogs: true } },
+    ],
+  ])(
+    'refuses a read that reaches tenant rows from a public model (%s %s)',
+    (model, operation, args) => {
+      expect(() => scopeArgs(model, operation, args, ws)).toThrow(
+        /rows of every workspace/,
+      );
+    },
+  );
+
+  it('lets a tenant row read its own relations, and public rows read public ones', () => {
+    expect(() =>
+      scopeArgs(
+        'Membership',
+        'findMany',
+        { include: { workspace: true, user: { include: { profile: true } } } },
+        ws,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      scopeArgs(
+        'Workspace',
+        'findFirst',
+        { include: { memberships: true } },
+        ws,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      scopeArgs(
+        'User',
+        'findMany',
+        {
+          select: {
+            _count: { select: { sessions: true, memberships: false } },
+          },
+        },
+        ws,
+      ),
+    ).not.toThrow();
+  });
+
+  it('accepts { set } naming the scoped workspace', () => {
+    expect(() =>
+      scopeArgs(
+        'Membership',
+        'updateMany',
+        { data: { workspaceId: { set: ws } } },
+        ws,
+      ),
+    ).not.toThrow();
+  });
+
+  it('refuses an upsert of a workspace, whose create would make a new tenant', () => {
+    expect(() =>
+      scopeArgs(
+        'Workspace',
+        'upsert',
+        { where: { id: ws }, create: { name: 'x' }, update: { name: 'x' } },
+        ws,
+      ),
     ).toThrow(/outside forWorkspace/);
   });
 
