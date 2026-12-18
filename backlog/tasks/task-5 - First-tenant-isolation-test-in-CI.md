@@ -1,11 +1,11 @@
 ---
 id: TASK-5
 title: First tenant isolation test, in CI
-status: In Progress
+status: Done
 assignee:
   - '@RaefKrayem'
 created_date: '2026-12-07T11:51:34Z'
-updated_date: '2026-12-18T18:02:01Z'
+updated_date: '2026-12-18T18:51:19Z'
 labels:
   - testing
   - backend
@@ -33,12 +33,12 @@ Pass-bar item 3: multi-tenancy with at least one test proving it. Written the da
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
 - [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
-- [ ] #8 Approved by a teammate before merge
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #8 Approved by a teammate before merge
 <!-- DOD:END -->

@@ -1,10 +1,11 @@
 ---
 id: TASK-6
 title: 'Workspaces API: create a club, my workspaces, the club directory'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T11:51:36Z'
-updated_date: '2026-12-07T13:19:38Z'
+updated_date: '2026-12-18T18:51:19Z'
 labels:
   - backend
   - frontend
