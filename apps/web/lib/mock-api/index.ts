@@ -61,6 +61,11 @@ function connect(r: (typeof db.researchers)[number]) {
 const notFoundInWorkspace = () =>
   new ApiError(404, 'This paper was not found in this workspace.');
 
+// The library runs on the real API (task-17); the fixture clubs keep their
+// fake papers so mock mode still shows a full library
+const isFixtureWorkspace = (workspaceId: string | undefined) =>
+  db.myWorkspaces.some((w) => w.id === workspaceId);
+
 function requireMyWorkspace(workspaceId: string) {
   const workspace = db.myWorkspaces.find((w) => w.id === workspaceId);
   if (!workspace) throw new ApiError(404, 'Workspace not found.');
@@ -288,7 +293,7 @@ const routes: [string, string, Handler][] = [
     'GET',
     '/workspaces/:wid/papers',
     ({ params }) => {
-      requireMyWorkspace(params.wid ?? '');
+      if (!isFixtureWorkspace(params.wid)) return NOT_MOCKED;
       const list = db.papers.filter((p) => p.workspace.id === params.wid);
       return { papers: list, total: list.length };
     },
@@ -297,7 +302,8 @@ const routes: [string, string, Handler][] = [
   [
     'POST',
     '/workspaces/:wid/papers',
-    ({ params, body }): WorkspacePaperResponse => {
+    ({ params, body }): WorkspacePaperResponse | typeof NOT_MOCKED => {
+      if (!isFixtureWorkspace(params.wid)) return NOT_MOCKED;
       const workspace = requireMyWorkspace(params.wid ?? '');
       if (workspace.role === 'MEMBER')
         throw new ApiError(403, 'Only moderators and admins can add papers.');
@@ -321,7 +327,9 @@ const routes: [string, string, Handler][] = [
         year: null,
         doi: input.source === 'DOI' ? input.identifier : null,
         arxivId: input.source === 'ARXIV' ? input.identifier : null,
-        isDraft: false,
+        isDraft: input.source === 'PDF',
+        lookupStatus: input.source === 'PDF' ? null : 'PENDING',
+        pdfUrl: null,
         index: {
           status: 'QUEUED',
           indexedChunks: 0,
@@ -342,7 +350,8 @@ const routes: [string, string, Handler][] = [
   [
     'GET',
     '/workspaces/:wid/papers/:pid/text',
-    ({ params }): PaperReaderResponse => {
+    ({ params }): PaperReaderResponse | typeof NOT_MOCKED => {
+      if (!isFixtureWorkspace(params.wid)) return NOT_MOCKED;
       const paper = findPaper(params.wid ?? '', params.pid ?? '');
       const text =
         paper.id === db.id(301) ? db.attentionText : db.genericText(paper);

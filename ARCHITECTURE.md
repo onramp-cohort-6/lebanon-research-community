@@ -34,6 +34,17 @@ Two researchers connect when one asks and the other accepts (task-11). All route
 
 Everything private lives under `/workspaces/:workspaceId/...` (task-4). The global `WorkspaceGuard` checks the caller's membership on every such route and answers a non-member 404, the same as for a workspace that does not exist, so a private club's existence is not revealed; `@WorkspaceRole()` answers a member below the required role 403. Services read and write tenant tables only through `prisma.forWorkspace(...)`, which filters every query to the workspace and sets `app.workspace_id` for row-level security (pattern: `AGENTS.md`, "Tenancy and permissions"). `GET /workspaces/:workspaceId` returns the caller's `WorkspaceSummaryResponse` (id, slug, name, kind, their role), and `GET /workspaces/:workspaceId/members` the `MemberListResponse`, admins first; its join requests stay empty until task-13 and task-15. `test/workspace-isolation.e2e-spec.ts` proves both in CI: a member of one club gets 404 for another, and a list never carries another club's rows (task-5).
 
+## Club library
+
+Each workspace keeps its own library (task-17, PROJECT_CONTEXT.md 4.5). `Paper` is the public catalog entry, one row per DOI or arXiv id (DOIs lower-cased, arXiv ids without their version) shared by every workspace that adds it; `WorkspacePaper` is a workspace's private copy, and a PDF with no identifier is a private draft (no `Paper`). Any member reads the library; only a MODERATOR or ADMIN adds or removes.
+
+- `GET /workspaces/:workspaceId/papers`: `WorkspacePaperListResponse`, newest first.
+- `POST /workspaces/:workspaceId/papers`: `PaperAddRequest` (DOI, arXiv id, or an uploaded PDF's `fileId`), returns the new `WorkspacePaperResponse` at once (201). A published paper starts with its identifier as its title and `lookupStatus` `PENDING`; the `paper-lookup` queue fills it from Crossref or arXiv (`FOUND`, `NOT_FOUND`, or `FAILED` after three tries). Every copy queues a `paper-index` job carrying `workspaceId`, a stub until task-20. The same paper twice in one library: 409.
+- `GET /workspaces/:workspaceId/papers/:paperId/text`: `PaperReaderResponse`; the abstract now, the extracted sections with task-20.
+- `DELETE /workspaces/:workspaceId/papers/:paperId`: 204; a draft's PDF is deleted with it.
+
+A paper PDF is uploaded with `purpose: PAPER_PDF` and its `workspaceId` (`POST /files/uploads`, moderators and admins only) and opens only for that workspace's members.
+
 ## Files
 
 Avatars, post attachments and paper PDFs live in one private S3-compatible bucket (RustFS locally, Cloudflare R2 in production), with one `stored_file` row per object. Browsers upload straight to a signed PUT URL and the API never handles the bytes; the API then checks the object's size and first bytes before marking it READY. Reads go through `GET /files/:id/content`, which checks access and redirects to a signed link. An hourly BullMQ job deletes abandoned uploads. Full flow and rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §11.
