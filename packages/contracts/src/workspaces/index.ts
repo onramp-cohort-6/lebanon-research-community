@@ -5,6 +5,7 @@ export * from './workspace-summary.response';
 export * from './workspace-list.response';
 export * from './club-card.response';
 export * from './club-list.request';
+export * from './club-create.request';
 export * from './club-list.response';
 export * from './club-detail.response';
 export * from './club-session.response';

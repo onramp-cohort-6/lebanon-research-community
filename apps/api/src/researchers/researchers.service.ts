@@ -90,9 +90,15 @@ export class ResearchersService {
     if (!user) throw new NotFoundException('Researcher not found');
 
     const [summary] = await this.summaries([id]);
-    const [achievements, connection] = await Promise.all([
+    const [achievements, connection, memberships] = await Promise.all([
       this.achievements.listPublic(id),
       this.connectionBetween(viewerId, id),
+      // Directory information only (task-6): which clubs, never what is in them
+      this.prisma.membership.findMany({
+        where: { userId: id },
+        select: { workspace: { select: { id: true, slug: true, name: true } } },
+        orderBy: { joinedAt: 'asc' },
+      }),
     ]);
     this.logger.log(`profile ${id} read by ${viewerId}`);
     return {
@@ -107,7 +113,7 @@ export class ResearchersService {
         isPrimary: a.isPrimary,
       })),
       achievements,
-      clubs: [], // task-10: directory information about the person's clubs
+      clubs: memberships.map((m) => m.workspace),
       ...connection,
     };
   }

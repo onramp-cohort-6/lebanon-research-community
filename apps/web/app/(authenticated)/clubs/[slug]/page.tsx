@@ -311,15 +311,19 @@ export default function ClubPage({
           </div>
 
           <p className="text-sm text-gray-600">
-            Founded by{' '}
-            <Link
-              href={`/community/${club.founder.id}`}
-              className="font-medium text-cedar-700 hover:underline"
-            >
-              {club.founder.name}
-            </Link>
-            . The paper library, notes and AI reading help are private to
-            members.
+            {club.founder && (
+              <>
+                Founded by{' '}
+                <Link
+                  href={`/community/${club.founder.id}`}
+                  className="font-medium text-cedar-700 hover:underline"
+                >
+                  {club.founder.name}
+                </Link>
+                .{' '}
+              </>
+            )}
+            The paper library, notes and AI reading help are private to members.
           </p>
         </div>
 
