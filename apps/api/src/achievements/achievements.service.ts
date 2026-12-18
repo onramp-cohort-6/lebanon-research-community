@@ -182,6 +182,19 @@ export class AchievementsService {
     );
   }
 
+  /**
+   * The entries shown on a public profile: everything but a rejection, whose
+   * reason stays between the owner and the institution. Newest year first.
+   */
+  async listPublic(userId: string): Promise<AchievementResponse[]> {
+    const rows = await this.prisma.achievement.findMany({
+      where: { userId, status: { not: 'REJECTED' } },
+      select: achievementSelect,
+      orderBy: [{ year: 'desc' }, { createdAt: 'desc' }],
+    });
+    return rows.map(toResponse);
+  }
+
   // ---------------------------------------------------------------- admins
 
   async queue(
