@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-18T09:01:41Z'
-updated_date: '2026-12-18T09:01:54Z'
+updated_date: '2026-12-18T09:18:54Z'
 labels:
   - process
 milestone: m-1
@@ -21,7 +21,7 @@ ordinal: 64000
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
