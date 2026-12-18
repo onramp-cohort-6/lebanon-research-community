@@ -1,10 +1,11 @@
 ---
 id: TASK-7
 title: AI provider and pgvector switched on
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T11:51:37Z'
-updated_date: '2026-12-07T13:19:38Z'
+updated_date: '2026-12-14T09:11:02Z'
 labels:
   - ai
   - infra
@@ -24,10 +25,10 @@ Guide (AI engineering): provider chosen and documented, AI client configured, ke
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A migration enables the vector extension
+- [x] #1 A migration enables the vector extension
 - [ ] #2 One AI client in apps/api with an embed call and a streaming chat call; the key is validated in src/config/env.ts and listed in .env.example and turbo.json
 - [ ] #3 Tests use a fake provider; no test calls the real API
-- [ ] #4 A spend cap is set on the provider account
+- [x] #4 A spend cap is set on the provider account
 - [ ] #5 ARCHITECTURE.md names the provider and models, and why
 - [ ] #6 The embedding model and its dimension are chosen now, since the dimension is part of the column type; PaperChunk records embeddingModel (docs/schema-review.md section 8)
 - [ ] #7 The AiRun table: every model call writes one row (feature, user, workspace, model, prompt version, tokens, cost, latency, status), never the prompt or the response (DATABASE_DESIGN.md sections 1 and 2) (test)
