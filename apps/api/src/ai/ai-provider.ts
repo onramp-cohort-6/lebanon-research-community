@@ -1,0 +1,56 @@
+// The one interface every model call goes through. The Gemini provider is
+// used when GEMINI_API_KEY is set; the fake one otherwise (tests, and
+// laptops without a key). Features never import a provider directly: they
+// call AiService, which meters every call in ai_run.
+
+export type AiRunStatusName = 'OK' | 'ERROR' | 'RATE_LIMITED' | 'REFUSED';
+
+export interface ChatMessage {
+  role: 'user' | 'model';
+  text: string;
+}
+
+export interface ChatRequest {
+  system: string;
+  messages: ChatMessage[];
+}
+
+/** Token counts the provider reports; estimated when it reports none. */
+export interface Usage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface EmbedResult {
+  vectors: number[][];
+  usage: Usage;
+}
+
+/** One piece of a streamed answer; the last event carries the usage. */
+export type ChatEvent =
+  { type: 'text'; text: string } | { type: 'done'; usage: Usage };
+
+export interface AiProvider {
+  readonly name: 'gemini' | 'fake';
+  embed(texts: string[], kind: 'document' | 'query'): Promise<EmbedResult>;
+  streamChat(request: ChatRequest): AsyncIterable<ChatEvent>;
+}
+
+/** A provider failure, already sorted into the ai_run status it records. */
+export class AiProviderError extends Error {
+  constructor(
+    readonly status: Exclude<AiRunStatusName, 'OK'>,
+    message: string,
+    readonly cause?: unknown,
+    // Billable work done before the failure (embedding batches that succeeded)
+    readonly partialUsage?: Usage,
+  ) {
+    super(message);
+    this.name = 'AiProviderError';
+  }
+}
+
+/** About four characters a token: used only when the provider sends no count. */
+export function estimateTokens(text: string): number {
+  return Math.ceil(text.length / 4);
+}

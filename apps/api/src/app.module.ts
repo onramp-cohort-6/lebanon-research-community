@@ -10,6 +10,7 @@ import { UsersModule } from './users/users.module';
 import { StorageModule } from './storage/storage.module';
 import { FilesModule } from './files/files.module';
 import { DatabaseModule } from './database/database.module';
+import { AiModule } from './ai/ai.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -27,6 +28,7 @@ import { validateEnv } from './config/env';
     UsersModule,
     StorageModule,
     FilesModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],

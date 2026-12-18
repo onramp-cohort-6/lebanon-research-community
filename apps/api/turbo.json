@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "dev": {
+      "env": ["$TURBO_EXTENDS$", "GEMINI_API_KEY"]
+    },
+    "test:e2e": {
+      "env": ["$TURBO_EXTENDS$", "GEMINI_API_KEY"]
+    }
+  }
+}
