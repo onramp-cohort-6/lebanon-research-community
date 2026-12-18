@@ -25,22 +25,22 @@ This file is the shared context for the project. Give it to a teammate, a review
 
 ## 2. Core concepts (glossary)
 
-| Term                   | Meaning                                                                                                                                                       |
-| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Workspace**          | The tenant. It has a `kind`: `CLUB`, `LAB` or `PERSONAL`. Every private thing (papers, notes, AI output, ratings, sessions) belongs to exactly one workspace. |
-| **Club**               | A workspace with `kind = CLUB`. Any user can create one. Example: _Beirut AI Paper Reading Club_.                                                             |
-| **Lab**                | A workspace with `kind = LAB`. It must belong to an Organization and may belong to one of its units. Example: _AUB AI & Data Science Lab_.                    |
-| **Personal workspace** | Each user has exactly one, for their own library and notes.                                                                                                   |
-| **Organization**       | A university, company, research center, NGO or government body. It is public and is **not** a tenant.                                                         |
-| **Organization unit**  | A faculty, department or division inside an Organization. Units can nest.                                                                                     |
-| **Organization admin** | A user who can verify achievements and post for an Organization (or for one of its units).                                                                    |
-| **Membership**         | A user's role in a workspace: `ADMIN`, `MODERATOR` or `MEMBER`. One user can hold memberships in many workspaces.                                             |
-| **Join policy**        | How people get into a workspace: `OPEN` (join at once), `APPROVAL_REQUIRED` (join request, then an admin decides) or `INVITE_ONLY` (invitation).              |
-| **Paper**              | Catalog metadata (title, authors, DOI and so on). It is either **public** or a **private draft** owned by one workspace.                                      |
-| **Workspace paper**    | One workspace's private copy of a paper. It holds the file, the full text, the AI index status and everything members add to it.                              |
-| **Paper chunk**        | A passage of a workspace paper together with its vector embedding. Semantic search and question answering run over chunks.                                    |
-| **Achievement**        | A publication, grant, award, patent, conference talk or dataset. It is self-reported until an admin of the named organization verifies or rejects it.         |
-| **Topic / subtopic**   | A two-level tag tree. Profiles, clubs and papers are tagged with subtopics, which drive filters and recommendations.                                          |
+| Term                   | Meaning                                                                                                                                               |
+| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Workspace**          | The tenant. It has a `kind`: `CLUB` or `LAB`. Every private thing (papers, notes, AI output, ratings, sessions) belongs to exactly one workspace.     |
+| **Club**               | A workspace with `kind = CLUB`. Any user can create one. Example: _Beirut AI Paper Reading Club_.                                                     |
+| **Lab**                | A workspace with `kind = LAB`. It must belong to an Organization and may belong to one of its units. Example: _AUB AI & Data Science Lab_.            |
+| **Reading list**       | A user's own ordered list of papers, not a workspace. Each user has one default list. (There is no personal workspace: task-63.)                      |
+| **Organization**       | A university, company, research center, NGO or government body. It is public and is **not** a tenant.                                                 |
+| **Organization unit**  | A faculty, department or division inside an Organization. Units can nest.                                                                             |
+| **Organization admin** | A user who can verify achievements and post for an Organization (or for one of its units).                                                            |
+| **Membership**         | A user's role in a workspace: `ADMIN`, `MODERATOR` or `MEMBER`. One user can hold memberships in many workspaces.                                     |
+| **Join policy**        | How people get into a workspace: `OPEN` (join at once), `APPROVAL_REQUIRED` (join request, then an admin decides) or `INVITE_ONLY` (invitation).      |
+| **Paper**              | Catalog metadata (title, authors, DOI and so on). It is either **public** or a **private draft** owned by one workspace.                              |
+| **Workspace paper**    | One workspace's private copy of a paper. It holds the file, the full text, the AI index status and everything members add to it.                      |
+| **Paper chunk**        | A passage of a workspace paper together with its vector embedding. Semantic search and question answering run over chunks.                            |
+| **Achievement**        | A publication, grant, award, patent, conference talk or dataset. It is self-reported until an admin of the named organization verifies or rejects it. |
+| **Topic / subtopic**   | A two-level tag tree. Profiles, clubs and papers are tagged with subtopics, which drive filters and recommendations.                                  |
 
 ---
 
@@ -136,15 +136,9 @@ Inside a workspace, a member opens a paper and picks a mode. Answers stream to t
 - Users can mark a suggestion "not interested" or add it to their library, and that feedback is stored.
 - **Recommendations never use private papers or notes from workspaces the user is not in.**
 
-### 4.9 AI tools over MCP (stretch)
+### 4.9 AI tools over MCP (cut)
 
-CedarScholar runs an **MCP server**, so a user's own AI assistant or code editor (for example Claude Desktop or VS Code) can work with their library.
-
-- Clients sign in with OAuth. No password or API key is pasted into the assistant.
-- **Tools:** `search_papers`, `read_paper`, `analyze_pdf`, `explore_codebase` (the public code repository linked to a paper), `find_authors` and `read_notes` only read data. `manage_library` writes, and can require the user's approval before each change.
-- **Each user decides:** which tools are switched on, which workspaces assistants can see, and which clients are connected (any client can be revoked).
-- **A lab admin can block external AI tools for the whole workspace.**
-- Every tool call is checked against the user's role and recorded in the audit log. Limit: 60 calls per minute per client.
+Cut from scope on 2026-12-13 (task-63), after Chris's ERD audit: four tables and an OAuth flow for a feature the proposal does not need. If it comes back, it is a new task with its own migration (the `McpClient`, `McpToken`, `McpToolSetting` and `McpWorkspaceGrant` tables and a workspace block switch).
 
 ### 4.10 States the UI must handle
 
@@ -152,7 +146,7 @@ The UI has to cover these states:
 
 - **Empty:** an empty library, a search with no close matches, and a feed where nothing matches the filters.
 - **Loading:** directory skeletons and AI answers as they stream in.
-- **Errors:** the AI rate limit, AI failures (a failed try does not count toward the limit) and an expired MCP sign-in.
+- **Errors:** the AI rate limit, AI failures (a failed try does not count toward the limit).
 - **Blocked actions:** a non-member trying to rate, an admin rating their own club, and opening a paper from another workspace ("not found in this workspace").
 
 Every message says what happened and what to do next.
@@ -187,7 +181,7 @@ PostgreSQL with pgvector, modelled in Prisma (3NF). There are **42 tables in 7 d
 | Papers                           | `Paper`, `PaperAuthor`, `WorkspacePaper`, `PaperChunk` (vector), `Collection`, `CollectionPaper`, `PaperRating`, `PaperNote`             |
 | AI                               | `PaperSummary` (cache), `PaperChat`, `ChatMessage`, `ChatCitation`                                                                       |
 | Community content                | `Achievement`, `Post`, `PostComment`, `PostReaction`, `SavedPost`, `RecommendationFeedback`                                              |
-| MCP and operations               | `McpClient`, `McpToolSetting`, `McpWorkspaceGrant`, `Notification`, `AuditLog`                                                           |
+| Operations                       | `Notification`, `AuditLog`                                                                                                               |
 
 ```mermaid
 erDiagram
@@ -226,7 +220,6 @@ erDiagram
   - An HNSW (cosine) index on `embedding`, always queried with `workspace_id`.
 - **Workspace**
   - `CHECK kind = 'LAB' ⇒ organization_id IS NOT NULL`.
-  - One `PERSONAL` workspace per user.
 - **Affiliation:** a partial unique index allows one primary affiliation per user.
 - **Notification:** `UNIQUE(idempotency_key)`, so re-running a job does not notify twice.
 
@@ -241,7 +234,7 @@ erDiagram
 - **`club_ranking`:** a materialized view of the Bayesian scores, refreshed when ratings change.
 - **`institution_leaderboard`:** a materialized view, refreshed nightly.
 
-**Redis** holds the BullMQ queues and the AI and MCP rate limits.
+**Redis** holds the BullMQ queues and the AI rate limits.
 
 ---
 
@@ -249,12 +242,12 @@ erDiagram
 
 The repository is built on the course starter kit: a Turborepo monorepo. Read `README.md` for setup and `AGENTS.md` for coding rules. **`AGENTS.md` wins on code conventions.**
 
-| Path                 | Tech                                                           | CedarScholar responsibility                                                                                                                                                                                                                                                                                                                                                          |
-| :------------------- | :------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`           | NestJS 11 (port 3001), Zod validation, BullMQ                  | One feature folder per module (`<feature>.controller/service/module.ts`): workspaces, memberships and join requests, papers, AI (with SSE endpoints), community, achievements, ratings, and the MCP server. BullMQ processors handle the `paper-embeddings` pipeline (extract, chunk, embed, store) and idempotent notifications. Jobs retry and failures go to a dead-letter queue. |
-| `apps/web`           | Next.js 16 (App Router), React 19, Tailwind v4, shadcn/ui, SWR | Every screen from the design. Protected pages live under `app/(authenticated)/`, with one SWR hook per resource.                                                                                                                                                                                                                                                                     |
-| `packages/database`  | Prisma 7, PostgreSQL 18 (`@repo/db`)                           | The schema in section 6, migrations, RLS policies, the pgvector extension and seeders.                                                                                                                                                                                                                                                                                               |
-| `packages/contracts` | Zod (`@repo/contracts`)                                        | Every request and response shape, shared by api and web.                                                                                                                                                                                                                                                                                                                             |
+| Path                 | Tech                                                           | CedarScholar responsibility                                                                                                                                                                                                                                                                                                                                      |
+| :------------------- | :------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`           | NestJS 11 (port 3001), Zod validation, BullMQ                  | One feature folder per module (`<feature>.controller/service/module.ts`): workspaces, memberships and join requests, papers, AI (with SSE endpoints), community, achievements, ratings. BullMQ processors handle the `paper-embeddings` pipeline (extract, chunk, embed, store) and idempotent notifications. Jobs retry and failures go to a dead-letter queue. |
+| `apps/web`           | Next.js 16 (App Router), React 19, Tailwind v4, shadcn/ui, SWR | Every screen from the design. Protected pages live under `app/(authenticated)/`, with one SWR hook per resource.                                                                                                                                                                                                                                                 |
+| `packages/database`  | Prisma 7, PostgreSQL 18 (`@repo/db`)                           | The schema in section 6, migrations, RLS policies, the pgvector extension and seeders.                                                                                                                                                                                                                                                                           |
+| `packages/contracts` | Zod (`@repo/contracts`)                                        | Every request and response shape, shared by api and web.                                                                                                                                                                                                                                                                                                         |
 
 **Infrastructure:** Docker runs Postgres (:5433), Redis (:6380) and Mailpit (:8025). The AI provider sits behind a client wrapper.
 
@@ -285,7 +278,7 @@ The starter's tenant is `Organization`. Each `User` has one `organizationId` and
    - Join rules for each policy, including that a user cannot have two pending requests.
    - Only the named organization's admin can verify an achievement.
    - Connections cannot be made to yourself or requested in both directions.
-3. **Isolation proof:** a member of workspace A cannot reach workspace B's papers, summaries, notes, chats or semantic search results, through the API or through MCP.
+3. **Isolation proof:** a member of workspace A cannot reach workspace B's papers, summaries, notes, chats or semantic search results, through the API.
 4. **Auth:** the magic-link flow (single use, expiry), session cookie expiry and logout, and that protected routes reject anonymous calls.
 
 ---
@@ -304,7 +297,7 @@ The starter's tenant is `Organization`. Each `User` has one `organizationId` and
 
 - **Core** is needed for the minimum bar.
 - **W4** is the RAG chat (`PaperChat`, `ChatMessage`, `ChatCitation`).
-- **Stretch** is the feed, posts, recommendations, MCP and session RSVP. These appear in the screens but are built only if time allows.
+- **Stretch** is the feed, posts, recommendations and session RSVP. These appear in the screens but are built only if time allows. MCP is cut (4.9).
 
 **Demo script (5 minutes):**
 
@@ -331,14 +324,14 @@ The starter's tenant is `Organization`. Each `User` has one `organizationId` and
 
 `idea.txt` is the first draft. The current design changes it in these ways:
 
-| `idea.txt`                                                             | Current design                                                                                                                         | Why                                                                                                                |
-| :--------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
-| `Tenant` with kinds `INSTITUTION`, `LAB`, `CLUB`                       | `Workspace` with kinds `CLUB`, `LAB`, `PERSONAL`. Institutions are public `Organization`s with faculties and departments, not tenants. | Institutions are public identities that verify achievements. Their private research happens in labs.               |
-| Roles `ADMIN`, `RESEARCHER`, `MEMBER`                                  | `ADMIN`, `MODERATOR`, `MEMBER`                                                                                                         | "Researcher" is a kind of person, not a permission level.                                                          |
-| Achievement status `SELF_REPORTED`, `INSTITUTION_VERIFIED`, `REJECTED` | `SELF_REPORTED`, `PENDING`, `VERIFIED`, `REJECTED`, verified by an `OrganizationAdmin`                                                 | It adds an explicit review queue and says who may verify.                                                          |
-| One `WorkspacePaper` table                                             | `Paper` (catalog) + `WorkspacePaper` (private copy) + `PaperAuthor`                                                                    | The same paper can be in many clubs without duplicating its metadata.                                              |
-| Three AI modes plus Q&A                                                | Adds **Gaps & limits**, a cached summary per mode and prompt version, and stored chats with citations                                  | Repeat views cost nothing, and answers can be traced to their sources.                                             |
-| No topics, invitations, collections, feed or MCP                       | Topics and subtopics, invitations, collections, feed and posts, recommendations, MCP tools                                             | These are needed by the screens and the `INVITE_ONLY` policy. The feed, recommendations and MCP are stretch goals. |
+| `idea.txt`                                                             | Current design                                                                                                             | Why                                                                                                                             |
+| :--------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| `Tenant` with kinds `INSTITUTION`, `LAB`, `CLUB`                       | `Workspace` with kinds `CLUB`, `LAB`. Institutions are public `Organization`s with faculties and departments, not tenants. | Institutions are public identities that verify achievements. Their private research happens in labs.                            |
+| Roles `ADMIN`, `RESEARCHER`, `MEMBER`                                  | `ADMIN`, `MODERATOR`, `MEMBER`                                                                                             | "Researcher" is a kind of person, not a permission level.                                                                       |
+| Achievement status `SELF_REPORTED`, `INSTITUTION_VERIFIED`, `REJECTED` | `SELF_REPORTED`, `PENDING`, `VERIFIED`, `REJECTED`, verified by an `OrganizationAdmin`                                     | It adds an explicit review queue and says who may verify.                                                                       |
+| One `WorkspacePaper` table                                             | `Paper` (catalog) + `WorkspacePaper` (private copy) + `PaperAuthor`                                                        | The same paper can be in many clubs without duplicating its metadata.                                                           |
+| Three AI modes plus Q&A                                                | Adds **Gaps & limits**, a cached summary per mode and prompt version, and stored chats with citations                      | Repeat views cost nothing, and answers can be traced to their sources.                                                          |
+| No topics, invitations, collections, feed or MCP                       | Topics and subtopics, invitations, collections, feed and posts, recommendations                                            | These are needed by the screens and the `INVITE_ONLY` policy. The feed and recommendations are stretch goals; MCP is cut (4.9). |
 
 ---
 

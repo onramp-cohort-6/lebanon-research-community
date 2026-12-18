@@ -66,7 +66,7 @@ Rules for it: whoever has the most hours this week takes task-3 first; a PR on t
 ## Scope
 
 - **Core** (needed for the bar and the demo): Sprints 1 to 4.
-- **Stretch** (taken only when no Core task is ready): feed and posts, recommendations, MCP (four steps, task-43 and task-56 to task-58), session RSVP, nested units and unit admins, links between organizations, labs created by organization admins, AI on public papers, the AI extras in the screens, retention jobs, deployment, OpenAPI. The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
+- **Stretch** (taken only when no Core task is ready): feed and posts, recommendations, session RSVP, nested units and unit admins, links between organizations, labs created by organization admins, AI on public papers, the AI extras in the screens, retention jobs, deployment, OpenAPI. MCP is cut (task-63, after Chris's ERD audit). The screens already show some of these, so task-2 asks Moustafa to approve descoping them now, while he has offered.
 
 ## Coverage check (Dec 7)
 
@@ -104,13 +104,13 @@ What the screens lack, so a task builds it: a create-club form (task-6), an invi
 | From | What it adds | Task |
 | :-- | :-- | :-- |
 | Spec §6, §7; schema review (week 4) | Notifications are Core, with an idempotency key | task-52 (moved from Stretch) |
-| Spec §3, §5, §6 | Only moderators and admins manage papers; a lab needs an organization; one personal workspace each; RLS checks membership; the isolation suite also covers ratings and sessions | task-17, task-3, task-26, task-23 |
+| Spec §3, §5, §6 | Only moderators and admins manage papers; a lab needs an organization; no personal workspace (task-63); RLS checks membership; the isolation suite also covers ratings and sessions | task-17, task-3, task-26, task-23 |
 | Schema review §1 | RLS does nothing while the app connects as the table owner: a `cedar_app` role, `FORCE ROW LEVEL SECURITY`, tests run as that role; one `forWorkspace` Prisma extension | task-26, task-4 |
 | Schema review §3, §5 to §10 | `workspaceId` on derived tables; Connection pair columns; ranking counters; exact search for one paper; the embedding model picked in week 1; one model call when ten members open a new paper; DOI and arXiv dedupe | task-4, task-11, task-16, task-27, task-7, task-22, task-17 |
 | Database design §1, §2, §4 | `AiRun` on every model call; `AuditLog` on every verification decision; the queue oldest first with who decided; the club's monthly AI quota | task-7, task-12, task-28 |
 | Database design §5, screenshots | The `/privacy` page's promises match the code, signed off by all three | task-38 |
 | Database design §8 | Unit endpoints and the unit admin rule; links between organizations | task-45, task-60 |
-| Database design §9 | The MCP plan, split by its build order: sign-in and settings page, workspace grants and the admin block, the other tools, `manage_library` | task-43, task-56, task-57, task-58 |
+| Database design §9 | The MCP plan, split by its build order: sign-in and settings page, workspace grants and the admin block, the other tools, `manage_library` | cut 2026-12-13 (task-63): task-43, task-56, task-57, task-58 archived |
 | Database design §10 | Keyset pagination and EXPLAIN plans for new indexes (How we work); feed query and CHECK constraints; retention jobs | doc-1, task-41, task-61 |
 | Database design §11 | A paper's PDF is readable only by its workspace's members; post attachments | task-17, task-59 |
 | Decision Log | Reading lists are personal with one default; the verification queue's history | task-33, task-12 |
