@@ -1,5 +1,5 @@
 {
-  "name": "bootcamp-starter",
+  "name": "cedarscholar",
   "private": true,
   "scripts": {
     "setup": "node scripts/setup.mjs",
