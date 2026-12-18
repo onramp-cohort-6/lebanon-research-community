@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -14,6 +15,9 @@ import type {
   AchievementStatus,
   AchievementType,
   AchievementUpdateRequest,
+  VerificationItemResponse,
+  VerificationQueueRequest,
+  VerificationQueueResponse,
 } from '@repo/contracts';
 import { nextStatus } from './achievement-status';
 
@@ -40,6 +44,30 @@ const achievementSelect = {
 type AchievementRow = Prisma.AchievementGetPayload<{
   select: typeof achievementSelect;
 }>;
+
+const queueSelect = {
+  ...achievementSelect,
+  reviewedBy: { select: { id: true, name: true } },
+  user: {
+    select: {
+      id: true,
+      name: true,
+      profile: { select: { headline: true } },
+      affiliations: {
+        select: {
+          organizationId: true,
+          isPrimary: true,
+          organization: { select: refSelect },
+        },
+      },
+    },
+  },
+} satisfies Prisma.AchievementSelect;
+
+type QueueRow = Prisma.AchievementGetPayload<{ select: typeof queueSelect }>;
+
+// The queue shows at most this many entries per status; it has no paging yet
+const QUEUE_LIMIT = 100;
 
 @Injectable()
 export class AchievementsService {
@@ -153,6 +181,99 @@ export class AchievementsService {
     );
   }
 
+  // ---------------------------------------------------------------- admins
+
+  async queue(
+    adminId: string,
+    query: VerificationQueueRequest,
+  ): Promise<VerificationQueueResponse> {
+    const scopes = await this.prisma.organizationAdmin.findMany({
+      where: { userId: adminId, organization: { status: 'ACTIVE' } },
+      select: {
+        organizationId: true,
+        unitId: true,
+        organization: { select: refSelect },
+      },
+      orderBy: { organization: { name: 'asc' } },
+    });
+    const first = scopes[0];
+    if (!first) {
+      throw new ForbiddenException('Only institution admins have a queue');
+    }
+    const institutions = uniqueBy(
+      scopes.map((s) => s.organization),
+      (o) => o.id,
+    );
+    const organizationId = query.institutionId ?? first.organizationId;
+    const mine = scopes.filter((s) => s.organizationId === organizationId);
+    if (mine.length === 0) {
+      throw new ForbiddenException('You are not an admin of that institution');
+    }
+
+    // An organization-wide admin sees every entry asked of the organization;
+    // a unit admin only the entries asked of their own units (task-12, 4A)
+    const wholeOrganization = mine.some((s) => s.unitId === null);
+    const scope: Prisma.AchievementWhereInput = wholeOrganization
+      ? { organizationId }
+      : {
+          organizationId,
+          unitId: { in: mine.map((s) => s.unitId as string) },
+        };
+    const status = query.status ?? 'PENDING';
+    const q = query.q?.trim();
+    // The type and text filters narrow the tab counts too, so each tab's
+    // number matches the rows it lists
+    const filters: Prisma.AchievementWhereInput = {
+      ...scope,
+      ...(query.type ? { type: query.type } : {}),
+      ...(q
+        ? {
+            OR: [
+              { title: { contains: q, mode: 'insensitive' } },
+              { user: { name: { contains: q, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
+    const where: Prisma.AchievementWhereInput = { ...filters, status };
+
+    const [rows, grouped] = await Promise.all([
+      this.prisma.achievement.findMany({
+        where,
+        select: queueSelect,
+        // Waiting entries oldest first; decisions newest first (the history)
+        orderBy:
+          status === 'PENDING'
+            ? [{ submittedAt: 'asc' }, { id: 'asc' }]
+            : [{ reviewedAt: 'desc' }, { id: 'desc' }],
+        take: QUEUE_LIMIT,
+      }),
+      this.prisma.achievement.groupBy({
+        by: ['status'],
+        where: {
+          ...filters,
+          status: { in: ['PENDING', 'VERIFIED', 'REJECTED'] },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    const count = (s: string) =>
+      grouped.find((g) => g.status === s)?._count._all ?? 0;
+
+    this.logger.log(
+      `queue for ${adminId}: organization ${organizationId} (${wholeOrganization ? 'whole' : `${mine.length} unit(s)`}), ${status}, ${rows.length} entries`,
+    );
+    return {
+      items: rows.map((r) => toQueueItem(r, organizationId)),
+      counts: {
+        pending: count('PENDING'),
+        verified: count('VERIFIED'),
+        rejected: count('REJECTED'),
+      },
+      institutions,
+    };
+  }
+
   // ---------------------------------------------------------------- helpers
 
   // Writes only if the entry still has the status, institution and unit the
@@ -252,4 +373,31 @@ function toResponse(r: AchievementRow): AchievementResponse {
     rejectionReason: r.rejectionReason,
     owner: { id: r.user.id, name: r.user.name },
   };
+}
+
+function toQueueItem(
+  r: QueueRow,
+  organizationId: string,
+): VerificationItemResponse {
+  const primary = r.user.affiliations.find((a) => a.isPrimary);
+  return {
+    ...toResponse(r),
+    owner: {
+      id: r.user.id,
+      name: r.user.name,
+      headline: r.user.profile?.headline ?? '',
+      primaryAffiliation: primary?.organization ?? null,
+    },
+    affiliationMatches: r.user.affiliations.some(
+      (a) => a.organizationId === organizationId,
+    ),
+    submittedAt: (r.submittedAt ?? r.reviewedAt ?? new Date(0)).toISOString(),
+    reviewedAt: r.reviewedAt?.toISOString() ?? null,
+    reviewedBy: r.reviewedBy,
+  };
+}
+
+function uniqueBy<T>(items: T[], key: (t: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter((t) => !seen.has(key(t)) && seen.add(key(t)));
 }

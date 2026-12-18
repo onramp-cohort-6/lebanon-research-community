@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { AchievementsService } from './achievements.service';
 import { CurrentUser } from '../auth/decorators';
@@ -15,14 +16,17 @@ import { ZodValidationPipe } from '../common/pipes';
 import {
   achievementCreateRequestSchema,
   achievementUpdateRequestSchema,
+  verificationQueueRequestSchema,
   type AchievementCreateRequest,
   type AchievementListResponse,
   type AchievementResponse,
   type AchievementUpdateRequest,
+  type VerificationQueueRequest,
+  type VerificationQueueResponse,
 } from '@repo/contracts';
 
-// The achievement ledger, kept by its owner, who asks the named institution
-// to verify an entry. PROJECT_CONTEXT.md 4.2; the moves are in achievement-status.ts.
+// The achievement ledger (the owner) and its verification (institution
+// admins). PROJECT_CONTEXT.md 4.2; the moves are in achievement-status.ts.
 @Controller('achievements')
 export class AchievementsController {
   constructor(private readonly achievements: AchievementsService) {}
@@ -32,6 +36,15 @@ export class AchievementsController {
     @CurrentUser('id') userId: string,
   ): Promise<AchievementListResponse> {
     return this.achievements.listMine(userId);
+  }
+
+  @Get('verification-queue')
+  queue(
+    @CurrentUser('id') userId: string,
+    @Query(new ZodValidationPipe(verificationQueueRequestSchema))
+    query: VerificationQueueRequest,
+  ): Promise<VerificationQueueResponse> {
+    return this.achievements.queue(userId, query);
   }
 
   @Post()
