@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   workspaceKindSchema,
   type MemberListResponse,
+  type WorkspaceListResponse,
   type WorkspaceSummaryResponse,
 } from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
@@ -12,6 +13,29 @@ import { PrismaService } from '../database/prisma.service';
 @Injectable()
 export class WorkspacesService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * The caller's clubs and labs with their role in each (the switcher). Read
+   * by their own userId across workspaces, the one cross-workspace read of
+   * memberships AGENTS.md allows.
+   */
+  async mine(userId: string): Promise<WorkspaceListResponse> {
+    const rows = await this.prisma.membership.findMany({
+      where: { userId },
+      select: {
+        role: true,
+        workspace: { select: { id: true, slug: true, name: true, kind: true } },
+      },
+      orderBy: { workspace: { name: 'asc' } },
+    });
+    return {
+      workspaces: rows.map(({ role, workspace }) => ({
+        ...workspace,
+        kind: workspaceKindSchema.parse(workspace.kind),
+        role,
+      })),
+    };
+  }
 
   /** The workspace the caller is in, with their role (the switcher entry). */
   async summary(scope: WorkspaceScope): Promise<WorkspaceSummaryResponse> {
