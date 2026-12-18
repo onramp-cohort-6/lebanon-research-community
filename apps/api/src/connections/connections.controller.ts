@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -9,8 +10,10 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  connectionAnswerRequestSchema,
   connectionPageRequestSchema,
   connectionRequestListRequestSchema,
+  type ConnectionAnswerRequest,
   type ConnectionListResponse,
   type ConnectionPageRequest,
   type ConnectionRequestListRequest,
@@ -44,8 +47,10 @@ export class ConnectionsController {
   accept(
     @CurrentUser('id') me: string,
     @Param('id', Person()) id: string,
+    @Body(new ZodValidationPipe(connectionAnswerRequestSchema))
+    body: ConnectionAnswerRequest,
   ): Promise<ConnectionStateResponse> {
-    return this.connections.accept(me, id.toLowerCase());
+    return this.connections.accept(me, id.toLowerCase(), body.requestId);
   }
 
   @Post('researchers/:id/connection/decline')
@@ -53,8 +58,10 @@ export class ConnectionsController {
   decline(
     @CurrentUser('id') me: string,
     @Param('id', Person()) id: string,
+    @Body(new ZodValidationPipe(connectionAnswerRequestSchema))
+    body: ConnectionAnswerRequest,
   ): Promise<ConnectionStateResponse> {
-    return this.connections.decline(me, id.toLowerCase());
+    return this.connections.decline(me, id.toLowerCase(), body.requestId);
   }
 
   /** Withdraw the request I sent. */
@@ -73,11 +80,7 @@ export class ConnectionsController {
     @Query(new ZodValidationPipe(connectionPageRequestSchema))
     query: ConnectionPageRequest,
   ): Promise<ConnectionListResponse> {
-    return this.connections.listConnections(
-      me,
-      id.toLowerCase(),
-      query.page ?? 1,
-    );
+    return this.connections.listConnections(me, id.toLowerCase(), query);
   }
 
   /** The requests page and the account menu badge. */

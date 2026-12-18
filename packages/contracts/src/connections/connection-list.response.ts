@@ -5,8 +5,8 @@ import { connectionPersonResponseSchema } from './connection-person.response';
 export const connectionListResponseSchema = z.object({
   items: z.array(connectionPersonResponseSchema),
   total: z.number().int(),
-  page: z.number().int(),
-  pageSize: z.number().int(),
+  // Pass as `cursor` for the next page; null on the last page
+  nextCursor: z.string().nullable(),
 });
 export type ConnectionListResponse = z.infer<
   typeof connectionListResponseSchema

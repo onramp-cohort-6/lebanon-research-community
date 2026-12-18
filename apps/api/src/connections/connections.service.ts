@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,6 +9,7 @@ import {
 import type { Prisma } from '@repo/db';
 import type {
   ConnectionListResponse,
+  ConnectionPageRequest,
   ConnectionPersonResponse,
   ConnectionRequestListRequest,
   ConnectionRequestListResponse,
@@ -40,6 +42,28 @@ type Pair = PairRow & { id: string };
 /** Whether a conditional write found the row as it was read. */
 type Outcome = 'DONE' | 'CHANGED';
 
+/** Where a page ends: the sort time and id of its last row. */
+interface Cursor {
+  at: Date;
+  id: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function encodeCursor(c: Cursor): string {
+  return Buffer.from(`${c.at.toISOString()}|${c.id}`).toString('base64url');
+}
+
+export function decodeCursor(value: string | undefined): Cursor | null {
+  if (!value) return null;
+  const [at, id] = Buffer.from(value, 'base64url').toString().split('|');
+  const date = new Date(at ?? '');
+  if (!id || !UUID.test(id) || Number.isNaN(date.getTime())) {
+    throw new BadRequestException('Invalid cursor');
+  }
+  return { at: date, id };
+}
+
 /**
  * Connections between researchers (task-11, PROJECT_CONTEXT.md 4.1). The
  * rules are in connection-rules.ts; this reads the pair, applies them, and
@@ -56,7 +80,14 @@ export class ConnectionsService {
   ) {}
 
   /** Connect: a new request, or accepting the one they already sent. */
-  send(me: string, other: string): Promise<ConnectionStateResponse> {
+  async send(me: string, other: string): Promise<ConnectionStateResponse> {
+    // A request from an account without a profile could not be shown to,
+    // or answered by, the person it was sent to
+    if (me !== other && !(await this.researchers.isVisible(me))) {
+      throw new ForbiddenException(
+        'Finish your profile before connecting with people.',
+      );
+    }
     return this.act(me, other, async (pair, now) => {
       const plan = planSend(me, pair, now);
       switch (plan) {
@@ -77,28 +108,30 @@ export class ConnectionsService {
             withdrawnAt: null,
           });
         case 'HOLD':
-          // Looks sent to the sender; the person who declined isn't asked again
-          return this.write(pair as Pair, { withdrawnAt: null });
+          // Looks sent to the sender, with a new sent time like a real new
+          // request; the person who declined isn't asked again
+          return this.write(pair as Pair, {
+            withdrawnAt: null,
+            requestedAt: now,
+          });
       }
     });
   }
 
-  accept(me: string, other: string): Promise<ConnectionStateResponse> {
-    return this.act(me, other, (pair, now) => {
-      if (!canAnswer(me, pair)) {
-        throw new NotFoundException('No request from this person.');
-      }
-      return this.answer(pair as Pair, other, 'ACCEPTED', now);
-    });
+  accept(
+    me: string,
+    other: string,
+    requestId: string,
+  ): Promise<ConnectionStateResponse> {
+    return this.respond(me, other, requestId, 'ACCEPTED');
   }
 
-  decline(me: string, other: string): Promise<ConnectionStateResponse> {
-    return this.act(me, other, (pair, now) => {
-      if (!canAnswer(me, pair)) {
-        throw new NotFoundException('No request from this person.');
-      }
-      return this.answer(pair as Pair, other, 'DECLINED', now);
-    });
+  decline(
+    me: string,
+    other: string,
+    requestId: string,
+  ): Promise<ConnectionStateResponse> {
+    return this.respond(me, other, requestId, 'DECLINED');
   }
 
   withdraw(me: string, other: string): Promise<ConnectionStateResponse> {
@@ -123,31 +156,46 @@ export class ConnectionsService {
   async listConnections(
     viewerId: string,
     id: string,
-    page: number,
+    query: ConnectionPageRequest,
   ): Promise<ConnectionListResponse> {
+    const cursor = decodeCursor(query.cursor);
     await this.researchers.assertVisible(id);
     const where = {
       status: 'ACCEPTED',
       OR: [{ userLowId: id }, { userHighId: id }],
     } satisfies Prisma.ConnectionWhereInput;
-    const [rows, total] = await Promise.all([
+    const [found, total] = await Promise.all([
       this.prisma.connection.findMany({
-        where,
-        select: { userLowId: true, userHighId: true, respondedAt: true },
+        where: { AND: [where, after('respondedAt', cursor)] },
+        select: {
+          id: true,
+          userLowId: true,
+          userHighId: true,
+          respondedAt: true,
+        },
         orderBy: [{ respondedAt: 'desc' }, { id: 'desc' }],
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        take: PAGE_SIZE + 1,
       }),
       this.prisma.connection.count({ where }),
     ]);
+    const rows = found.slice(0, PAGE_SIZE);
+    const last = rows.at(-1);
     const items = await this.people(
       viewerId,
       rows.map((r) => ({
         id: r.userLowId === id ? r.userHighId : r.userLowId,
         since: r.respondedAt as Date,
+        requestId: null,
       })),
     );
-    return { items, total, page, pageSize: PAGE_SIZE };
+    return {
+      items,
+      total,
+      nextCursor:
+        found.length > PAGE_SIZE && last
+          ? encodeCursor({ at: last.respondedAt as Date, id: last.id })
+          : null,
+    };
   }
 
   /**
@@ -159,7 +207,8 @@ export class ConnectionsService {
     me: string,
     query: ConnectionRequestListRequest,
   ): Promise<ConnectionRequestListResponse> {
-    const page = query.page ?? 1;
+    const cursor = decodeCursor(query.cursor);
+    const isSent = query.direction === 'SENT';
     const received = {
       status: 'PENDING',
       requesterId: { not: me },
@@ -179,36 +228,70 @@ export class ConnectionsService {
         },
       ],
     } satisfies Prisma.ConnectionWhereInput;
-    const where = query.direction === 'SENT' ? sent : received;
+    const where = isSent ? sent : received;
 
-    const [rows, receivedCount, sentCount] = await Promise.all([
+    const [found, receivedCount, sentCount] = await Promise.all([
       this.prisma.connection.findMany({
-        where,
-        select: { userLowId: true, userHighId: true, requestedAt: true },
+        where: { AND: [where, after('requestedAt', cursor)] },
+        select: {
+          id: true,
+          userLowId: true,
+          userHighId: true,
+          requestedAt: true,
+        },
         orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
+        take: PAGE_SIZE + 1,
       }),
       this.prisma.connection.count({ where: received }),
       this.prisma.connection.count({ where: sent }),
     ]);
+    const rows = found.slice(0, PAGE_SIZE);
+    const last = rows.at(-1);
     const items = await this.people(
       me,
       rows.map((r) => ({
         id: r.userLowId === me ? r.userHighId : r.userLowId,
         since: r.requestedAt,
+        // Only the person asked answers, so only they get the request's id
+        requestId: isSent ? null : r.id,
       })),
     );
     return {
       items,
-      total: query.direction === 'SENT' ? sentCount : receivedCount,
-      page,
-      pageSize: PAGE_SIZE,
+      total: isSent ? sentCount : receivedCount,
+      nextCursor:
+        found.length > PAGE_SIZE && last
+          ? encodeCursor({ at: last.requestedAt, id: last.id })
+          : null,
       counts: { received: receivedCount, sent: sentCount },
     };
   }
 
   // ---------------------------------------------------------------- helpers
+
+  /**
+   * Accept or decline one request. The answer names the request it was given
+   * for: if the sender withdrew it and asked again meanwhile, the newer
+   * request is not answered for them.
+   */
+  private respond(
+    me: string,
+    other: string,
+    requestId: string,
+    status: 'ACCEPTED' | 'DECLINED',
+  ): Promise<ConnectionStateResponse> {
+    return this.act(me, other, (pair, now) => {
+      if (!canAnswer(me, pair)) {
+        throw new NotFoundException('No request from this person.');
+      }
+      if ((pair as Pair).id !== requestId.toLowerCase()) {
+        throw new ConflictException(
+          'This person sent a newer request. Look at it again before answering.',
+        );
+      }
+      return this.answer(pair as Pair, other, status, now);
+    });
+  }
 
   /**
    * Reads the pair, lets `step` decide and write, and returns the new state.
@@ -294,8 +377,8 @@ export class ConnectionsService {
     me: string,
     other: string,
   ): Promise<ConnectionStateResponse> {
-    const [connectionStatus, counts] = await Promise.all([
-      this.researchers.statusBetween(me, other),
+    const [{ connectionStatus }, counts] = await Promise.all([
+      this.researchers.connectionBetween(me, other),
       this.researchers.connectionCounts([other]),
     ]);
     return { connectionStatus, connectionCount: counts.get(other) ?? 0 };
@@ -303,7 +386,7 @@ export class ConnectionsService {
 
   private async people(
     viewerId: string,
-    rows: { id: string; since: Date }[],
+    rows: { id: string; since: Date; requestId: string | null }[],
   ): Promise<ConnectionPersonResponse[]> {
     const ids = rows.map((r) => r.id);
     const [summaries, mutual] = await Promise.all([
@@ -318,10 +401,25 @@ export class ConnectionsService {
         {
           researcher,
           since: r.since.toISOString(),
+          requestId: r.requestId,
           mutualConnectionCount:
             r.id === viewerId ? 0 : (mutual.get(r.id) ?? 0),
         },
       ];
     });
   }
+}
+
+/** Rows after the cursor, in (time desc, id desc) order. */
+function after(
+  field: 'requestedAt' | 'respondedAt',
+  cursor: Cursor | null,
+): Prisma.ConnectionWhereInput {
+  if (!cursor) return {};
+  return {
+    OR: [
+      { [field]: { lt: cursor.at } },
+      { [field]: cursor.at, id: { lt: cursor.id } },
+    ],
+  };
 }

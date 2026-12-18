@@ -45,11 +45,17 @@ export class ResearchersService {
 
   /** 404 unless the id is a researcher others can see. */
   async assertVisible(id: string): Promise<void> {
+    if (!(await this.isVisible(id)))
+      throw new NotFoundException('Researcher not found');
+  }
+
+  /** True once the account has finished onboarding. */
+  async isVisible(id: string): Promise<boolean> {
     const found = await this.prisma.user.findFirst({
       where: { id, ...visible },
       select: { id: true },
     });
-    if (!found) throw new NotFoundException('Researcher not found');
+    return found !== null;
   }
 
   async getProfile(
@@ -84,9 +90,9 @@ export class ResearchersService {
     if (!user) throw new NotFoundException('Researcher not found');
 
     const [summary] = await this.summaries([id]);
-    const [achievements, connectionStatus] = await Promise.all([
+    const [achievements, connection] = await Promise.all([
       this.achievements.listPublic(id),
-      this.statusBetween(viewerId, id),
+      this.connectionBetween(viewerId, id),
     ]);
     this.logger.log(`profile ${id} read by ${viewerId}`);
     return {
@@ -102,24 +108,44 @@ export class ResearchersService {
       })),
       achievements,
       clubs: [], // task-10: directory information about the person's clubs
-      connectionStatus,
+      ...connection,
     };
   }
 
-  /** The viewer's relationship to another researcher, as the profile shows it. */
-  async statusBetween(viewerId: string, id: string): Promise<ConnectionStatus> {
-    if (viewerId === id) return 'SELF';
+  /**
+   * The viewer's relationship to another researcher, as the profile shows it,
+   * and the request to answer when that person asked the viewer.
+   */
+  async connectionBetween(
+    viewerId: string,
+    id: string,
+  ): Promise<{
+    connectionStatus: ConnectionStatus;
+    connectionRequestId: string | null;
+  }> {
+    if (viewerId === id)
+      return { connectionStatus: 'SELF', connectionRequestId: null };
     const [userLowId, userHighId] = sortedPair(viewerId, id);
     const row = await this.prisma.connection.findUnique({
       where: { userLowId_userHighId: { userLowId, userHighId } },
       select: {
+        id: true,
         requesterId: true,
         status: true,
         respondedAt: true,
         withdrawnAt: true,
       },
     });
-    return statusFor(viewerId, row as PairRow | null, new Date());
+    const connectionStatus = statusFor(
+      viewerId,
+      row as PairRow | null,
+      new Date(),
+    );
+    return {
+      connectionStatus,
+      connectionRequestId:
+        connectionStatus === 'PENDING_RECEIVED' && row ? row.id : null,
+    };
   }
 
   /** Summary cards, in the order of `ids`; ids that are not visible are left out. */

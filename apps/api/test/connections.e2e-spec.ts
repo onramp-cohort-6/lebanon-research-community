@@ -15,6 +15,8 @@ import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { sortedPair } from '../src/connections/connection-rules';
 
+const NO_REQUEST = '00000000-0000-7000-8000-000000000000';
+
 // Connections between researchers (task-11), through the real API and
 // Postgres. Each run makes its own people and deletes them at the end.
 describe('Connections (e2e)', () => {
@@ -59,6 +61,14 @@ describe('Connections (e2e)', () => {
         .get(`/me/connection-requests?direction=${direction}`)
         .expect(200)
     ).body as ConnectionRequestListResponse;
+  // Accept or decline the request the profile shows, as the web app does
+  const answer = async (who: string, other: string, verb: string) => {
+    const p = (await as(who).get(`/researchers/${ids[other]}`).expect(200))
+      .body as ResearcherProfileResponse;
+    return as(who)
+      .post(`${conn(other)}/${verb}`)
+      .send({ requestId: p.connectionRequestId ?? NO_REQUEST });
+  };
   const names = (list: { items: { researcher: { name: string } }[] }) =>
     list.items.map((i) => i.researcher.name);
   const pairRow = (a: string, b: string) => {
@@ -102,6 +112,8 @@ describe('Connections (e2e)', () => {
       .post('/researchers/00000000-0000-7000-8000-000000000000/connection')
       .expect(404);
     await as('amal').post(conn('ghost')).expect(404);
+    // An unfinished account cannot send one either: nobody could answer it
+    await as('ghost').post(conn('amal')).expect(403);
     await as('amal').post('/researchers/not-an-id/connection').expect(400);
   });
 
@@ -147,17 +159,35 @@ describe('Connections (e2e)', () => {
     expect(res.connectionStatus).toBe('NONE');
     expect(await pairRow('elias', 'fadi')).toBeNull();
     await as('elias').delete(conn('fadi')).expect(404);
+    expect((await answer('fadi', 'elias', 'accept')).status).toBe(404);
+  });
+
+  it('answers only the request that was shown, not a newer one', async () => {
+    await as('elias').post(conn('fadi')).expect(200);
+    const shown = (
+      (await as('fadi').get(`/researchers/${ids.elias}`).expect(200))
+        .body as ResearcherProfileResponse
+    ).connectionRequestId;
+    expect(shown).toEqual(expect.any(String));
+    // elias withdraws and asks again while fadi is looking at the old one
+    await as('elias').delete(conn('fadi')).expect(200);
+    await as('elias').post(conn('fadi')).expect(200);
     await as('fadi')
       .post(`${conn('elias')}/accept`)
-      .expect(404);
+      .send({ requestId: shown })
+      .expect(409);
+    expect(await status('fadi', 'elias')).toBe('PENDING_RECEIVED');
+    await as('fadi')
+      .post(`${conn('elias')}/accept`)
+      .send({})
+      .expect(400);
+    await as('elias').delete(conn('fadi')).expect(200);
   });
 
   describe('a decline', () => {
     beforeAll(async () => {
       await as('elias').post(conn('amal')).expect(200);
-      await as('amal')
-        .post(`${conn('elias')}/decline`)
-        .expect(200);
+      expect((await answer('amal', 'elias', 'decline')).status).toBe(200);
     });
 
     it('is never shown to the sender, and the request leaves the inbox', async () => {
@@ -172,11 +202,18 @@ describe('Connections (e2e)', () => {
       await as('elias').delete(conn('amal')).expect(200);
       expect(await status('elias', 'amal')).toBe('NONE');
       // Withdrawing kept the row, so the wait did not restart
-      expect((await pairRow('elias', 'amal'))?.status).toBe('DECLINED');
+      const held = await pairRow('elias', 'amal');
+      expect(held?.status).toBe('DECLINED');
       const again = (await as('elias').post(conn('amal')).expect(200))
         .body as ConnectionStateResponse;
       expect(again.connectionStatus).toBe('PENDING_SENT');
       expect(names(await requests('amal'))).not.toContain('elias');
+      // A new sent time, as a real new request would have: the Sent tab
+      // must not give the decline away
+      const after = await pairRow('elias', 'amal');
+      expect(after!.requestedAt.getTime()).toBeGreaterThan(
+        held!.requestedAt.getTime(),
+      );
     });
 
     it('lets the sender really ask again once the 30 days have passed', async () => {
@@ -192,9 +229,7 @@ describe('Connections (e2e)', () => {
 
     it('lets the one who declined ask at any time', async () => {
       await as('fadi').post(conn('carla')).expect(200);
-      await as('carla')
-        .post(`${conn('fadi')}/decline`)
-        .expect(200);
+      expect((await answer('carla', 'fadi', 'decline')).status).toBe(200);
       const res = (await as('carla').post(conn('fadi')).expect(200))
         .body as ConnectionStateResponse;
       expect(res.connectionStatus).toBe('PENDING_SENT');
@@ -205,9 +240,7 @@ describe('Connections (e2e)', () => {
   it('lists connections with mutual counts, and the request counts for the badge', async () => {
     // amal-bilal and carla-dina are connected; connect amal-carla and bilal-carla
     await as('amal').post(conn('carla')).expect(200);
-    await as('carla')
-      .post(`${conn('amal')}/accept`)
-      .expect(200);
+    expect((await answer('carla', 'amal', 'accept')).status).toBe(200);
     await as('bilal').post(conn('carla')).expect(200);
     await as('carla').post(conn('bilal')).expect(200);
 
@@ -224,7 +257,46 @@ describe('Connections (e2e)', () => {
       received: inbox.total,
       sent: expect.any(Number) as number,
     });
-    await as('amal').get('/me/connection-requests?page=0').expect(400);
+    expect(list.nextCursor).toBeNull();
+    await as('amal').get('/me/connection-requests?cursor=bm9wZQ').expect(400);
+    await as('amal').get('/me/connection-requests?cursor=a%20b').expect(400);
+  });
+
+  it('pages by cursor, so answering a request never makes the next page skip one', async () => {
+    await person('pager');
+    const senders = Array.from({ length: 21 }, (_, i) => `sender${i}`);
+    for (const label of senders) await person(label);
+    const base = Date.now() - 86_400_000;
+    await prisma.connection.createMany({
+      data: senders.map((label, i) => {
+        const [userLowId, userHighId] = sortedPair(ids[label]!, ids.pager!);
+        return {
+          userLowId,
+          userHighId,
+          requesterId: ids[label]!,
+          requestedAt: new Date(base + i * 1000),
+        };
+      }),
+    });
+    const first = await requests('pager');
+    expect(first.items).toHaveLength(20);
+    expect(first.total).toBe(21);
+    expect(first.items[0]?.requestId).toEqual(expect.any(String));
+    // Accept someone on the first page, then ask for the next one
+    const top = first.items[0]!;
+    await as('pager')
+      .post(`/researchers/${top.researcher.id}/connection/accept`)
+      .send({ requestId: top.requestId })
+      .expect(200);
+    const second = (
+      await as('pager')
+        .get(`/me/connection-requests?cursor=${first.nextCursor}`)
+        .expect(200)
+    ).body as ConnectionRequestListResponse;
+    expect(names(second)).toEqual(['sender0']); // the oldest, not skipped
+    expect(second.nextCursor).toBeNull();
+    // The sender never gets the request id
+    expect((await requests('sender5', 'SENT')).items[0]?.requestId).toBeNull();
   });
 
   it('serves a minimal profile: basics, public achievements, connections', async () => {

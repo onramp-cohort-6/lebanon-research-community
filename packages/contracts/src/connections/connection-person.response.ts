@@ -9,6 +9,8 @@ export const connectionPersonResponseSchema = z.object({
   since: dateSchema,
   // People connected to both the caller and this person
   mutualConnectionCount: z.number().int(),
+  // The request to answer: set only in the Received list
+  requestId: z.uuid().nullable(),
 });
 export type ConnectionPersonResponse = z.infer<
   typeof connectionPersonResponseSchema
