@@ -1,10 +1,11 @@
 ---
 id: TASK-4
 title: One central workspace scope for every tenant query
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T11:51:33Z'
-updated_date: '2026-12-07T12:53:37Z'
+updated_date: '2026-12-18T16:27:59Z'
 labels:
   - backend
 milestone: m-0
