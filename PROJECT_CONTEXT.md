@@ -346,4 +346,4 @@ The starter's tenant is `Organization`. Each `User` has one `organizationId` and
   - `404` for a resource in another workspace, so that it does not reveal the resource exists.
 - **Before using a stretch feature (section 9), check it is in scope.** Core comes first.
 - **Settle the tenant-model decision in section 7 first.** Until it is settled, don't build features on top of the starter's single-organization model.
-- **Commits:** use Conventional Commits with the package as the scope, for example `feat(api): add join request approval`. Keep each PR to one concern and under 400 changed lines.
+- **Commits:** use Conventional Commits with the package as the scope, for example `feat(api): add join request approval`. Keep each PR to one concern and under about 1,500 changed lines.

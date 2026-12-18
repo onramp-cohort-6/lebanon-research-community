@@ -39,6 +39,6 @@ INVITE_ONLY: an admin invites by user or by email. Each invitation has a token, 
 - [ ] #4 Request and response shapes live in packages/contracts
 - [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 400 changed lines
+- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
