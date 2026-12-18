@@ -6,6 +6,7 @@ import { ArrowLeft, ExternalLink, Lock, RotateCw } from 'lucide-react';
 import type { Citation } from '@repo/contracts';
 import { useWorkspaceBySlug } from '@/hooks/use-workspaces';
 import { usePaperText, useReindexPaper } from '@/hooks/use-papers';
+import { fileUrl } from '@/lib/upload';
 import { authorLine } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -162,12 +163,32 @@ export default function PaperReaderPage({
         <article
           className={cn('min-w-0', mobileView !== 'paper' && 'hidden lg:block')}
         >
-          <section className="mb-5 rounded-3xl bg-card p-4 ring-1 ring-border md:p-5">
-            <p className="eyebrow mb-2">Abstract</p>
-            <p className="font-display text-[17px] leading-[1.7] text-gray-800">
-              {reader.abstract}
+          {reader.abstract && (
+            <section className="mb-5 rounded-3xl bg-card p-4 ring-1 ring-border md:p-5">
+              <p className="eyebrow mb-2">Abstract</p>
+              <p className="font-display text-[17px] leading-[1.7] text-gray-800">
+                {reader.abstract}
+              </p>
+            </section>
+          )}
+          {reader.sections.length === 0 && (
+            <p className="mb-5 text-sm text-gray-600">
+              The full text appears here once the paper is indexed.
+              {reader.paper.pdfUrl && (
+                <>
+                  {' '}
+                  <a
+                    href={fileUrl(reader.paper.pdfUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-cedar-700 underline"
+                  >
+                    Open the PDF
+                  </a>
+                </>
+              )}
             </p>
-          </section>
+          )}
           <div className="space-y-5">
             {reader.sections.map((s) => (
               <section key={s.number} aria-labelledby={`sec-${s.number}`}>

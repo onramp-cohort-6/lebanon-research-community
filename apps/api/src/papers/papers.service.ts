@@ -1,0 +1,372 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import type {
+  PaperAddRequest,
+  PaperReaderResponse,
+  WorkspacePaperListResponse,
+  WorkspacePaperResponse,
+} from '@repo/contracts';
+import { Prisma } from '@repo/db';
+import type { WorkspaceScope } from '../auth/guards/workspace.guard';
+import { PrismaService } from '../database/prisma.service';
+import type { WorkspaceTx } from '../database/workspace-scope';
+import { FilesService } from '../files/files.service';
+import { fileContentPath } from '../files/file-paths';
+import { normalizeArxivId, normalizeDoi } from './paper-identifiers';
+import type {
+  PaperDetails,
+  PaperIdentifier,
+  PaperLookup,
+} from './paper-lookup';
+import {
+  MAX_TITLE_LENGTH,
+  PAPER_INDEX_QUEUE,
+  PAPER_JOBS,
+  PAPER_LOOKUP,
+  PAPER_LOOKUP_QUEUE,
+} from './papers.constants';
+
+export interface PaperIndexJob {
+  workspaceId: string; // the job sets the same scope before it touches data (task-20)
+  workspacePaperId: string;
+}
+export interface PaperLookupJob {
+  paperId: string; // a public catalog row, no workspace
+}
+
+const paperInclude = {
+  workspace: { select: { id: true, slug: true, name: true } },
+  paper: { include: { authors: { orderBy: { position: 'asc' } } } },
+  addedBy: { select: { id: true, name: true } },
+} satisfies Prisma.WorkspacePaperInclude;
+
+type PaperRow = Prisma.WorkspacePaperGetPayload<{
+  include: typeof paperInclude;
+}>;
+
+const isUniqueViolation = (error: unknown) =>
+  (error as { code?: string }).code === 'P2002';
+
+function toResponse(row: PaperRow): WorkspacePaperResponse {
+  const paper = row.paper;
+  return {
+    id: row.id,
+    workspace: row.workspace,
+    // A draft has no catalog entry: its title is read from the PDF by
+    // indexing (task-20); until then it is Untitled (ARCHITECTURE.md, Dec 18)
+    title: paper?.title ?? row.title ?? 'Untitled',
+    authors: paper?.authors.map((a) => a.name) ?? [],
+    venue: paper?.venue ?? null,
+    year: paper?.year ?? null,
+    doi: paper?.doi ?? null,
+    arxivId: paper?.arxivId ?? null,
+    isDraft: paper === null,
+    lookupStatus: (paper?.lookupStatus ??
+      null) as WorkspacePaperResponse['lookupStatus'], // paper_lookup_status_check
+    pdfUrl: row.pdfFileId ? fileContentPath(row.pdfFileId) : null,
+    index: {
+      status: row.indexStatus as WorkspacePaperResponse['index']['status'], // workspace_paper_index_status_check
+      indexedChunks: 0, // chunks arrive with task-20
+      totalChunks: null,
+      failureReason: row.indexFailureReason,
+    },
+    ratingAverage: null, // ratings, notes and collections come with later tasks
+    noteCount: 0,
+    collections: [],
+    addedBy: row.addedBy
+      ? { id: row.addedBy.id, name: row.addedBy.name ?? 'A member' }
+      : null,
+    addedAt: row.createdAt.toISOString(),
+  };
+}
+
+/** The workspace's private library (task-17, PROJECT_CONTEXT.md 4.5). */
+@Injectable()
+export class PapersService {
+  private readonly logger = new Logger(PapersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly files: FilesService,
+    @InjectQueue(PAPER_LOOKUP_QUEUE) private readonly lookupQueue: Queue,
+    @InjectQueue(PAPER_INDEX_QUEUE) private readonly indexQueue: Queue,
+    @Inject(PAPER_LOOKUP) private readonly lookupClient: PaperLookup,
+  ) {}
+
+  async list(scope: WorkspaceScope): Promise<WorkspacePaperListResponse> {
+    const rows = await this.prisma.forWorkspace(
+      scope.workspaceId,
+      scope.userId,
+      (tx) =>
+        tx.workspacePaper.findMany({
+          include: paperInclude,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        }),
+    );
+    return { papers: rows.map(toResponse), total: rows.length };
+  }
+
+  async reader(
+    scope: WorkspaceScope,
+    workspacePaperId: string,
+  ): Promise<PaperReaderResponse> {
+    const row = await this.prisma.forWorkspace(
+      scope.workspaceId,
+      scope.userId,
+      (tx) => this.find(tx, workspacePaperId),
+    );
+    // The extracted text and its passages arrive with indexing (task-20)
+    return {
+      paper: toResponse(row),
+      abstract: row.paper?.abstract ?? '',
+      sections: [],
+    };
+  }
+
+  /**
+   * Adds a published paper by DOI or arXiv id, or a draft by its uploaded
+   * PDF. Details of a published paper are looked up in the background, and
+   * every new copy queues its indexing job (ARCHITECTURE.md, Dec 18).
+   */
+  async add(
+    scope: WorkspaceScope,
+    body: PaperAddRequest,
+  ): Promise<WorkspacePaperResponse> {
+    const identifier = body.source === 'PDF' ? null : this.identifier(body);
+    this.logger.log(
+      `add ${body.source} to workspace ${scope.workspaceId} by ${scope.userId}`,
+    );
+    let created: { row: PaperRow; lookup: boolean };
+    try {
+      created = await this.prisma.forWorkspace(
+        scope.workspaceId,
+        scope.userId,
+        async (tx) => {
+          if (!identifier) {
+            const fileId = (body as { fileId: string }).fileId;
+            // StoredFile is scoped, so a PDF of another workspace is not found
+            const file = await tx.storedFile.findFirst({
+              where: {
+                id: fileId,
+                ownerId: scope.userId,
+                purpose: 'PAPER_PDF',
+                status: 'READY',
+              },
+              select: { id: true },
+            });
+            if (!file) {
+              throw new BadRequestException(
+                'Upload the PDF to this library first, then add it.',
+              );
+            }
+            const row = await tx.workspacePaper.create({
+              data: {
+                workspaceId: scope.workspaceId, // the scope checks it too
+                pdfFileId: file.id,
+                addedById: scope.userId,
+              },
+              include: paperInclude,
+            });
+            return { row, lookup: false };
+          }
+          const paper = await this.catalogEntry(tx, identifier);
+          const row = await tx.workspacePaper.create({
+            data: {
+              workspaceId: scope.workspaceId, // the scope checks it too
+              paperId: paper.id,
+              addedById: scope.userId,
+            },
+            include: paperInclude,
+          });
+          // A new entry, or one whose earlier lookup failed, is looked up
+          return {
+            row,
+            lookup: ['PENDING', 'FAILED'].includes(paper.lookupStatus),
+          };
+        },
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('This paper is already in this library.');
+      }
+      throw error;
+    }
+
+    const { row, lookup } = created;
+    if (lookup && row.paperId) await this.queueLookup(row.paperId);
+    await this.queueIndex({
+      workspaceId: scope.workspaceId,
+      workspacePaperId: row.id,
+    });
+    return toResponse(row);
+  }
+
+  /** Removes a paper from this library; a draft's PDF goes with it. */
+  async remove(scope: WorkspaceScope, workspacePaperId: string): Promise<void> {
+    const pdf = await this.prisma.forWorkspace(
+      scope.workspaceId,
+      scope.userId,
+      async (tx) => {
+        const row = await this.find(tx, workspacePaperId);
+        const file =
+          row.paperId === null && row.pdfFileId
+            ? await tx.storedFile.findFirst({
+                where: { id: row.pdfFileId },
+                select: { id: true, objectKey: true },
+              })
+            : null;
+        await tx.workspacePaper.deleteMany({ where: { id: row.id } });
+        return file;
+      },
+    );
+    this.logger.log(
+      `removed paper ${workspacePaperId} from workspace ${scope.workspaceId}`,
+    );
+    // Storage is not database work, so it runs after the transaction
+    if (pdf) await this.files.remove(pdf);
+  }
+
+  /**
+   * Fills a catalog entry from Crossref or arXiv (the lookup job). Returns
+   * the status written. A service failure is thrown, so the job retries;
+   * `lastAttempt` records it as FAILED instead.
+   */
+  async lookup(paperId: string, lastAttempt: boolean): Promise<string> {
+    const paper = await this.prisma.paper.findUnique({
+      where: { id: paperId },
+    });
+    if (!paper || paper.lookupStatus === 'FOUND') return 'SKIPPED';
+    const id: PaperIdentifier = paper.doi
+      ? { kind: 'DOI', value: paper.doi }
+      : { kind: 'ARXIV', value: paper.arxivId! }; // paper_identifier_check
+    let details: PaperDetails | null;
+    try {
+      details = await this.lookupClient.lookup(id);
+    } catch (error) {
+      this.logger.warn(
+        `lookup ${id.kind} ${id.value} failed${lastAttempt ? ', giving up' : ', will retry'}: ${String(error)}`,
+      );
+      if (!lastAttempt) throw error;
+      await this.prisma.paper.update({
+        where: { id: paperId },
+        data: { lookupStatus: 'FAILED' },
+      });
+      return 'FAILED';
+    }
+    if (!details) {
+      await this.prisma.paper.update({
+        where: { id: paperId },
+        data: { lookupStatus: 'NOT_FOUND' },
+      });
+      this.logger.log(`lookup ${id.kind} ${id.value}: not found`);
+      return 'NOT_FOUND';
+    }
+    // The catalog is public, so this runs outside any workspace
+    await this.prisma.$transaction([
+      this.prisma.paperAuthor.deleteMany({ where: { paperId } }),
+      this.prisma.paperAuthor.createMany({
+        data: details.authors.map((name, position) => ({
+          paperId,
+          position,
+          name: name.slice(0, 300),
+        })),
+      }),
+      this.prisma.paper.update({
+        where: { id: paperId },
+        data: {
+          title: details.title.slice(0, MAX_TITLE_LENGTH),
+          abstract: details.abstract,
+          year: details.year,
+          venue: details.venue,
+          lookupStatus: 'FOUND',
+        },
+      }),
+    ]);
+    this.logger.log(
+      `lookup ${id.kind} ${id.value}: found "${details.title.slice(0, 80)}", ${details.authors.length} authors`,
+    );
+    return 'FOUND';
+  }
+
+  private identifier(body: PaperAddRequest): PaperIdentifier {
+    const { source, identifier } = body as {
+      source: 'DOI' | 'ARXIV';
+      identifier: string;
+    };
+    const value =
+      source === 'DOI'
+        ? normalizeDoi(identifier)
+        : normalizeArxivId(identifier);
+    if (!value) {
+      throw new BadRequestException(
+        source === 'DOI'
+          ? 'That is not a DOI. It looks like 10.1145/3292500.3330701.'
+          : 'That is not an arXiv ID. It looks like 2401.01234.',
+      );
+    }
+    return { kind: source, value };
+  }
+
+  /** The one catalog row for this identifier, made if it is new. */
+  private async catalogEntry(tx: WorkspaceTx, id: PaperIdentifier) {
+    const where = id.kind === 'DOI' ? { doi: id.value } : { arxivId: id.value };
+    const existing = await tx.paper.findUnique({ where });
+    if (existing) return existing;
+    // Starts with its identifier as its title until the lookup finds it
+    return tx.paper.create({
+      data: {
+        ...where,
+        title: id.kind === 'DOI' ? `DOI ${id.value}` : `arXiv:${id.value}`,
+      },
+    });
+  }
+
+  private async find(tx: WorkspaceTx, workspacePaperId: string) {
+    const row = await tx.workspacePaper.findFirst({
+      where: { id: workspacePaperId },
+      include: paperInclude,
+    });
+    if (!row) throw new NotFoundException('Paper not found in this library.');
+    return row;
+  }
+
+  private async queueLookup(paperId: string) {
+    try {
+      await this.lookupQueue.add(
+        PAPER_JOBS.LOOKUP,
+        { paperId } satisfies PaperLookupJob,
+        {
+          jobId: `lookup-${paperId}`, // one waiting lookup per paper
+        },
+      );
+      this.logger.log(`queued lookup for paper ${paperId}`);
+    } catch (error) {
+      // The paper stays PENDING; a later add of the same id queues it again
+      this.logger.error(
+        `could not queue lookup for ${paperId}: ${String(error)}`,
+      );
+    }
+  }
+
+  private async queueIndex(job: PaperIndexJob) {
+    try {
+      await this.indexQueue.add(PAPER_JOBS.INDEX, job);
+      this.logger.log(
+        `queued indexing of ${job.workspacePaperId} in workspace ${job.workspaceId}`,
+      );
+    } catch (error) {
+      // The copy stays QUEUED; Retry (task-20) queues it again
+      this.logger.error(
+        `could not queue indexing of ${job.workspacePaperId}: ${String(error)}`,
+      );
+    }
+  }
+}
