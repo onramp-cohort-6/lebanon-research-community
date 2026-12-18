@@ -1,10 +1,11 @@
 ---
 id: TASK-10
 title: Researcher directory and profiles on the real API
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:40Z'
-updated_date: '2026-12-07T13:19:37Z'
+updated_date: '2026-12-18T18:53:57Z'
 labels:
   - backend
   - frontend
