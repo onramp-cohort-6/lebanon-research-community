@@ -77,20 +77,32 @@ export function planSend(me: string, row: PairRow | null, now: Date): SendPlan {
   }
 }
 
-export type WithdrawPlan = 'DELETE' | 'MARK_WITHDRAWN' | 'NOTHING_TO_WITHDRAW';
+export type RemovePlan =
+  | 'DELETE_REQUEST' // my waiting request
+  | 'MARK_WITHDRAWN' // my declined request I still see as sent
+  | 'DISCONNECT' // our connection, whoever asked first (task-66)
+  | 'NOTHING_TO_REMOVE';
 
-export function planWithdraw(
+/**
+ * Remove, from `me`'s side of the pair: withdraw my request, or end our
+ * connection. `row` is always the pair of `me` and the other person, so an
+ * accepted row is mine to end whichever of us asked. Ending it deletes the
+ * row: nobody is told, and either can ask again at once.
+ */
+export function planRemove(
   me: string,
   row: PairRow | null,
   now: Date,
-): WithdrawPlan {
-  if (!row || row.requesterId !== me) return 'NOTHING_TO_WITHDRAW';
-  if (row.status === 'PENDING') return 'DELETE';
+): RemovePlan {
+  if (!row) return 'NOTHING_TO_REMOVE';
+  if (row.status === 'ACCEPTED') return 'DISCONNECT';
+  if (row.requesterId !== me) return 'NOTHING_TO_REMOVE';
+  if (row.status === 'PENDING') return 'DELETE_REQUEST';
   // A declined request the sender still sees as sent: keep the row, so
   // withdrawing does not restart the wait
   if (row.status === 'DECLINED' && inDeclineWait(row, now) && !row.withdrawnAt)
     return 'MARK_WITHDRAWN';
-  return 'NOTHING_TO_WITHDRAW';
+  return 'NOTHING_TO_REMOVE';
 }
 
 /** Accept and decline answer a waiting request the other person sent. */

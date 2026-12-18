@@ -162,6 +162,57 @@ describe('Connections (e2e)', () => {
     expect((await answer('fadi', 'elias', 'accept')).status).toBe(404);
   });
 
+  it('either person ends a connection: counts and mutuals drop at once, and they can ask again', async () => {
+    // Fresh people, so the counts are this test's own (task-66)
+    for (const label of ['hana', 'imad', 'jana', 'kamal']) await person(label);
+    const link = async (a: string, b: string) => {
+      await as(a).post(conn(b)).expect(200);
+      await as(b).post(conn(a)).expect(200); // asking back accepts
+    };
+    await link('hana', 'imad');
+    await link('hana', 'jana');
+    await link('imad', 'jana');
+    const count = async (who: string) =>
+      (
+        (await as('kamal').get(`/researchers/${ids[who]}`).expect(200))
+          .body as ResearcherProfileResponse
+      ).connectionCount;
+    const mutualWithImad = async () => {
+      const list = (
+        await as('hana').get(`/researchers/${ids.jana}/connections`).expect(200)
+      ).body as ConnectionListResponse;
+      return list.items.find((i) => i.researcher.name === 'imad')
+        ?.mutualConnectionCount;
+    };
+    expect(await count('hana')).toBe(2);
+    expect(await count('imad')).toBe(2);
+    expect(await mutualWithImad()).toBe(1); // jana knows hana and imad
+
+    // hana asked imad first; imad, who accepted, ends it
+    const res = (await as('imad').delete(conn('hana')).expect(200))
+      .body as ConnectionStateResponse;
+    expect(res).toEqual({ connectionStatus: 'NONE', connectionCount: 1 });
+    expect(await pairRow('hana', 'imad')).toBeNull();
+    expect(await status('hana', 'imad')).toBe('NONE');
+    expect(await status('imad', 'hana')).toBe('NONE');
+    expect(await count('hana')).toBe(1);
+    expect(await count('imad')).toBe(1);
+    expect(await mutualWithImad()).toBe(0);
+
+    // Nothing left to remove, and a stranger has nothing to remove either
+    await as('imad').delete(conn('hana')).expect(404);
+    await as('kamal').delete(conn('hana')).expect(404);
+
+    // The one who asked first can end it too
+    await as('hana').delete(conn('jana')).expect(200);
+    expect(await count('hana')).toBe(0);
+
+    // Either can ask again at once
+    await as('hana').post(conn('imad')).expect(200);
+    expect(await status('hana', 'imad')).toBe('PENDING_SENT');
+    expect(await status('imad', 'hana')).toBe('PENDING_RECEIVED');
+  });
+
   it('answers only the request that was shown, not a newer one', async () => {
     await as('elias').post(conn('fadi')).expect(200);
     const shown = (

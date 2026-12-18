@@ -196,8 +196,11 @@ const routes: [string, string, Handler][] = [
     '/researchers/:id/connection',
     ({ params }) =>
       fakeConnection(params.id, (r) => {
-        if (r.connectionStatus !== 'PENDING_SENT')
-          throw new ApiError(404, 'No request to withdraw.');
+        if (r.connectionStatus === 'CONNECTED') {
+          r.connectionCount -= 1; // remove a connection (task-66)
+        } else if (r.connectionStatus !== 'PENDING_SENT') {
+          throw new ApiError(404, 'No connection or request to remove.');
+        }
         r.connectionStatus = 'NONE';
       }),
   ],

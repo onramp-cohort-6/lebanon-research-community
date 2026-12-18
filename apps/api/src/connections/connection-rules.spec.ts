@@ -3,7 +3,7 @@ import {
   canAnswer,
   inDeclineWait,
   planSend,
-  planWithdraw,
+  planRemove,
   sortedPair,
   statusFor,
   type PairRow,
@@ -91,23 +91,28 @@ describe('planSend', () => {
   });
 });
 
-describe('planWithdraw', () => {
+describe('planRemove', () => {
   it('deletes my waiting request', () => {
-    expect(planWithdraw(me, pending(me), now)).toBe('DELETE');
+    expect(planRemove(me, pending(me), now)).toBe('DELETE_REQUEST');
   });
 
   it('keeps a declined request on withdraw, so the wait does not restart', () => {
-    expect(planWithdraw(me, declined(me, 3), now)).toBe('MARK_WITHDRAWN');
-    expect(planWithdraw(me, declined(me, 3, true), now)).toBe(
-      'NOTHING_TO_WITHDRAW',
+    expect(planRemove(me, declined(me, 3), now)).toBe('MARK_WITHDRAWN');
+    expect(planRemove(me, declined(me, 3, true), now)).toBe(
+      'NOTHING_TO_REMOVE',
     );
-    expect(planWithdraw(me, declined(me, 31), now)).toBe('NOTHING_TO_WITHDRAW');
+    expect(planRemove(me, declined(me, 31), now)).toBe('NOTHING_TO_REMOVE');
   });
 
-  it("has nothing to withdraw on someone else's request or a connection", () => {
-    expect(planWithdraw(me, null, now)).toBe('NOTHING_TO_WITHDRAW');
-    expect(planWithdraw(me, pending(them), now)).toBe('NOTHING_TO_WITHDRAW');
-    expect(planWithdraw(me, accepted, now)).toBe('NOTHING_TO_WITHDRAW');
+  it('ends our connection, whichever of us asked first', () => {
+    expect(planRemove(me, accepted, now)).toBe('DISCONNECT');
+    expect(planRemove(them, accepted, now)).toBe('DISCONNECT');
+  });
+
+  it("has nothing to remove on no row, someone else's request or their decline", () => {
+    expect(planRemove(me, null, now)).toBe('NOTHING_TO_REMOVE');
+    expect(planRemove(me, pending(them), now)).toBe('NOTHING_TO_REMOVE');
+    expect(planRemove(me, declined(them, 3), now)).toBe('NOTHING_TO_REMOVE');
   });
 });
 

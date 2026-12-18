@@ -13,7 +13,8 @@ import type {
 import { apiDelete, apiPost, type ApiError } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
-export type ConnectionAction = 'connect' | 'accept' | 'decline' | 'withdraw';
+export type ConnectionAction =
+  'connect' | 'accept' | 'decline' | 'withdraw' | 'remove';
 
 // Cache entries that can show someone's connection state; "$inf$" marks the
 // "Show more" lists
@@ -21,7 +22,9 @@ const AFFECTED =
   /^(\$inf\$)?(\/me\/connection-requests|\/researchers\/[^/?]+\/connections)/;
 
 /**
- * The four connection actions on one person (task-11). Accept and decline
+ * The connection actions on one person (task-11; remove, task-66). Withdraw
+ * and remove are the same DELETE: the API withdraws my request or ends our
+ * connection, whichever the pair has. Accept and decline
  * name the request they answer, so a newer request is never answered by
  * mistake. Afterwards every view that may show that person's state
  * refreshes: their profile, the requests page with its badge, and lists.
@@ -37,7 +40,7 @@ export function useConnectionActions() {
     ): Promise<ConnectionStateResponse> => {
       const base = `/researchers/${personId}/connection`;
       let state: ConnectionStateResponse;
-      if (action === 'withdraw') {
+      if (action === 'withdraw' || action === 'remove') {
         state = await apiDelete<ConnectionStateResponse>(base);
       } else if (action === 'connect') {
         state = await apiPost<ConnectionStateResponse>(base);

@@ -21,7 +21,7 @@ import {
   DECLINE_WAIT_DAYS,
   canAnswer,
   planSend,
-  planWithdraw,
+  planRemove,
   sortedPair,
   type PairRow,
 } from './connection-rules';
@@ -139,11 +139,17 @@ export class ConnectionsService {
     return this.respond(me, other, requestId, 'DECLINED');
   }
 
-  withdraw(me: string, other: string): Promise<ConnectionStateResponse> {
+  /**
+   * Remove: withdraw the request I sent, or end our connection (task-66),
+   * for either of us. Ending it deletes the row, so nobody is told and
+   * either can ask again; both connection counts and every mutual count
+   * drop at once, because they are counted from the rows.
+   */
+  remove(me: string, other: string): Promise<ConnectionStateResponse> {
     return this.act(me, other, async (pair, now) => {
-      const plan = planWithdraw(me, pair, now);
-      if (plan === 'NOTHING_TO_WITHDRAW') {
-        throw new NotFoundException('No request to withdraw.');
+      const plan = planRemove(me, pair, now);
+      if (plan === 'NOTHING_TO_REMOVE') {
+        throw new NotFoundException('No connection or request to remove.');
       }
       const p = pair as Pair;
       if (plan === 'MARK_WITHDRAWN') {
@@ -151,8 +157,14 @@ export class ConnectionsService {
         return this.write(p, { withdrawnAt: now });
       }
       const { count } = await this.prisma.connection.deleteMany({
-        where: { id: p.id, status: 'PENDING', requesterId: me },
+        where:
+          plan === 'DISCONNECT'
+            ? { id: p.id, status: 'ACCEPTED' }
+            : { id: p.id, status: 'PENDING', requesterId: me },
       });
+      if (count === 1 && plan === 'DISCONNECT') {
+        this.logger.log(`connection ${p.id} ended by ${me}`);
+      }
       return count === 1 ? 'DONE' : 'CHANGED';
     });
   }

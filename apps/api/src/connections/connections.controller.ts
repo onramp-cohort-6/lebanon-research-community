@@ -64,13 +64,13 @@ export class ConnectionsController {
     return this.connections.decline(me, id.toLowerCase(), body.requestId);
   }
 
-  /** Withdraw the request I sent. */
+  /** Withdraw the request I sent, or end our connection (task-66). */
   @Delete('researchers/:id/connection')
-  withdraw(
+  remove(
     @CurrentUser('id') me: string,
     @Param('id', Person()) id: string,
   ): Promise<ConnectionStateResponse> {
-    return this.connections.withdraw(me, id.toLowerCase());
+    return this.connections.remove(me, id.toLowerCase());
   }
 
   @Get('researchers/:id/connections')
