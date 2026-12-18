@@ -188,13 +188,21 @@ function Queue() {
   const type = (params.get('type') as AchievementType | null) ?? undefined;
   const institutionId = params.get('institution') ?? undefined;
   const [q, setQ] = useState('');
-  const { items, counts, institutions, forbidden, error, isLoading, review } =
-    useVerificationQueue({
-      status,
-      type,
-      institutionId,
-      q: q.trim() || undefined,
-    });
+  const {
+    items,
+    counts,
+    institutions,
+    forbidden,
+    error,
+    isLoading,
+    refresh,
+    review,
+  } = useVerificationQueue({
+    status,
+    type,
+    institutionId,
+    q: q.trim() || undefined,
+  });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<VerificationItemResponse | null>(
     null,
@@ -220,8 +228,12 @@ function Queue() {
       await review(
         a.id,
         decision === 'VERIFY'
-          ? { decision }
-          : { decision, reason: reason.trim() },
+          ? { decision, submittedAt: String(a.submittedAt) }
+          : {
+              decision,
+              reason: reason.trim(),
+              submittedAt: String(a.submittedAt),
+            },
       );
       toast.success(
         decision === 'VERIFY'
@@ -231,6 +243,17 @@ function Queue() {
       setRejecting(null);
       setReason('');
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        // The owner changed the entry since this list loaded: show the current
+        // version and let the admin look again, never retry on their behalf
+        setRejecting(null);
+        setReason('');
+        await refresh();
+        toast.error(
+          'This entry changed since you opened it. The queue is refreshed: check it again before deciding.',
+        );
+        return;
+      }
       toast.error(
         e instanceof ApiError
           ? e.message

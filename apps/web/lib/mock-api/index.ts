@@ -5,14 +5,11 @@
  * can be exercised before the backend lands.
  */
 import {
-  achievementCreateRequestSchema,
   aiModeSchema,
   askPaperRequestSchema,
   clubRatingCreateRequestSchema,
   joinRequestReviewRequestSchema,
   paperAddRequestSchema,
-  type AchievementListResponse,
-  type AchievementResponse,
   type AskPaperResponse,
   type ClubDetailResponse,
   type ClubListResponse,
@@ -26,7 +23,6 @@ import * as db from './fixtures';
 import { feedRoutes } from './feed-routes';
 import { aiRoutes } from './ai-routes';
 import { aiToolsRoutes } from './ai-tools-routes';
-import { verificationRoutes } from './verification-routes';
 
 export const NOT_MOCKED = Symbol('not-mocked');
 
@@ -443,43 +439,6 @@ const routes: [string, string, Handler][] = [
       return workspace.role === 'ADMIN' ? list : { ...list, joinRequests: [] };
     },
   ],
-
-  [
-    'GET',
-    '/achievements/mine',
-    (): AchievementListResponse => ({
-      achievements: db.myAchievements,
-      total: db.myAchievements.length,
-    }),
-  ],
-
-  [
-    'POST',
-    '/achievements',
-    ({ body }): AchievementResponse => {
-      const input = parse(achievementCreateRequestSchema, body);
-      const institution =
-        Object.values(db.institutions).find(
-          (i) => i.id === input.institutionId,
-        ) ?? null;
-      const created: AchievementResponse = {
-        id: db.id(nextId++),
-        type: input.type,
-        title: input.title,
-        year: input.year,
-        proofUrl: input.proofUrl || null,
-        institution,
-        status: 'SELF_REPORTED', // naming an institution does not ask it (task-12)
-        unit: null,
-        submittedAt: null,
-        verifiedAt: null,
-        rejectionReason: null,
-        owner: { id: db.id(0), name: 'You' },
-      };
-      db.myAchievements.unshift(created);
-      return created;
-    },
-  ],
 ];
 
 function match(pattern: string, path: string): Record<string, string> | null {
@@ -507,7 +466,6 @@ export async function mockRequest(
     ...feedRoutes,
     ...aiToolsRoutes, // before aiRoutes: /papers/:id/ai/terms must win over :mode
     ...aiRoutes,
-    ...verificationRoutes,
   ]) {
     if (m !== method) continue;
     const params = match(pattern, url.pathname);

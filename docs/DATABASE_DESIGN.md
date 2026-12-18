@@ -283,6 +283,21 @@ Notation: `||--o{` is one-to-many, `||--o|` is one-to-zero-or-one, `}o--o{` is m
 
 ### 7.1 People, institutions and achievements
 
+> **Built (2026-12-14, task-12):** `achievement` and `audit_log` exist in `schema.prisma` and the migration `20261214093000_achievements_and_audit_log` (`audit_log` without `mcpClientId`: MCP is cut). Built endpoints, all for a signed-in user:
+>
+> | Endpoint                                      | Who                                                                                           | What it does                                                                                                                                                                                                                        |
+> | :-------------------------------------------- | :-------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+> | `GET /achievements/mine`                      | the owner                                                                                     | Their entries, newest year first                                                                                                                                                                                                    |
+> | `POST /achievements`                          | the owner                                                                                     | Logs an entry, always `SELF_REPORTED`, even when it names an institution                                                                                                                                                            |
+> | `PATCH /achievements/:id`                     | the owner                                                                                     | Replaces the entry; one already asked (pending, verified or rejected) goes back to `PENDING`, or to `SELF_REPORTED` if the institution was removed                                                                                  |
+> | `DELETE /achievements/:id`                    | the owner                                                                                     | Deletes it, in any status (204)                                                                                                                                                                                                     |
+> | `POST /achievements/:id/request-verification` | the owner                                                                                     | `SELF_REPORTED` or `REJECTED` to `PENDING`; needs a listed institution                                                                                                                                                              |
+> | `POST /achievements/:id/withdraw`             | the owner                                                                                     | `PENDING` to `SELF_REPORTED`                                                                                                                                                                                                        |
+> | `GET /achievements/verification-queue`        | institution admins (403 otherwise)                                                            | Pending entries oldest first; decided ones newest first, with who decided and when; counts per status; at most 100 entries, no paging yet                                                                                           |
+> | `PATCH /achievements/:id/review`              | an admin of the named institution, or of the unit asked (403 otherwise; never your own entry) | Verifies, or rejects with a reason, only the version the admin saw (the body names its `submittedAt`; 409 if the owner edited it since); writes one `AuditLog` row (`ACHIEVEMENT_VERIFIED` or `ACHIEVEMENT_REJECTED`, no workspace) |
+>
+> Someone else's entry answers 404 to its owner routes, so nothing leaks. A unit admin sees and decides only entries asked of their own unit; an organization-wide admin, every entry of the organization. The owner is not notified yet: that waits for the `Notification` table. The moves are in `apps/api/src/achievements/achievement-status.ts`.
+
 ```mermaid
 erDiagram
   User ||--o| ResearcherProfile : "has"
@@ -826,6 +841,8 @@ An admin's scope covers their unit **and every unit below it**. An organization-
 - An AUB-wide admin can post as AUB or as any faculty or department, verify anything sent to AUB, and add or rename units anywhere.
 - An FAS admin can post as FAS, Computer Science or Physics, verify entries sent to any of them, and add units under FAS. They cannot post as AUB or act for the Faculty of Medicine.
 - The verification queue shows each admin the entries inside their scope. An entry sent to AUB with no unit is seen by organization-wide admins only.
+
+> **For now (task-12, Jihad's call, Dec 14):** a unit admin sees only the entries sent to their own unit, not to the units below it. In the seed, the FAS admin therefore does not see requests sent to Computer Science or Physics; an AUB-wide admin does. The cascade above comes with task-45 (Stretch).
 
 ### Integrity rules
 

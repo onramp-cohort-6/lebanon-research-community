@@ -29,6 +29,7 @@ The public layer (PROJECT_CONTEXT.md 4.1). ResearcherProfile exists; contracts i
 - [ ] #3 Search researchers by name (the search page)
 - [ ] #4 List researchers with filters: city (including abroad), affiliation, has verified achievements
 - [ ] #5 One profile: headline, bio, links, affiliations, verified achievement count
+- [ ] #6 The profile lists the researcher's achievements, each verified one marked Verified by the organization (moved from task-12, Dec 14; the achievement table and its API come from task-12)
 <!-- AC:END -->
 
 ## Definition of Done

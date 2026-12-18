@@ -32,6 +32,7 @@ PROJECT_CONTEXT.md sections 6 and 7 (idempotent notifications, a Core worker) an
 - [ ] #3 A notification never reveals data from a workspace the person is not in (test)
 - [ ] #4 A re-run job never notifies twice: UNIQUE(idempotencyKey) (test)
 - [ ] #5 The bell and the unread badge run on the real API
+- [ ] #6 An achievement decision notifies its owner (from task-12): PATCH /achievements/:id/review, verified (by which institution) or rejected (with the reason). Enqueue it in AchievementsService.review after the audit row. That job carries no workspaceId: verification belongs to an institution, not a workspace (task-12, Jihad's call 5A), so it is the exception to #1
 <!-- AC:END -->
 
 ## Definition of Done
