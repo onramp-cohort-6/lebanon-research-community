@@ -32,12 +32,14 @@ const ATTEMPTS = 3;
 
 const pairSelect = {
   id: true,
+  userLowId: true,
+  userHighId: true,
   requesterId: true,
   status: true,
   respondedAt: true,
   withdrawnAt: true,
 } satisfies Prisma.ConnectionSelect;
-type Pair = PairRow & { id: string };
+type Pair = PairRow & { id: string; userLowId: string; userHighId: string };
 
 /** Whether a conditional write found the row as it was read. */
 type Outcome = 'DONE' | 'CHANGED';
@@ -100,19 +102,22 @@ export class ConnectionsService {
         case 'ACCEPT':
           return this.answer(pair as Pair, other, 'ACCEPTED', now);
         case 'RESEND':
-          return this.write(pair as Pair, {
+          // A new request is a new row, so no answer given with the old
+          // request's id can land on it
+          return this.replace(pair as Pair, {
             requesterId: me,
             status: 'PENDING',
             requestedAt: now,
-            respondedAt: null,
-            withdrawnAt: null,
           });
         case 'HOLD':
-          // Looks sent to the sender, with a new sent time like a real new
-          // request; the person who declined isn't asked again
-          return this.write(pair as Pair, {
-            withdrawnAt: null,
+          // Looks exactly like a real new request to the sender (new id, new
+          // sent time), but stays declined: nobody is asked again, and the
+          // wait still counts from the decline
+          return this.replace(pair as Pair, {
+            requesterId: me,
+            status: 'DECLINED',
             requestedAt: now,
+            respondedAt: (pair as Pair).respondedAt,
           });
       }
     });
@@ -355,19 +360,40 @@ export class ConnectionsService {
     return count === 1 ? 'DONE' : 'CHANGED';
   }
 
+  /**
+   * Swaps the pair's row for a new one (a new id), only if the old row is
+   * still exactly as it was read.
+   */
+  private replace(
+    pair: Pair,
+    data: Omit<
+      Prisma.ConnectionUncheckedCreateInput,
+      'id' | 'userLowId' | 'userHighId'
+    >,
+  ): Promise<Outcome> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.connection.deleteMany({
+        where: unchanged(pair),
+      });
+      if (count !== 1) return 'CHANGED';
+      await tx.connection.create({
+        data: {
+          ...data,
+          userLowId: pair.userLowId,
+          userHighId: pair.userHighId,
+        },
+      });
+      return 'DONE';
+    });
+  }
+
   /** Updates the pair only if it is still exactly as it was read. */
   private async write(
     pair: Pair,
     data: Prisma.ConnectionUncheckedUpdateManyInput,
   ): Promise<Outcome> {
     const { count } = await this.prisma.connection.updateMany({
-      where: {
-        id: pair.id,
-        status: pair.status,
-        requesterId: pair.requesterId,
-        respondedAt: pair.respondedAt,
-        withdrawnAt: pair.withdrawnAt,
-      },
+      where: unchanged(pair),
       data,
     });
     return count === 1 ? 'DONE' : 'CHANGED';
@@ -421,5 +447,16 @@ function after(
       { [field]: { lt: cursor.at } },
       { [field]: cursor.at, id: { lt: cursor.id } },
     ],
+  };
+}
+
+/** Matches the pair's row only if nobody changed it since it was read. */
+function unchanged(pair: Pair): Prisma.ConnectionWhereInput {
+  return {
+    id: pair.id,
+    status: pair.status,
+    requesterId: pair.requesterId,
+    respondedAt: pair.respondedAt,
+    withdrawnAt: pair.withdrawnAt,
   };
 }

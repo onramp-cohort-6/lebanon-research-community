@@ -30,6 +30,7 @@ describe('ConnectionsService', () => {
   let updateMany: jest.Mock;
   let assertVisible: jest.Mock;
   let isVisible: jest.Mock;
+  let deleteMany: jest.Mock;
 
   beforeEach(async () => {
     findUnique = jest.fn().mockResolvedValue(null);
@@ -37,6 +38,7 @@ describe('ConnectionsService', () => {
     updateMany = jest.fn().mockResolvedValue({ count: 1 });
     assertVisible = jest.fn().mockResolvedValue(undefined);
     isVisible = jest.fn().mockResolvedValue(true);
+    deleteMany = jest.fn().mockResolvedValue({ count: 1 });
     const moduleRef = await Test.createTestingModule({
       providers: [
         ConnectionsService,
@@ -47,8 +49,11 @@ describe('ConnectionsService', () => {
               findUnique,
               create,
               updateMany,
-              deleteMany: jest.fn(),
+              deleteMany,
             },
+            // The transaction client is the same mock
+            $transaction: (fn: (tx: unknown) => unknown) =>
+              fn({ connection: { create, deleteMany } }),
           },
         },
         {
@@ -144,20 +149,33 @@ describe('ConnectionsService', () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('gives a held request a new sent time, like a real new request', async () => {
+  it('gives a held request a new row: new id and sent time, still declined', async () => {
+    const declinedAt = new Date(Date.now() - 86_400_000);
     findUnique.mockResolvedValue({
       id: 'pair-1',
+      userLowId: me,
+      userHighId: them,
       requesterId: me,
       status: 'DECLINED',
-      respondedAt: new Date(),
+      respondedAt: declinedAt,
       withdrawnAt: new Date(),
     });
     await service.send(me, them);
-    expect(updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { withdrawnAt: null, requestedAt: expect.any(Date) as unknown },
-      }),
-    );
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ id: 'pair-1' }) as unknown,
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userLowId: me,
+        userHighId: them,
+        requesterId: me,
+        status: 'DECLINED',
+        respondedAt: declinedAt,
+        requestedAt: expect.any(Date) as unknown,
+      }) as unknown,
+    });
+    const [[arg]] = create.mock.calls as [[{ data: object }]];
+    expect(arg.data).not.toHaveProperty('id');
   });
 });
 

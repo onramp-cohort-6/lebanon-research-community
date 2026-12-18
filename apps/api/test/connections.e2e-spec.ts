@@ -184,6 +184,23 @@ describe('Connections (e2e)', () => {
     await as('elias').delete(conn('fadi')).expect(200);
   });
 
+  it('gives every new request a new id, so an old answer cannot reach it', async () => {
+    await as('dina').post(conn('elias')).expect(200);
+    const first = (
+      (await as('elias').get(`/researchers/${ids.dina}`).expect(200))
+        .body as ResearcherProfileResponse
+    ).connectionRequestId;
+    expect((await answer('elias', 'dina', 'decline')).status).toBe(200);
+    await as('elias').post(conn('dina')).expect(200); // the decliner asks
+    expect((await answer('dina', 'elias', 'decline')).status).toBe(200);
+    await as('dina').post(conn('elias')).expect(200); // and so does dina
+    await as('elias')
+      .post(`${conn('dina')}/accept`)
+      .send({ requestId: first })
+      .expect(409);
+    expect((await answer('elias', 'dina', 'accept')).status).toBe(200);
+  });
+
   describe('a decline', () => {
     beforeAll(async () => {
       await as('elias').post(conn('amal')).expect(200);
@@ -210,10 +227,14 @@ describe('Connections (e2e)', () => {
       expect(names(await requests('amal'))).not.toContain('elias');
       // A new sent time, as a real new request would have: the Sent tab
       // must not give the decline away
+      // and a new id, as a withdrawn and re-sent pending request gets, so
+      // no list cursor can tell the two apart either
       const after = await pairRow('elias', 'amal');
       expect(after!.requestedAt.getTime()).toBeGreaterThan(
         held!.requestedAt.getTime(),
       );
+      expect(after!.id).not.toBe(held!.id);
+      expect(after!.respondedAt).toEqual(held!.respondedAt); // wait unchanged
     });
 
     it('lets the sender really ask again once the 30 days have passed', async () => {
