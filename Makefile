@@ -2,6 +2,7 @@
 # `make` or `make help` lists the targets. Everything here also works as `npm run <script>`.
 
 .DEFAULT_GOAL := help
+.NOTPARALLEL:
 .PHONY: help setup dev build services services-stop docker-up docker-down docker-logs \
 	migrate generate deploy seed db-reset lint lint-fix types test e2e format format-check check
 
@@ -34,7 +35,7 @@ docker-logs: ## Follow the api and web logs in Docker
 ##@ Database
 migrate: ## Create and apply a migration: make migrate name=add_clubs
 	@test -n "$(name)" || { echo "Usage: make migrate name=<change>"; exit 1; }
-	npm run db:migrate -- --name $(name)
+	npm run db:migrate -- --name "$(name)"
 generate: ## Regenerate the Prisma client
 	npm run db:generate
 deploy: ## Apply pending migrations
@@ -59,4 +60,4 @@ format: ## Format code
 	npm run format
 format-check: ## Check formatting
 	npm run format:check
-check: lint types test format-check build e2e ## Run what CI runs, in CI's order
+check: lint types test format-check build e2e ## Run what CI runs, in CI's order (also under make -j)
