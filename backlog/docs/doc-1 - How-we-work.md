@@ -63,7 +63,7 @@ The rules are checked by the repo wherever that is possible, so mistakes are cau
 - One task in progress per person
 - Each of us authors and reviews in all four areas: frontend, backend, infrastructure, AI
 - A review checks the task's criteria and the Definition of Done, not only the code style
-- One concern per PR, under about 400 changed lines (a guideline: a large migration may need more)
+- One concern per PR, under about 1,500 changed lines (a guideline: a large migration may need more)
 
 ## Finishing a task
 
@@ -91,7 +91,7 @@ The guide grades each of us on contributing "across frontend, backend, infrastru
 - Request and response shapes live in `packages/contracts`
 - The mock routes the task replaces are deleted from `apps/web/lib/mock-api`
 - New endpoints are listed in the API contract in `ARCHITECTURE.md`
-- PR template filled, the task linked, under about 400 changed lines
+- PR template filled, the task linked, under about 1,500 changed lines
 - Approved by a teammate before merge
 
 Docs and setup tasks carry a shorter list.
@@ -117,7 +117,7 @@ Core comes first. If a sprint runs short, we cut or move scope, never the submis
 - No direct pushes to `main`: changes land only through a PR that is green and approved by a teammate other than its author. A team rule, since GitHub does not enforce it here (see "What the repo checks, and what it can't").
 - Short-lived branches from `main`, one task each: `feat/`, `fix/`, `chore/`, `docs/`, `test/`, then `task-<n>-<short-name>`.
 - Conventional Commits with the package as scope, as PROJECT_CONTEXT.md section 12 says: `feat(api): add join request approval`.
-- One concern per PR, under about 400 changed lines. A bigger task is split into two PRs.
+- One concern per PR, under about 1,500 changed lines. A bigger task is split into two PRs.
 - Behind main before review? Merge main into your branch and make sure CI is green again.
 
 ## Why this way

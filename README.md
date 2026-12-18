@@ -122,7 +122,7 @@ Tasks live as Markdown files in [`backlog/`](backlog/), one per task, in one-wee
 - One short-lived branch per task, from `main`: `feat/`, `fix/`, `chore/`, `docs/` or `test/`, then `task-<n>-<short-name>` (for example `feat/task-6-workspaces-api`).
 - Claim a task on its branch and open a draft PR right away, so the team sees it is taken.
 - Conventional Commits with the package as scope: `feat(api): add join request approval`.
-- One concern per PR, under about 400 changed lines; the PR template filled, with the task ID linked.
+- One concern per PR, under about 1,500 changed lines; the PR template filled, with the task ID linked.
 
 ## Quality gates
 
