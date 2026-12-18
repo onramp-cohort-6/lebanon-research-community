@@ -13,9 +13,15 @@ describe('WorkspaceGuard', () => {
   const userId = '01890a5d-ac96-774b-bcce-b302099a8058';
   const findUnique = jest.fn();
   const prisma = { membership: { findUnique } } as unknown as PrismaService;
+  const handler = () => undefined;
+  const controller = class {};
+  // Decorators on the route handler, and on its controller class
   let metadata: Record<string, unknown>;
+  let classMetadata: Record<string, unknown>;
   const reflector = {
-    getAllAndOverride: (key: string) => metadata[key],
+    get: (key: string, target: unknown) =>
+      target === handler ? metadata[key] : classMetadata[key],
+    getAllAndOverride: (key: string) => metadata[key] ?? classMetadata[key],
   } as unknown as Reflector;
   const guard = new WorkspaceGuard(reflector, prisma);
 
@@ -26,13 +32,14 @@ describe('WorkspaceGuard', () => {
   });
   const context = (request: object) =>
     ({
-      getHandler: () => undefined,
-      getClass: () => undefined,
+      getHandler: () => handler,
+      getClass: () => controller,
       switchToHttp: () => ({ getRequest: () => request }),
     }) as unknown as ExecutionContext;
 
   beforeEach(() => {
     metadata = {};
+    classMetadata = {};
     findUnique.mockReset();
   });
 
@@ -104,5 +111,24 @@ describe('WorkspaceGuard', () => {
     await expect(guard.canActivate(context(request))).resolves.toBe(true);
     expect(findUnique).not.toHaveBeenCalled();
     expect(request.workspace).toBeUndefined();
+  });
+
+  it('ignores @NonMembersAllowed() on a controller class', async () => {
+    classMetadata[NON_MEMBERS_ALLOWED_KEY] = true;
+    findUnique.mockResolvedValue(null);
+
+    await expect(
+      guard.canActivate(context(requestFor({ workspaceId }))),
+    ).rejects.toThrow(NotFoundException);
+    expect(findUnique).toHaveBeenCalled();
+  });
+
+  it('reads @WorkspaceRole() from the controller class too', async () => {
+    classMetadata[WORKSPACE_ROLE_KEY] = 'ADMIN';
+    findUnique.mockResolvedValue({ role: 'MEMBER' });
+
+    await expect(
+      guard.canActivate(context(requestFor({ workspaceId }))),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

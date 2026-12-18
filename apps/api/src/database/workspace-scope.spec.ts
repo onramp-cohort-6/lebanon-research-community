@@ -75,6 +75,85 @@ describe('workspace scope', () => {
     });
   });
 
+  it('connects the workspace when the row sets relations with connect', () => {
+    expect(
+      scopeArgs(
+        'Membership',
+        'create',
+        { data: { user: { connect: { id: 'u' } }, role: 'MEMBER' } },
+        ws,
+      ),
+    ).toEqual({
+      data: {
+        user: { connect: { id: 'u' } },
+        role: 'MEMBER',
+        workspace: { connect: { id: ws } },
+      },
+    });
+  });
+
+  it('accepts a workspace relation that names the scoped workspace', () => {
+    const data = {
+      user: { connect: { id: 'u' } },
+      workspace: { connect: { id: ws } },
+    };
+    expect(scopeArgs('Membership', 'create', { data }, ws)).toEqual({ data });
+  });
+
+  it('reads a Json column as a value, not as a relation', () => {
+    expect(
+      scopeArgs(
+        'AuditLog',
+        'create',
+        { data: { action: 'X', detail: { create: 1, delete: 2 } } },
+        ws,
+      ),
+    ).toEqual({
+      data: { action: 'X', detail: { create: 1, delete: 2 }, workspaceId: ws },
+    });
+  });
+
+  it.each([
+    [
+      'User',
+      'update',
+      { where: {}, data: { memberships: { deleteMany: {} } } },
+    ],
+    [
+      'User',
+      'create',
+      { data: { email: 'a', memberships: { create: { workspaceId: other } } } },
+    ],
+    [
+      'User',
+      'upsert',
+      { where: {}, create: {}, update: { memberships: { deleteMany: {} } } },
+    ],
+    [
+      'User',
+      'update',
+      {
+        where: {},
+        data: { memberships: { connect: { workspaceId_userId: {} } } },
+      },
+    ],
+    [
+      'Workspace',
+      'update',
+      { where: {}, data: { memberships: { deleteMany: {} } } },
+    ],
+    ['Membership', 'update', { where: {}, data: { user: { delete: true } } }],
+  ])('refuses a nested write through %s (%s)', (model, operation, args) => {
+    expect(() => scopeArgs(model, operation, args, ws)).toThrow(
+      /is not scoped/,
+    );
+  });
+
+  it('lets a public model write its own columns', () => {
+    const args = { where: { id: 'u' }, data: { name: 'Elie' } };
+    expect(scopeArgs('User', 'update', args, ws)).toEqual(args);
+  });
+
   it('scopes both sides of an upsert', () => {
     expect(
       scopeArgs(

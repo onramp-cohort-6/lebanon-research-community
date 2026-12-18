@@ -93,6 +93,36 @@ describe('forWorkspace (database)', () => {
     expect(bobInB.role).toBe('MEMBER');
   });
 
+  it('creates a row that sets relations with connect, in the scoped workspace', async () => {
+    const row = await prisma.forWorkspace(clubA, alice, (tx) =>
+      tx.membership.create({
+        data: {
+          user: { connect: { id: bob } },
+          workspace: { connect: { id: clubA } },
+          role: 'MEMBER',
+        },
+        select: { workspaceId: true, userId: true },
+      }),
+    );
+    expect(row).toEqual({ workspaceId: clubA, userId: bob });
+    await prisma.membership.delete({
+      where: { workspaceId_userId: { workspaceId: clubA, userId: bob } },
+    });
+  });
+
+  it('refuses a nested write through a public model, so no other workspace changes', async () => {
+    await expect(
+      prisma.forWorkspace(clubA, alice, (tx) =>
+        tx.user.update({
+          where: { id: alice },
+          data: { memberships: { deleteMany: {} } },
+        }),
+      ),
+    ).rejects.toThrow(/is not scoped/);
+    const kept = await prisma.membership.count({ where: { userId: alice } });
+    expect(kept).toBe(2);
+  });
+
   it('sets app.workspace_id and app.user_id for the transaction only', async () => {
     const inside = await prisma.forWorkspace(
       clubA,

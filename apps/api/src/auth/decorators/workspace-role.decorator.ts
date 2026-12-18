@@ -19,7 +19,8 @@ export const WorkspaceRole = (role: MembershipRole) =>
 /**
  * Lets a route with `:workspaceId` skip the membership check, for what a
  * non-member must reach: the public club card, a join request. The route then
- * gets no `@CurrentWorkspace()` and must not touch tenant tables.
+ * gets no `@CurrentWorkspace()` and must not touch tenant tables. Put it on
+ * the route handler: on a controller class it is ignored.
  */
 export const NonMembersAllowed = () =>
   SetMetadata(NON_MEMBERS_ALLOWED_KEY, true);

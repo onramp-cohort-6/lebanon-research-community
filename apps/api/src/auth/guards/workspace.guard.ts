@@ -49,11 +49,12 @@ export class WorkspaceGuard implements CanActivate {
     if (workspaceId === undefined) return true;
     if (typeof workspaceId !== 'string') throw this.notFound();
 
-    const targets = [context.getHandler(), context.getClass()];
+    // Read from the handler only: on a class it would silently open every
+    // route added to that controller later
     if (
-      this.reflector.getAllAndOverride<boolean>(
+      this.reflector.get<boolean | undefined>(
         NON_MEMBERS_ALLOWED_KEY,
-        targets,
+        context.getHandler(),
       )
     ) {
       return true;
@@ -73,7 +74,7 @@ export class WorkspaceGuard implements CanActivate {
 
     const required = this.reflector.getAllAndOverride<
       MembershipRole | undefined
-    >(WORKSPACE_ROLE_KEY, targets);
+    >(WORKSPACE_ROLE_KEY, [context.getHandler(), context.getClass()]);
     if (required && ROLE_RANK[membership.role] < ROLE_RANK[required]) {
       throw new ForbiddenException(
         `Only a workspace ${required.toLowerCase()} can do this.`,
