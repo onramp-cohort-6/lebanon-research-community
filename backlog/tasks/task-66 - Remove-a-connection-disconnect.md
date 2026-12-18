@@ -1,10 +1,11 @@
 ---
 id: TASK-66
 title: Remove a connection (disconnect)
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-18T09:19:01Z'
-updated_date: '2026-12-18T09:19:41Z'
+updated_date: '2026-12-18T20:49:05Z'
 labels:
   - backend
   - frontend
