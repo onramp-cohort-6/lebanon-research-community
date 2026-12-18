@@ -94,7 +94,8 @@ describe('Club library (e2e)', () => {
       })
     ).id;
   const until = async (check: () => Promise<boolean>) => {
-    for (let i = 0; i < 50; i++) {
+    // A queue worker can take a few seconds to pick a job up on a busy CI runner
+    for (let i = 0; i < 150; i++) {
       if (await check()) return;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -169,7 +170,7 @@ describe('Club library (e2e)', () => {
       year: 2024,
       venue: 'Fake Journal',
     });
-  });
+  }, 20_000);
 
   it('queues the indexing job with the workspace it belongs to', async () => {
     const queue = app.get<Queue<PaperIndexJob>>(
@@ -232,7 +233,7 @@ describe('Club library (e2e)', () => {
     await until(async () =>
       (await library('mona', 'A')).some((p) => p.lookupStatus === 'NOT_FOUND'),
     );
-  });
+  }, 20_000);
 
   it('refuses text that is not a DOI (400)', async () => {
     await as('mona')
