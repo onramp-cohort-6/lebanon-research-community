@@ -22,6 +22,10 @@ Organizations (universities, companies, research centres) are public identities,
 
 There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; no workspace is created (a user's own papers are reading lists). Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
 
+## Achievements
+
+A researcher logs an achievement (`POST /achievements`), lists it (`GET /achievements/mine`), edits it (`PATCH /achievements/:id`) and deletes it (`DELETE /achievements/:id`). Naming an institution does not ask it: the owner asks with `POST /achievements/:id/request-verification` and can take the request back with `POST /achievements/:id/withdraw`. Admins of that institution, or of the unit asked, read `GET /achievements/verification-queue` and decide with `PATCH /achievements/:id/review`; every decision writes an `audit_log` row. The status moves are in `apps/api/src/achievements/achievement-status.ts`; the full endpoint table is in [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §7.1.
+
 ## Files
 
 Avatars, post attachments and paper PDFs live in one private S3-compatible bucket (RustFS locally, Cloudflare R2 in production), with one `stored_file` row per object. Browsers upload straight to a signed PUT URL and the API never handles the bytes; the API then checks the object's size and first bytes before marking it READY. Reads go through `GET /files/:id/content`, which checks access and redirects to a signed link. An hourly BullMQ job deletes abandoned uploads. Full flow and rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §11.
