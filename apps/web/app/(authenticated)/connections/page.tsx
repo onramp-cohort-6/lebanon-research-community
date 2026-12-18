@@ -9,6 +9,7 @@ import type { ConnectionPersonResponse } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import {
   useConnectionActions,
+  useConnectionRequestCounts,
   useConnectionRequests,
   useConnections,
   type ConnectionAction,
@@ -21,7 +22,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/page-header';
 import { RailSection, SideRail } from '@/components/side-rail';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
-import { ConnectionPersonRow, Pager } from '@/components/connection-person-row';
+import {
+  ConnectionPersonRow,
+  ShowMore,
+} from '@/components/connection-person-row';
 
 type Tab = 'received' | 'sent' | 'connections';
 const TABS: { value: Tab; label: string }[] = [
@@ -61,32 +65,25 @@ const EMPTY: Record<Tab, { title: string; body: React.ReactNode }> = {
   },
 };
 
-function List({
+type PagedPeople = ReturnType<typeof useConnections>;
+
+/** One tab's people, with its actions and "Show more". */
+function PeopleList({
   tab,
-  page,
-  onPage,
+  list,
+  waiting,
   busyId,
   onAct,
 }: {
   tab: Tab;
-  page: number;
-  onPage: (page: number) => void;
+  list: PagedPeople;
+  waiting?: boolean; // the list's owner is not known yet
   busyId: string | null;
   onAct: (p: ConnectionPersonResponse, action: ConnectionAction) => void;
 }) {
-  const { user } = useUser();
-  const requests = useConnectionRequests({
-    direction: tab === 'sent' ? 'SENT' : 'RECEIVED',
-    page: tab === 'connections' || page === 1 ? undefined : page,
-  });
-  const mine = useConnections(
-    tab === 'connections' ? user?.id : undefined,
-    page,
-  );
-  const { data, error, isLoading } = tab === 'connections' ? mine : requests;
-
+  const { items, error, isLoading } = list;
   if (error) return <ErrorPanel error={error} />;
-  if ((isLoading || (tab === 'connections' && !user)) && !data)
+  if (waiting || (isLoading && !items))
     return (
       <div className="space-y-3">
         {[0, 1, 2].map((i) => (
@@ -94,23 +91,7 @@ function List({
         ))}
       </div>
     );
-  // The last person on a later page was answered: offer the first page
-  if (!data?.items.length && page > 1)
-    return (
-      <StatePanel
-        title="Nothing left on this page"
-        action={
-          <Button
-            variant="outline"
-            className="rounded-full bg-card"
-            onClick={() => onPage(1)}
-          >
-            Go to the first page
-          </Button>
-        }
-      />
-    );
-  if (!data?.items.length)
+  if (!items?.length)
     return (
       <StatePanel title={EMPTY[tab].title}>
         <span className="[&_a]:text-cedar-700 [&_a]:hover:underline">
@@ -119,6 +100,7 @@ function List({
       </StatePanel>
     );
 
+  const busy = busyId !== null;
   const spinner = (p: ConnectionPersonResponse, Icon: typeof Check) =>
     busyId === p.researcher.id ? (
       <Loader2 className="h-4 w-4 animate-spin" />
@@ -129,74 +111,96 @@ function List({
   return (
     <>
       <ul className="space-y-3">
-        {data.items.map((p) => {
-          const busy = busyId !== null;
-          return (
-            <ConnectionPersonRow
-              key={p.researcher.id}
-              person={p}
-              meta={
-                tab === 'received'
-                  ? `Asked ${timeAgo(p.since)}`
-                  : tab === 'sent'
-                    ? `Sent ${timeAgo(p.since)}`
-                    : `Connected ${timeAgo(p.since)}`
-              }
-              actions={
-                tab === 'received' ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-full bg-card"
-                      disabled={busy}
-                      onClick={() => onAct(p, 'decline')}
-                    >
-                      <X className="h-4 w-4" /> Decline
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="rounded-full"
-                      disabled={busy}
-                      onClick={() => onAct(p, 'accept')}
-                    >
-                      {spinner(p, Check)} Accept
-                    </Button>
-                  </>
-                ) : tab === 'sent' ? (
+        {items.map((p) => (
+          <ConnectionPersonRow
+            key={p.researcher.id}
+            person={p}
+            meta={
+              tab === 'received'
+                ? `Asked ${timeAgo(p.since)}`
+                : tab === 'sent'
+                  ? `Sent ${timeAgo(p.since)}`
+                  : `Connected ${timeAgo(p.since)}`
+            }
+            actions={
+              tab === 'received' ? (
+                <>
                   <Button
                     variant="outline"
                     size="sm"
                     className="rounded-full bg-card"
                     disabled={busy}
-                    onClick={() => onAct(p, 'withdraw')}
+                    onClick={() => onAct(p, 'decline')}
                   >
-                    {spinner(p, Undo2)} Withdraw
+                    <X className="h-4 w-4" /> Decline
                   </Button>
-                ) : (
                   <Button
-                    asChild
-                    variant="ghost"
                     size="sm"
                     className="rounded-full"
+                    disabled={busy}
+                    onClick={() => onAct(p, 'accept')}
                   >
-                    <Link href={`/community/${p.researcher.id}`}>
-                      View profile
-                    </Link>
+                    {spinner(p, Check)} Accept
                   </Button>
-                )
-              }
-            />
-          );
-        })}
+                </>
+              ) : tab === 'sent' ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full bg-card"
+                  disabled={busy}
+                  onClick={() => onAct(p, 'withdraw')}
+                >
+                  {spinner(p, Undo2)} Withdraw
+                </Button>
+              ) : (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full"
+                >
+                  <Link href={`/community/${p.researcher.id}`}>
+                    View profile
+                  </Link>
+                </Button>
+              )
+            }
+          />
+        ))}
       </ul>
-      <Pager
-        page={data.page}
-        pageSize={data.pageSize}
-        total={data.total}
-        onPage={onPage}
+      <ShowMore
+        shown={items.length}
+        total={list.total}
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        onClick={list.showMore}
       />
     </>
+  );
+}
+
+type ListProps = Omit<Parameters<typeof PeopleList>[0], 'list' | 'tab'>;
+
+function RequestsTab({
+  direction,
+  ...props
+}: ListProps & { direction: 'RECEIVED' | 'SENT' }) {
+  const list = useConnectionRequests(direction);
+  return (
+    <PeopleList
+      tab={direction === 'SENT' ? 'sent' : 'received'}
+      list={list}
+      {...props}
+    />
+  );
+}
+
+function MyConnectionsTab(props: ListProps) {
+  const { user } = useUser();
+  const list = useConnections(user?.id);
+  return (
+    <PeopleList tab="connections" list={list} waiting={!user} {...props} />
   );
 }
 
@@ -205,22 +209,17 @@ function ConnectionsInbox() {
   const params = useSearchParams();
   const tab =
     TABS.find((t) => t.value === params.get('tab'))?.value ?? 'received';
-  const page = Math.max(1, Number(params.get('page')) || 1);
   const { user } = useUser();
-  // Always the RECEIVED first page: its counts fill both request tabs, and it
-  // is the same request the account menu badge makes, so SWR shares it
-  const { data: summary } = useConnectionRequests({ direction: 'RECEIVED' });
-  const { data: mine } = useConnections(user?.id);
+  // The same request as the account menu badge, so SWR shares it
+  const counts = useConnectionRequestCounts();
+  const mine = useConnections(user?.id);
   const act = useConnectionActions();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const go = (next: { tab?: Tab; page?: number }) => {
+  const go = (t: Tab) => {
     const q = new URLSearchParams(window.location.search);
-    const t = next.tab ?? tab;
     if (t === 'received') q.delete('tab');
     else q.set('tab', t);
-    if (next.page && next.page > 1) q.set('page', String(next.page));
-    else q.delete('page');
     router.replace(`/connections${q.size ? `?${q}` : ''}`, { scroll: false });
   };
 
@@ -230,7 +229,7 @@ function ConnectionsInbox() {
   ) => {
     setBusyId(p.researcher.id);
     try {
-      await act(p.researcher.id, action);
+      await act(p.researcher.id, action, p.requestId);
       if (action !== 'connect')
         toast.success(`${DONE[action]} ${p.researcher.name}.`);
     } catch (e) {
@@ -243,9 +242,9 @@ function ConnectionsInbox() {
   };
 
   const count: Record<Tab, number | undefined> = {
-    received: summary?.counts.received,
-    sent: summary?.counts.sent,
-    connections: mine?.total,
+    received: counts?.received,
+    sent: counts?.sent,
+    connections: mine.total,
   };
 
   return (
@@ -272,7 +271,7 @@ function ConnectionsInbox() {
                 key={t.value}
                 role="tab"
                 aria-selected={tab === t.value}
-                onClick={() => go({ tab: t.value })}
+                onClick={() => go(t.value)}
                 className={cn(
                   'shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
                   tab === t.value
@@ -290,13 +289,18 @@ function ConnectionsInbox() {
             ))}
           </div>
 
-          <List
-            tab={tab}
-            page={page}
-            onPage={(p) => go({ page: p })}
-            busyId={busyId}
-            onAct={onAct}
-          />
+          {/* A tab change starts a new list, so no row of the last tab
+              lingers with this tab's buttons while it loads */}
+          {tab === 'connections' ? (
+            <MyConnectionsTab key={tab} busyId={busyId} onAct={onAct} />
+          ) : (
+            <RequestsTab
+              key={tab}
+              direction={tab === 'sent' ? 'SENT' : 'RECEIVED'}
+              busyId={busyId}
+              onAct={onAct}
+            />
+          )}
         </div>
 
         <SideRail>

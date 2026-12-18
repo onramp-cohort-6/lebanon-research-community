@@ -46,7 +46,10 @@ export const institutions = {
 
 type Seed = Omit<
   ResearcherProfileResponse,
-  'verifiedAchievementCount' | 'achievements' | 'connectionStatus'
+  | 'verifiedAchievementCount'
+  | 'achievements'
+  | 'connectionStatus'
+  | 'connectionRequestId'
 > & { achievements: Omit<AchievementResponse, 'owner'>[] };
 
 const ach = (
@@ -455,6 +458,8 @@ export const researchers: ResearcherProfileResponse[] = seeds.map((s) => ({
   ).length,
   connectionStatus:
     s.id === id(1) ? 'CONNECTED' : s.id === id(6) ? 'PENDING_RECEIVED' : 'NONE',
+  connectionRequestId:
+    s.id === id(6) ? '00000000-0000-4000-8000-00000000c006' : null,
 }));
 
 // ---------------------------------------------------------------- clubs

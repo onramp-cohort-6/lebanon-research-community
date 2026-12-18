@@ -1,8 +1,10 @@
 'use client';
 
+import useSWRInfinite from 'swr/infinite';
 import useSWR, { useSWRConfig } from 'swr';
 import { useCallback } from 'react';
 import type {
+  ConnectionAnswerRequest,
   ConnectionListResponse,
   ConnectionRequestListRequest,
   ConnectionRequestListResponse,
@@ -13,62 +15,94 @@ import { toQuery } from '@/lib/query';
 
 export type ConnectionAction = 'connect' | 'accept' | 'decline' | 'withdraw';
 
+// Cache entries that can show someone's connection state; "$inf$" marks the
+// "Show more" lists
+const AFFECTED =
+  /^(\$inf\$)?(\/me\/connection-requests|\/researchers\/[^/?]+\/connections)/;
+
 /**
- * The four connection actions on one person (task-11). After each one, every
- * view that may show that person's state refreshes: their profile, the
- * requests page with its badge, and connection lists.
+ * The four connection actions on one person (task-11). Accept and decline
+ * name the request they answer, so a newer request is never answered by
+ * mistake. Afterwards every view that may show that person's state
+ * refreshes: their profile, the requests page with its badge, and lists.
  */
 export function useConnectionActions() {
-  const { mutate } = useSWRConfig();
+  const { mutate, cache } = useSWRConfig();
 
   return useCallback(
     async (
       personId: string,
       action: ConnectionAction,
+      requestId?: string | null,
     ): Promise<ConnectionStateResponse> => {
       const base = `/researchers/${personId}/connection`;
-      const state =
-        action === 'withdraw'
-          ? await apiDelete<ConnectionStateResponse>(base)
-          : await apiPost<ConnectionStateResponse>(
-              action === 'connect' ? base : `${base}/${action}`,
-            );
-      await mutate(
-        (key) =>
-          typeof key === 'string' &&
-          (key === `/researchers/${personId}` ||
-            key.startsWith('/me/connection-requests') ||
-            /^\/researchers\/[^/]+\/connections/.test(key)),
+      let state: ConnectionStateResponse;
+      if (action === 'withdraw') {
+        state = await apiDelete<ConnectionStateResponse>(base);
+      } else if (action === 'connect') {
+        state = await apiPost<ConnectionStateResponse>(base);
+      } else {
+        const body: ConnectionAnswerRequest = { requestId: requestId ?? '' };
+        state = await apiPost<ConnectionStateResponse>(
+          `${base}/${action}`,
+          body,
+        );
+      }
+      // A key filter skips "Show more" lists, so name each cached key
+      const keys = [...cache.keys()].filter(
+        (k) => k === `/researchers/${personId}` || AFFECTED.test(k),
       );
+      await Promise.all(keys.map((k) => mutate(k)));
       return state;
     },
-    [mutate],
+    [mutate, cache],
   );
+}
+
+/** Both request counts, for the tabs and the account menu badge. */
+export function useConnectionRequestCounts(enabled = true) {
+  const { data } = useSWR<ConnectionRequestListResponse, ApiError>(
+    enabled ? '/me/connection-requests' : null,
+  );
+  return data?.counts;
 }
 
 /**
- * Requests waiting for me, or that I sent; counts feed the tabs and badge.
- * Pass null to wait (e.g. until the user is known).
+ * A list that grows with "Show more": each page asks for the rows after the
+ * last one it has, so answering a request never makes anyone get skipped.
  */
+function usePagedList<T extends ConnectionListResponse>(path: string | null) {
+  const { data, error, isLoading, isValidating, size, setSize } =
+    useSWRInfinite<T, ApiError>((index, previous: T | null) => {
+      if (!path) return null;
+      if (index === 0) return path;
+      if (!previous?.nextCursor) return null;
+      const join = path.includes('?') ? '&' : '?';
+      return `${path}${join}cursor=${previous.nextCursor}`;
+    });
+  return {
+    items: data?.flatMap((p) => p.items),
+    total: data?.[0]?.total,
+    hasMore: !!data?.at(-1)?.nextCursor,
+    loadingMore: isValidating && size > (data?.length ?? 0),
+    showMore: () => void setSize(size + 1),
+    error,
+    isLoading,
+  };
+}
+
+/** Requests waiting for me, or that I sent, newest first. */
 export function useConnectionRequests(
-  params: ConnectionRequestListRequest | null,
+  direction: NonNullable<ConnectionRequestListRequest['direction']>,
 ) {
-  const { data, error, isLoading } = useSWR<
-    ConnectionRequestListResponse,
-    ApiError
-  >(params ? `/me/connection-requests${toQuery(params)}` : null, {
-    keepPreviousData: true,
-  });
-  return { data, error, isLoading };
+  return usePagedList<ConnectionRequestListResponse>(
+    `/me/connection-requests${toQuery({ direction })}`,
+  );
 }
 
 /** A researcher's connections, newest first. Pass no id to wait. */
-export function useConnections(personId: string | undefined, page = 1) {
-  const { data, error, isLoading } = useSWR<ConnectionListResponse, ApiError>(
-    personId
-      ? `/researchers/${personId}/connections${toQuery({ page: page > 1 ? page : undefined })}`
-      : null,
-    { keepPreviousData: true },
+export function useConnections(personId: string | undefined) {
+  return usePagedList<ConnectionListResponse>(
+    personId ? `/researchers/${personId}/connections` : null,
   );
-  return { data, error, isLoading };
 }

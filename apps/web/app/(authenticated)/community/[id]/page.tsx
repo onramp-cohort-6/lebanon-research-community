@@ -29,7 +29,10 @@ import { PaperCover } from '@/components/paper-cover';
 import { topicFor } from '@/lib/topics';
 import { AchievementMark } from '@/components/provenance';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
-import { ConnectionPersonRow, Pager } from '@/components/connection-person-row';
+import {
+  ConnectionPersonRow,
+  ShowMore,
+} from '@/components/connection-person-row';
 
 const SUCCESS: Record<ConnectionAction, (name: string) => string> = {
   connect: (n) => `Request sent to ${n}.`,
@@ -43,10 +46,12 @@ function ConnectionButtons({
   personId,
   name,
   status,
+  requestId,
 }: {
   personId: string;
   name: string;
   status: ConnectionStatus;
+  requestId: string | null; // the request to answer, when they asked
 }) {
   const act = useConnectionActions();
   const [busy, setBusy] = useState<ConnectionAction | null>(null);
@@ -54,7 +59,7 @@ function ConnectionButtons({
   const run = async (action: ConnectionAction) => {
     setBusy(action);
     try {
-      const state = await act(personId, action);
+      const state = await act(personId, action, requestId);
       // A request to someone who had already asked you connects at once
       toast.success(
         action === 'connect' && state.connectionStatus === 'CONNECTED'
@@ -125,7 +130,7 @@ function ConnectionButtons({
   }
 }
 
-/** The person's connections, newest first, a page at a time (task-11). */
+/** The person's connections, newest first, with "Show more" (task-11). */
 function ConnectionsSection({
   personId,
   count,
@@ -133,8 +138,8 @@ function ConnectionsSection({
   personId: string;
   count: number;
 }) {
-  const [page, setPage] = useState(1);
-  const { data, error, isLoading } = useConnections(personId, page);
+  const list = useConnections(personId);
+  const { items, error, isLoading } = list;
   return (
     <section aria-labelledby="connections" className="space-y-3">
       <div className="flex items-baseline justify-between">
@@ -145,16 +150,16 @@ function ConnectionsSection({
       </div>
       {error ? (
         <ErrorPanel error={error} />
-      ) : isLoading && !data ? (
+      ) : isLoading && !items ? (
         <div className="space-y-2">
           {[0, 1].map((i) => (
             <Skeleton key={i} className="h-20 rounded-2xl" />
           ))}
         </div>
-      ) : data?.items.length ? (
+      ) : items?.length ? (
         <>
           <ul className="space-y-2">
-            {data.items.map((p) => (
+            {items.map((p) => (
               <ConnectionPersonRow
                 key={p.researcher.id}
                 person={p}
@@ -162,11 +167,12 @@ function ConnectionsSection({
               />
             ))}
           </ul>
-          <Pager
-            page={data.page}
-            pageSize={data.pageSize}
-            total={data.total}
-            onPage={setPage}
+          <ShowMore
+            shown={items.length}
+            total={list.total}
+            hasMore={list.hasMore}
+            loading={list.loadingMore}
+            onClick={list.showMore}
           />
         </>
       ) : (
@@ -237,6 +243,7 @@ export default function ResearcherPage({
               personId={r.id}
               name={r.name}
               status={r.connectionStatus}
+              requestId={r.connectionRequestId}
             />
           </div>
         </div>

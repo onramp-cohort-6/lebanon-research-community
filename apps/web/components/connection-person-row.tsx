@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import { ChevronDown, Loader2, Users } from 'lucide-react';
 import type { ConnectionPersonResponse } from '@repo/contracts';
 import { plural } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -54,48 +54,41 @@ export function ConnectionPersonRow({
   );
 }
 
-/** Previous / next for a paged list; hidden when everything fits one page. */
-export function Pager({
-  page,
-  pageSize,
+/** Loads the next page of a list; hidden once everything is shown. */
+export function ShowMore({
+  shown,
   total,
-  onPage,
+  hasMore,
+  loading,
+  onClick,
 }: {
-  page: number;
-  pageSize: number;
-  total: number;
-  onPage: (page: number) => void;
+  shown: number;
+  total: number | undefined;
+  hasMore: boolean;
+  loading: boolean;
+  onClick: () => void;
 }) {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (pages <= 1) return null;
+  if (!hasMore) return null;
   return (
-    <nav
-      aria-label="Pages"
-      className="flex items-center justify-between gap-2 pt-1 text-sm text-muted-foreground"
-    >
-      <span className="tabular-nums">
-        Page {page} of {pages}
-      </span>
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-full bg-card"
-          disabled={page <= 1}
-          onClick={() => onPage(page - 1)}
-        >
-          <ChevronLeft className="h-4 w-4" /> Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-full bg-card"
-          disabled={page >= pages}
-          onClick={() => onPage(page + 1)}
-        >
-          Next <ChevronRight className="h-4 w-4" />
-        </Button>
-      </div>
-    </nav>
+    <div className="flex flex-col items-center gap-1.5 pt-1">
+      <Button
+        variant="outline"
+        className="rounded-full bg-card"
+        disabled={loading}
+        onClick={onClick}
+      >
+        {loading ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <ChevronDown className="h-4 w-4" />
+        )}
+        Show more
+      </Button>
+      {total !== undefined && (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          Showing {shown} of {total}
+        </span>
+      )}
+    </div>
   );
 }

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth, useUser } from '@/hooks/use-auth';
 import { useVerificationQueue } from '@/hooks/use-achievements';
-import { useConnectionRequests } from '@/hooks/use-connections';
+import { useConnectionRequestCounts } from '@/hooks/use-connections';
 import { cn } from '@/lib/utils';
 import { Wordmark, CedarMark } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -37,10 +37,7 @@ export function SiteHeader() {
   const { user } = useUser({ redirectOnUnauthenticated: false });
   const { isOrgAdmin, counts } = useVerificationQueue();
   // Requests waiting for me: the badge on the avatar and the menu item
-  const { data: requests } = useConnectionRequests(
-    user ? { direction: 'RECEIVED' } : null,
-  );
-  const waiting = requests?.counts.received ?? 0;
+  const waiting = useConnectionRequestCounts(!!user)?.received ?? 0;
   const { logout } = useAuth();
   const searchRef = useRef<HTMLInputElement>(null);
   const displayName = user?.name || user?.email.split('@')[0] || 'Account';

@@ -29,7 +29,7 @@ type DemoPerson = {
   headline: string;
   city: string;
   isAbroad?: boolean;
-  institution?: string; // Organization.shortName of a top-level institution
+  institution?: string; // Organization.shortName, top-level or not
   title?: string;
 };
 
@@ -164,7 +164,7 @@ async function add(forEmail: string) {
 
     if (!p.institution) continue;
     const org = await prisma.organization.findFirst({
-      where: { shortName: p.institution, parentId: null },
+      where: { shortName: p.institution },
       select: { id: true },
     });
     if (!org) continue; // institutions not seeded: no affiliation
