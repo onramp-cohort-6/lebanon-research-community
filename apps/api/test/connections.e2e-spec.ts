@@ -177,16 +177,17 @@ describe('Connections (e2e)', () => {
         (await as('kamal').get(`/researchers/${ids[who]}`).expect(200))
           .body as ResearcherProfileResponse
       ).connectionCount;
+    // Jana and Imad have Hana in common, until Hana and Imad part
     const mutualWithImad = async () => {
       const list = (
-        await as('hana').get(`/researchers/${ids.jana}/connections`).expect(200)
+        await as('jana').get(`/researchers/${ids.jana}/connections`).expect(200)
       ).body as ConnectionListResponse;
       return list.items.find((i) => i.researcher.name === 'imad')
         ?.mutualConnectionCount;
     };
     expect(await count('hana')).toBe(2);
     expect(await count('imad')).toBe(2);
-    expect(await mutualWithImad()).toBe(1); // jana knows hana and imad
+    expect(await mutualWithImad()).toBe(1);
 
     // hana asked imad first; imad, who accepted, ends it
     const res = (await as('imad').delete(conn('hana')).expect(200))
