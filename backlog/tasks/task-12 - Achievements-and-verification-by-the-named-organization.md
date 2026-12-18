@@ -30,7 +30,7 @@ PROJECT_CONTEXT.md 4.2. Status flow: SELF_REPORTED, PENDING, then VERIFIED or RE
 - [x] #3 Verify, or reject with a reason; an admin of another organization gets 403 (test)
 - [x] #4 State machine tests for every allowed and refused move
 - [x] #5 CHECK unitId IS NULL OR organizationId IS NOT NULL on Achievement
-- [ ] #6 The profile shows Verified by the organization; the achievements and verification pages run on the real API
+- [ ] #6 The achievements and verification pages run on the real API (the profile's Verified by mark moved to task-10, Jihad, Dec 14: the profile endpoint is task-10's)
 - [x] #7 The AuditLog table; every verify or reject decision writes a row (DATABASE_DESIGN.md section 4)
 - [x] #8 The queue lists waiting entries oldest first and keeps a history of who decided and when (reviewedById, reviewedAt)
 <!-- AC:END -->
