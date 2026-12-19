@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select';
 import { PageHeader } from '@/components/page-header';
 import { ClubCard } from '@/components/club-card';
+import { CreateClubDialog } from '@/components/create-club-dialog';
 import { RankingExplainer } from '@/components/ranking-explainer';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { joinPolicyLabel } from '@/lib/format';
@@ -38,7 +39,12 @@ export default function ClubsPage() {
         eyebrow="Research clubs and labs"
         title="Find your reading group"
         description="Every club keeps a shared paper library, regular sessions and member ratings. Only active members can rate, and admins cannot rate their own club."
-        actions={<RankingExplainer platformAverage={platformAverage} />}
+        actions={
+          <>
+            <RankingExplainer platformAverage={platformAverage} />
+            <CreateClubDialog />
+          </>
+        }
       />
 
       <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-3 md:flex-row">
@@ -87,6 +93,7 @@ export default function ClubsPage() {
             <SelectContent>
               <SelectItem value="score">Ranked score</SelectItem>
               <SelectItem value="members">Most members</SelectItem>
+              <SelectItem value="newest">Newest</SelectItem>
             </SelectContent>
           </Select>
         </div>

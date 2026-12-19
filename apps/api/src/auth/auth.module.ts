@@ -5,6 +5,15 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './guards/auth.guard';
 import { PlatformAdminGuard } from './guards/platform-admin.guard';
+import { WorkspaceGuard } from './guards/workspace.guard';
+import {
+  IpRateLimitGuard,
+  UserRateLimitGuard,
+} from './guards/rate-limit.guard';
+import {
+  API_RATE_LIMITS,
+  DEFAULT_API_RATE_LIMITS,
+} from './rate-limit.constants';
 import { RateLimitService } from './rate-limit.service';
 import { SessionService } from './session.service';
 import { MailModule } from '../mail/mail.module';
@@ -15,19 +24,36 @@ import { MailModule } from '../mail/mail.module';
     AuthService,
     SessionService,
     RateLimitService,
+    { provide: API_RATE_LIMITS, useValue: DEFAULT_API_RATE_LIMITS },
     {
       provide: 'REDIS_CLIENT',
       useFactory: () => {
         return new Redis(process.env.REDIS_URL);
       },
     },
+    // Global guards run in the order they are listed here.
+    // Per IP, before the session lookup
+    {
+      provide: APP_GUARD,
+      useClass: IpRateLimitGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: AuthGuard,
     },
+    // After AuthGuard, which sets request.user; before any other lookup
+    {
+      provide: APP_GUARD,
+      useClass: UserRateLimitGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: PlatformAdminGuard,
+    },
+    // After AuthGuard, which sets request.user
+    {
+      provide: APP_GUARD,
+      useClass: WorkspaceGuard,
     },
   ],
   controllers: [AuthController],
