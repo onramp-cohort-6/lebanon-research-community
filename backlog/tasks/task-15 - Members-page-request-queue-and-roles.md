@@ -1,10 +1,11 @@
 ---
 id: TASK-15
 title: 'Members page: request queue and roles'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:47Z'
-updated_date: '2026-12-07T13:19:41Z'
+updated_date: '2026-12-19T20:20:11Z'
 labels:
   - frontend
   - backend
