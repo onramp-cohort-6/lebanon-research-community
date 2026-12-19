@@ -599,6 +599,12 @@ erDiagram
     int ratingCount
     int ratingSum
     float rankScore "Bayesian score"
+    int claritySum "with clarityCount: the public sub-score averages"
+    int clarityCount
+    int activitySum
+    int activityCount
+    int mentorshipSum
+    int mentorshipCount
   }
   Membership {
     uuid workspaceId PK "FK Workspace"
@@ -622,7 +628,13 @@ erDiagram
   ClubRating {
     uuid workspaceId PK "FK Workspace"
     uuid userId PK "FK User"
-    int overall
+    int stars "1 to 5"
+    int clarity "nullable, 1 to 5"
+    int activity "nullable, 1 to 5"
+    int mentorship "nullable, 1 to 5"
+    text review "nullable, at most 1000 characters"
+    timestamptz createdAt
+    timestamptz updatedAt
   }
   WorkspaceSubtopic {
     uuid workspaceId PK "FK Workspace"

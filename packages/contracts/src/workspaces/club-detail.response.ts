@@ -8,6 +8,16 @@ const subScoresSchema = z.object({
   mentorship: z.number().nullable(),
 });
 
+const starsSchema = z.number().int().min(1).max(5);
+
+const myRatingSchema = z.object({
+  stars: starsSchema,
+  clarity: starsSchema.nullable(),
+  activity: starsSchema.nullable(),
+  mentorship: starsSchema.nullable(),
+  review: z.string().nullable(),
+});
+
 // GET /clubs/:slug. The my* fields describe the calling user.
 export const clubDetailResponseSchema = clubCardResponseSchema.extend({
   // null once the founder deleted their account (Workspace.founderId SetNull)
@@ -16,8 +26,11 @@ export const clubDetailResponseSchema = clubCardResponseSchema.extend({
   subScores: subScoresSchema,
   myRole: membershipRoleSchema.nullable(),
   hasPendingJoinRequest: z.boolean(),
-  myRating: z.number().int().min(1).max(5).nullable(),
+  // The caller's own rating, for the edit form; null before they rate
+  myRating: myRatingSchema.nullable(),
   // Why the caller cannot rate, or null when they can
-  rateBlockedReason: z.enum(['NOT_MEMBER', 'IS_ADMIN']).nullable(),
+  rateBlockedReason: z
+    .enum(['NOT_MEMBER', 'IS_ADMIN', 'IS_FOUNDER'])
+    .nullable(),
 });
 export type ClubDetailResponse = z.infer<typeof clubDetailResponseSchema>;
