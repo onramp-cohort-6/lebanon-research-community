@@ -10,7 +10,7 @@ import type {
   ConnectionRequestListResponse,
   ConnectionStateResponse,
 } from '@repo/contracts';
-import { apiDelete, apiPost, type ApiError } from '@/lib/api';
+import { ApiError, apiDelete, apiPost } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
 export type ConnectionAction =
@@ -39,23 +39,40 @@ export function useConnectionActions() {
       requestId?: string | null,
     ): Promise<ConnectionStateResponse> => {
       const base = `/researchers/${personId}/connection`;
-      let state: ConnectionStateResponse;
-      if (action === 'withdraw' || action === 'remove') {
-        state = await apiDelete<ConnectionStateResponse>(base);
-      } else if (action === 'connect') {
-        state = await apiPost<ConnectionStateResponse>(base);
-      } else {
-        const body: ConnectionAnswerRequest = { requestId: requestId ?? '' };
-        state = await apiPost<ConnectionStateResponse>(
-          `${base}/${action}`,
-          body,
-        );
-      }
       // A key filter skips "Show more" lists, so name each cached key
-      const keys = [...cache.keys()].filter(
-        (k) => k === `/researchers/${personId}` || AFFECTED.test(k),
-      );
-      await Promise.all(keys.map((k) => mutate(k)));
+      const refresh = () =>
+        Promise.all(
+          [...cache.keys()]
+            .filter((k) => k === `/researchers/${personId}` || AFFECTED.test(k))
+            .map((k) => mutate(k)),
+        );
+      let state: ConnectionStateResponse;
+      try {
+        if (action === 'withdraw' || action === 'remove') {
+          state = await apiDelete<ConnectionStateResponse>(base);
+        } else if (action === 'connect') {
+          state = await apiPost<ConnectionStateResponse>(base);
+        } else {
+          const body: ConnectionAnswerRequest = {
+            requestId: requestId ?? '',
+          };
+          state = await apiPost<ConnectionStateResponse>(
+            `${base}/${action}`,
+            body,
+          );
+        }
+      } catch (error) {
+        // 404 or 409: the pair changed elsewhere (the other person acted
+        // first). Show its real state before reporting the error
+        if (
+          error instanceof ApiError &&
+          (error.status === 404 || error.status === 409)
+        ) {
+          await refresh();
+        }
+        throw error;
+      }
+      await refresh();
       return state;
     },
     [mutate, cache],

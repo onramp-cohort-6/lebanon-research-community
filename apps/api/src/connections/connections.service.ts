@@ -156,15 +156,21 @@ export class ConnectionsService {
         // Kept, so withdrawing does not restart the wait
         return this.write(p, { withdrawnAt: now });
       }
-      const { count } = await this.prisma.connection.deleteMany({
-        where:
-          plan === 'DISCONNECT'
-            ? { id: p.id, status: 'ACCEPTED' }
-            : { id: p.id, status: 'PENDING', requesterId: me },
-      });
-      if (count === 1 && plan === 'DISCONNECT') {
+      if (plan === 'DISCONNECT') {
+        const { count } = await this.prisma.connection.deleteMany({
+          where: { id: p.id, status: 'ACCEPTED' },
+        });
+        // Someone ended it first. Reading the pair again could find a newer
+        // request and withdraw that instead, so stop here
+        if (count === 0) {
+          throw new NotFoundException('No connection or request to remove.');
+        }
         this.logger.log(`connection ${p.id} ended by ${me}`);
+        return 'DONE';
       }
+      const { count } = await this.prisma.connection.deleteMany({
+        where: { id: p.id, status: 'PENDING', requesterId: me },
+      });
       return count === 1 ? 'DONE' : 'CHANGED';
     });
   }
