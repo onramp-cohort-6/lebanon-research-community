@@ -29,6 +29,7 @@ import { PaperCover } from '@/components/paper-cover';
 import { topicFor } from '@/lib/topics';
 import { AchievementMark } from '@/components/provenance';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
+import { RemoveConnectionButton } from '@/components/remove-connection-button';
 import {
   ConnectionPersonRow,
   ShowMore,
@@ -39,6 +40,7 @@ const SUCCESS: Record<ConnectionAction, (name: string) => string> = {
   accept: (n) => `You are now connected with ${n}.`,
   decline: () => 'Request declined. They are not told.',
   withdraw: () => 'Request withdrawn.',
+  remove: (n) => `Removed ${n} from your connections.`,
 };
 
 /** What the viewer can do about this person, by their current status. */
@@ -123,9 +125,16 @@ function ConnectionButtons({
       );
     case 'CONNECTED':
       return (
-        <Button variant="outline" className="bg-card" disabled>
-          <Check className="h-4 w-4" /> Connected
-        </Button>
+        <>
+          <Button variant="outline" className="bg-card" disabled>
+            <Check className="h-4 w-4" /> Connected
+          </Button>
+          <RemoveConnectionButton
+            name={name}
+            disabled={!!busy}
+            onConfirm={() => run('remove')}
+          />
+        </>
       );
   }
 }

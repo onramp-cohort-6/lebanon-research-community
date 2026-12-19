@@ -26,6 +26,7 @@ import {
   ConnectionPersonRow,
   ShowMore,
 } from '@/components/connection-person-row';
+import { RemoveConnectionButton } from '@/components/remove-connection-button';
 
 type Tab = 'received' | 'sent' | 'connections';
 const TABS: { value: Tab; label: string }[] = [
@@ -34,10 +35,14 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'connections', label: 'My connections' },
 ];
 
-const DONE: Record<Exclude<ConnectionAction, 'connect'>, string> = {
-  accept: 'You are now connected with',
-  decline: 'Declined the request from',
-  withdraw: 'Withdrew your request to',
+const DONE: Record<
+  Exclude<ConnectionAction, 'connect'>,
+  (n: string) => string
+> = {
+  accept: (n) => `You are now connected with ${n}.`,
+  decline: (n) => `Declined the request from ${n}.`,
+  withdraw: (n) => `Withdrew your request to ${n}.`,
+  remove: (n) => `Removed ${n} from your connections.`,
 };
 
 const EMPTY: Record<Tab, { title: string; body: React.ReactNode }> = {
@@ -79,7 +84,10 @@ function PeopleList({
   list: PagedPeople;
   waiting?: boolean; // the list's owner is not known yet
   busyId: string | null;
-  onAct: (p: ConnectionPersonResponse, action: ConnectionAction) => void;
+  onAct: (
+    p: ConnectionPersonResponse,
+    action: ConnectionAction,
+  ) => Promise<void>;
 }) {
   const { items, error, isLoading } = list;
   if (error) return <ErrorPanel error={error} />;
@@ -154,16 +162,24 @@ function PeopleList({
                   {spinner(p, Undo2)} Withdraw
                 </Button>
               ) : (
-                <Button
-                  asChild
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-full"
-                >
-                  <Link href={`/community/${p.researcher.id}`}>
-                    View profile
-                  </Link>
-                </Button>
+                <>
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="rounded-full"
+                  >
+                    <Link href={`/community/${p.researcher.id}`}>
+                      View profile
+                    </Link>
+                  </Button>
+                  <RemoveConnectionButton
+                    name={p.researcher.name}
+                    size="sm"
+                    disabled={busy}
+                    onConfirm={() => onAct(p, 'remove')}
+                  />
+                </>
               )
             }
           />
@@ -230,8 +246,7 @@ function ConnectionsInbox() {
     setBusyId(p.researcher.id);
     try {
       await act(p.researcher.id, action, p.requestId);
-      if (action !== 'connect')
-        toast.success(`${DONE[action]} ${p.researcher.name}.`);
+      if (action !== 'connect') toast.success(DONE[action](p.researcher.name));
     } catch (e) {
       toast.error(
         e instanceof ApiError ? e.message : 'That did not work. Try again.',
