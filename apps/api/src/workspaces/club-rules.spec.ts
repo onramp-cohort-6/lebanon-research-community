@@ -1,0 +1,31 @@
+import { rateBlockedReason, ratingAverage, slugFromName } from './club-rules';
+
+describe('club rules', () => {
+  it.each([
+    ['Beirut ML Reading Group', 'beirut-ml-reading-group'],
+    ['  Café & Théorie  ', 'cafe-theorie'],
+    ['NLP -- 2027!!', 'nlp-2027'],
+    ['نادي القراءة', 'club'],
+    ['---', 'club'],
+  ])('makes the slug of %j', (name, slug) => {
+    expect(slugFromName(name)).toBe(slug);
+  });
+
+  it('keeps every slug in the database format, even when cut short', () => {
+    const slug = slugFromName(`${'a'.repeat(59)} b ${'c'.repeat(80)}`);
+    expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    expect(slug.length).toBeLessThanOrEqual(60);
+  });
+
+  it('averages ratings, and has none before the first', () => {
+    expect(ratingAverage(0, 0)).toBeNull();
+    expect(ratingAverage(4, 18)).toBe(4.5);
+  });
+
+  it('blocks rating for non-members and admins only', () => {
+    expect(rateBlockedReason(null)).toBe('NOT_MEMBER');
+    expect(rateBlockedReason('ADMIN')).toBe('IS_ADMIN');
+    expect(rateBlockedReason('MODERATOR')).toBeNull();
+    expect(rateBlockedReason('MEMBER')).toBeNull();
+  });
+});
