@@ -91,6 +91,8 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 | `npm run lint:fix`              | Auto-fix API lint issues                                                                        |
 | `npm test` / `npm run test:e2e` | Unit tests / API e2e tests (e2e needs the services)                                             |
 
+With `make` installed (Linux, macOS, WSL), the same commands have short names: run `make` to list them, for example `make dev`, `make services` or `make check` to run what CI runs. The `Makefile` only calls the npm scripts above, so both always do the same thing.
+
 ## Monorepo layout
 
 | Path                         | Description                                |
