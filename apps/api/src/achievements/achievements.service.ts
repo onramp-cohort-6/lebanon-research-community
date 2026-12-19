@@ -320,7 +320,7 @@ export class AchievementsService {
     const status = nextStatus(current.status as AchievementStatus, move);
     const reviewedAt = new Date();
 
-    const row = await this.prisma.$transaction(async (tx) => {
+    const row = await this.prisma.forUser(adminId, async (tx) => {
       // Only a still-pending entry changes: two admins deciding at once can't
       // both win, and an entry the owner withdrew meanwhile stays withdrawn
       const { count } = await tx.achievement.updateMany({

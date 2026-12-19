@@ -103,22 +103,41 @@ avatars):
 
 - **In scope:** the D5 rule applies.
 - **Outside scope:** a row with `workspace_id IS NULL` may be inserted.
-  `ai_run` and `stored_file` rows can be read only by their own user
-  (`user_id = app.user_id()`). `audit_log` is append only; nobody reads it
-  through the API yet.
+  Reading is limited: an `ai_run` row is read by its own user
+  (`user_id = app.user_id()`), and by anyone when it has no user either (a
+  system call's metering, not club data); an `audit_log` row is read only by
+  its actor (`actor_id = app.user_id()`); a `stored_file` row only by its
+  own user.
+- **Why a user must be set to write them.** `INSERT ... RETURNING` (Prisma's
+  `create`) checks the new row against the `SELECT` policy too, so a row that
+  its writer could not read back is refused. Rows with no workspace that
+  belong to a user are therefore written through `prisma.forUser(userId, ...)`,
+  which sets `app.user_id` for the transaction and returns the row. A row with
+  neither workspace nor user needs no scope.
+- `audit_log` and `ai_run` are append only: no `UPDATE` or `DELETE` policy.
 
 D8. **Queries that change.** Everything else already runs in `forWorkspace`.
 
 - **The AI meter** (`ai.service.ts`): it counts and records `ai_run` rows of a
   workspace outside a scope. Each count, and each insert, moves into its own
   short `forWorkspace` call, kept outside the model call as AGENTS.md requires.
+  A call inside a workspace now needs the user it acts for (RLS shows a club's
+  rows only to a member), and `AiService` throws without one. A row with no
+  workspace and a user is written through `forUser`; a row with neither is
+  written as it is.
+- **The deleted-while-the-call-ran fallback changes.** When the user is gone,
+  no member is left to act for the workspace, so the row is kept with no user
+  and no workspace (and a warning naming the workspace); before, it kept the
+  workspace. When only the workspace is gone, the row keeps the user and is
+  written through `forUser`.
 - **Creating a club** (`clubs.service.ts`): today it is one nested statement.
   It becomes one transaction that sets the user, inserts the workspace, sets it
   as the scope, and inserts the founder's ADMIN membership. A small
   `prisma.forNewWorkspace(userId, data)` keeps `set_config` out of feature
   code.
-- **Audit rows for institution decisions** (`achievements.service.ts`): no
-  change, D7 allows them.
+- **Audit rows for institution decisions** (`achievements.service.ts`): the
+  decision's transaction runs through `prisma.forUser(adminId, ...)` instead of
+  `$transaction`, so the audit row can be read back by its actor (D7).
 
 D9. **Tests.**
 
@@ -140,6 +159,22 @@ D10. **Prisma.** Policies, roles, functions and grants are raw SQL appended to
 the generated migration. That migration is empty on the Prisma side, so it is
 created with `--create-only`, which needs a reviewer's approval. Prisma does
 not see any of it, so `migrate diff` stays empty (AC 3).
+
+## Production
+
+- The owner (`postgres`, or the managed database's admin user) runs the
+  migrations: `npm run db:deploy`. They create the `cedar_app` role with no
+  password and no login.
+- Once per database, after the migrations, run `npm run db:app-role` with a
+  strong `CEDAR_APP_PASSWORD` (not the local `cedar_app`). It is safe to
+  re-run, for example to rotate the password.
+- The API and workers' `DATABASE_URL` uses `cedar_app`. The migration and seed
+  jobs keep the owner's URL. `TEST_OWNER_DATABASE_URL` exists only for e2e
+  fixtures: the server never has it.
+- `FORCE ROW LEVEL SECURITY` binds the owner too unless it is a superuser (D3).
+  On a managed database whose owner is not a superuser, a data migration that
+  touches tenant rows must set the scope first (`set_config('app.workspace_id',
+..., true)` and `app.user_id`) inside its transaction.
 
 ## Not in this task
 

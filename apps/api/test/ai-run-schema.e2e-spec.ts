@@ -4,6 +4,7 @@ import { AI_PROVIDER, EMBEDDING_MODEL } from '../src/ai/ai.constants';
 import { AiService } from '../src/ai/ai.service';
 import { FakeAiProvider } from '../src/ai/fake.provider';
 import { PrismaService } from '../src/database/prisma.service';
+import { ownerPrisma } from './owner-prisma';
 
 // pgvector and the ai_run rules (task-7), checked against the real Postgres:
 // needs `npm run services:init` and the migrations applied. The fake provider
@@ -17,7 +18,7 @@ describe('AI metering and pgvector (database)', () => {
   let workspaceId: string | undefined;
 
   const row = (extra: Record<string, unknown> = {}) =>
-    prisma.aiRun.create({
+    ownerPrisma().aiRun.create({
       data: {
         feature: 'SEMANTIC_SEARCH',
         model: EMBEDDING_MODEL,
@@ -58,6 +59,10 @@ describe('AI metering and pgvector (database)', () => {
         },
       })
     ).id;
+    // AiService writes a club's rows as a member of it (task-26)
+    await ownerPrisma().membership.create({
+      data: { workspaceId, userId, role: 'MEMBER' },
+    });
   });
 
   afterAll(async () => {
@@ -68,11 +73,12 @@ describe('AI metering and pgvector (database)', () => {
       ...(workspaceId ? [{ workspaceId }] : []),
       { promptVersion: `gone-${run}` },
     ];
-    await prisma.aiRun.deleteMany({ where: { OR: mine } });
+    await ownerPrisma().aiRun.deleteMany({ where: { OR: mine } });
     if (workspaceId) {
       await prisma.workspace.delete({ where: { id: workspaceId } });
     }
     if (userId) await prisma.user.delete({ where: { id: userId } });
+    await ownerPrisma().$disconnect();
     await prisma.$disconnect();
   });
 
@@ -96,7 +102,7 @@ describe('AI metering and pgvector (database)', () => {
       ['a question about pgvector'],
       'query',
     );
-    const rows = await prisma.aiRun.findMany({ where: { workspaceId } });
+    const rows = await ownerPrisma().aiRun.findMany({ where: { workspaceId } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       userId,
@@ -106,7 +112,7 @@ describe('AI metering and pgvector (database)', () => {
     });
   });
 
-  it('keeps the workspace on the row when its user is gone before the insert', async () => {
+  it('keeps the cost, with no user and no workspace, when its user is gone before the insert', async () => {
     const goneUserId = '01900000-0000-7000-8000-000000000000'; // never created
     await ai.embed(
       {
@@ -118,10 +124,12 @@ describe('AI metering and pgvector (database)', () => {
       ['a question asked by a user deleted mid-call'],
       'query',
     );
-    const kept = await prisma.aiRun.findFirst({
-      where: { promptVersion: `gone-${run}`, workspaceId },
+    const kept = await ownerPrisma().aiRun.findFirst({
+      where: { promptVersion: `gone-${run}` },
     });
-    expect(kept).toMatchObject({ userId: null, workspaceId });
+    // Row-level security (task-26) shows a club's rows only to a member, and
+    // a deleted user is none: the row is kept for the cost, without the club
+    expect(kept).toMatchObject({ userId: null, workspaceId: null });
   });
 
   it('refuses a feature not in the contracts list', async () => {
@@ -160,7 +168,9 @@ describe('AI metering and pgvector (database)', () => {
     await prisma.workspace.delete({ where: { id: goneClub.id } });
     await prisma.user.delete({ where: { id: goneUser.id } });
 
-    const after = await prisma.aiRun.findFirst({ where: { id: kept.id } });
+    const after = await ownerPrisma().aiRun.findFirst({
+      where: { id: kept.id },
+    });
     expect(after).toMatchObject({
       userId: null,
       workspaceId: null,

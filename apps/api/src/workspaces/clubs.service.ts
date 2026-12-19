@@ -120,7 +120,7 @@ export class ClubsService {
   }
 
   /**
-   * A new club, with its creator as ADMIN, written in one statement so a
+   * A new club, with its creator as ADMIN, written in one transaction so a
    * club never exists without an admin. A taken slug gets a short suffix.
    */
   async create(userId: string, body: ClubCreateBody) {
@@ -133,15 +133,10 @@ export class ClubsService {
     for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt++) {
       const slug = attempt === 0 ? base : `${base}-${randomUUID().slice(0, 6)}`;
       try {
-        const club = await this.prisma.workspace.create({
-          data: {
-            ...body,
-            slug,
-            kind: 'CLUB',
-            founderId: userId,
-            memberships: { create: { userId, role: 'ADMIN' } },
-          },
-          select: { id: true, slug: true },
+        const club = await this.prisma.forNewWorkspace(userId, {
+          ...body,
+          slug,
+          kind: 'CLUB',
         });
         this.logger.log(`club ${club.id} (${club.slug}) created by ${userId}`);
         return this.detail(club.slug, userId);

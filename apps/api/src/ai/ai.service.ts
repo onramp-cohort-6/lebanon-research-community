@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { AiFeature } from '@repo/contracts';
+import type { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import {
   AI_PROVIDER,
@@ -55,6 +56,7 @@ export class AiService {
     texts: string[],
     kind: 'document' | 'query',
   ): Promise<number[][]> {
+    requireActingUser(context);
     await this.checkMonthlyLimit(context);
     const startedAt = Date.now();
     try {
@@ -85,6 +87,7 @@ export class AiService {
     context: AiCallContext,
     request: ChatRequest,
   ): AsyncGenerator<string> {
+    requireActingUser(context);
     await this.checkMonthlyLimit(context);
     const startedAt = Date.now();
     let usage: Usage | undefined;
@@ -132,7 +135,8 @@ export class AiService {
    * A workspace's model calls this calendar month (UTC) against its quota,
    * Workspace.aiMonthlyLimit. Only successful calls count, as for the hourly
    * limit (task-28); a refused call writes no ai_run row. Calls made outside
-   * a workspace (scheduled jobs) have no monthly quota.
+   * a workspace (scheduled jobs) have no monthly quota. The count runs in its
+   * own short workspace scope, so row-level security shows it the club's rows.
    */
   private async checkMonthlyLimit(context: AiCallContext) {
     const workspaceId = context.workspaceId;
@@ -146,9 +150,14 @@ export class AiService {
     const monthStart = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
     );
-    const used = await this.prisma.aiRun.count({
-      where: { workspaceId, status: 'OK', createdAt: { gte: monthStart } },
-    });
+    const used = await this.prisma.forWorkspace(
+      workspaceId,
+      context.userId as string, // requireActingUser ran first
+      (tx) =>
+        tx.aiRun.count({
+          where: { workspaceId, status: 'OK', createdAt: { gte: monthStart } },
+        }),
+    );
     if (used >= workspace.aiMonthlyLimit) {
       const nextMonth = new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
@@ -192,11 +201,11 @@ export class AiService {
     };
     try {
       try {
-        await this.prisma.aiRun.create({ data: row });
+        await this.write(row);
       } catch (error) {
-        // The user or workspace was deleted while the call ran: clear only
-        // the one that is gone, as SetNull would after the insert
-        if ((error as { code?: string }).code !== 'P2003') throw error;
+        // The user or workspace was deleted while the call ran, or the user
+        // is no longer a member (row-level security then refuses the row):
+        // keep the cost, attributed to whatever is left
         const [user, workspace] = await Promise.all([
           row.userId
             ? this.prisma.user.findFirst({
@@ -211,16 +220,20 @@ export class AiService {
               })
             : null,
         ]);
+        const userGone = Boolean(row.userId) && !user;
+        const workspaceGone = Boolean(row.workspaceId) && !workspace;
+        if (!userGone && !workspaceGone) throw error;
         this.logger.warn(
-          `${context.feature}: ${user ? '' : 'user '}${workspace ? '' : 'workspace '}gone during the call, ai_run kept without it`,
+          `${context.feature}: ${userGone ? 'user ' : ''}${workspaceGone ? 'workspace ' : ''}gone during the call, ai_run kept without it${userGone && row.workspaceId ? ` (workspace ${row.workspaceId} dropped too: no member is left to act for it)` : ''}`,
         );
         try {
-          await this.prisma.aiRun.create({
-            data: {
-              ...row,
-              userId: user ? row.userId : null,
-              workspaceId: workspace ? row.workspaceId : null,
-            },
+          // Without a user there is no member to act for the workspace, so
+          // that row is recorded with neither; without the workspace, the
+          // user keeps the row
+          await this.write({
+            ...row,
+            userId: userGone ? null : row.userId,
+            workspaceId: null,
           });
         } catch (retryError) {
           // The other one went too, between the check and this insert: keep
@@ -228,9 +241,7 @@ export class AiService {
           if ((retryError as { code?: string }).code !== 'P2003') {
             throw retryError;
           }
-          await this.prisma.aiRun.create({
-            data: { ...row, userId: null, workspaceId: null },
-          });
+          await this.write({ ...row, userId: null, workspaceId: null });
         }
       }
     } catch (error) {
@@ -240,6 +251,41 @@ export class AiService {
         error instanceof Error ? error.stack : String(error),
       );
     }
+  }
+
+  /**
+   * Writes one row in the scope row-level security needs to accept it back
+   * (INSERT ... RETURNING is checked against the SELECT policy): a club's row
+   * as the member who acted, a user's own row with the user set, and a system
+   * call's row, with neither, as it is.
+   */
+  private write(row: AiRunRow) {
+    const { workspaceId, userId } = row;
+    if (workspaceId && userId) {
+      return this.prisma.forWorkspace(workspaceId, userId, (tx) =>
+        tx.aiRun.create({ data: row }),
+      );
+    }
+    if (userId) {
+      return this.prisma.forUser(userId, (tx) =>
+        tx.aiRun.create({ data: row }),
+      );
+    }
+    return this.prisma.aiRun.create({ data: row });
+  }
+}
+
+type AiRunRow = Prisma.AiRunUncheckedCreateInput;
+
+/**
+ * A call inside a workspace acts for a member: row-level security shows the
+ * club's ai_run rows only to one (task-26). Checked before anything else.
+ */
+function requireActingUser(context: AiCallContext) {
+  if (context.workspaceId && !context.userId) {
+    throw new Error(
+      'An AI call inside a workspace needs the user it acts for (task-26).',
+    );
   }
 }
 

@@ -96,7 +96,8 @@ services:
       retries: 30
     restart: unless-stopped
 
-  # One-shot: apply migrations and seed, then exit 0
+  # One-shot: apply migrations, give the cedar_app role its password (task-26),
+  # seed, then exit 0. It keeps the owner: the API connects as cedar_app.
   migrate:
     profiles: [app]
     build:
@@ -106,6 +107,13 @@ services:
     mem_limit: 512m
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/bootcamp_starter
+      CEDAR_APP_PASSWORD: cedar_app
+    command:
+      [
+        'sh',
+        '-c',
+        'npm run db:deploy && npm run db:app-role && npm run db:seed',
+      ]
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,7 +130,8 @@ services:
     environment:
       # development keeps magic-link emails flowing to Mailpit (production disables it)
       NODE_ENV: development
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/bootcamp_starter
+      # The restricted role, bound by row-level security (task-26)
+      DATABASE_URL: postgresql://cedar_app:cedar_app@postgres:5432/bootcamp_starter
       REDIS_URL: redis://redis:6379
       MAILPIT_URL: http://mailpit:8025
       APP_URL: http://localhost:3000

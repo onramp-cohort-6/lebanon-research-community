@@ -147,14 +147,15 @@ The schema lives at [packages/database/prisma/schema.prisma](packages/database/p
 npm run db:migrate -- --name add_projects
 ```
 
-| Command                  | What it does                                                           |
-| ------------------------ | ---------------------------------------------------------------------- |
-| `npm run db:migrate`     | Create + apply a migration from your schema changes, update the client |
-| `npm run db:deploy`      | Apply existing migrations, for example after pulling                   |
-| `npm run db:seed`        | Insert the sample data (safe to re-run)                                |
-| `npm run db:demo -- add` | Add demo people with connections; `-- remove` deletes them only        |
-| `npm run db:reset`       | Delete **all** local data, re-apply migrations and seed                |
-| `npm run db:generate`    | Regenerate the Prisma client                                           |
+| Command                  | What it does                                                             |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `npm run db:migrate`     | Create + apply a migration from your schema changes, update the client   |
+| `npm run db:deploy`      | Apply existing migrations, for example after pulling                     |
+| `npm run db:app-role`    | Give the `cedar_app` role the API connects as its password (re-runnable) |
+| `npm run db:seed`        | Insert the sample data (safe to re-run)                                  |
+| `npm run db:demo -- add` | Add demo people with connections; `-- remove` deletes them only          |
+| `npm run db:reset`       | Delete **all** local data, re-apply migrations and seed                  |
+| `npm run db:generate`    | Regenerate the Prisma client                                             |
 
 Slow queries are found with `pg_stat_statements`, ranked by total time: see [docs/DATABASE_DESIGN.md §10](docs/DATABASE_DESIGN.md#finding-slow-queries).
 
@@ -176,5 +177,6 @@ When something looks off, run `npm run setup` again first. It fixes most of thes
 - **`@repo/contracts` types not found** — run `npx tsc -p packages/contracts` once.
 - **Prisma client out of date** — `npm run db:generate`.
 - **`Invalid environment variables` on API startup** — compare `apps/api/.env` with `apps/api/.env.example`. Since file uploads, an older `.env` needs the `S3_*` lines copied over.
+- **`permission denied` or empty clubs after pulling (task-26)** — the API now connects as `cedar_app`, not `postgres`: set `DATABASE_URL` and `TEST_OWNER_DATABASE_URL` in `apps/api/.env` as in `apps/api/.env.example`, then `npm run setup`.
 - **Start over** — `docker compose down -v` (wipes local DB data), then `npm run setup`.
 - **Database is empty after pulling** — older versions of `docker-compose.yml` did not store Postgres data in the named volume. Run `npm run setup`.
