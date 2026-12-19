@@ -135,7 +135,7 @@ npm run build
 npm run test:e2e     # needs npm run services:init
 ```
 
-Run those commands locally before pushing if you want a pre-flight check.
+Run those commands locally before pushing if you want a pre-flight check. Each is its own parallel job. CI also runs the README quick start, checks that the migrations match `schema.prisma`, builds both Docker images and audits dependencies (a warning only). A new CI job must be added to the `needs` of `ci-passed`, or its failure will not block a merge.
 
 `.github/workflows/pr-rules.yml` also checks every PR: the branch contains the latest `main`, the PR title is a Conventional Commit (`feat(api): ...`), the template names the task (`task-6`), and no secret is in the history (gitleaks). The full list, and what needs an admin or the team's agreement: `backlog/docs/doc-1 - How-we-work.md`, "What the repo checks, and what it can't".
 
