@@ -13,5 +13,6 @@ declare namespace NodeJS {
     S3_PUBLIC_ENDPOINT?: string;
     S3_FORCE_PATH_STYLE?: 'true' | 'false';
     GEMINI_API_KEY?: string;
+    TRUST_PROXY_HOPS?: string;
   }
 }

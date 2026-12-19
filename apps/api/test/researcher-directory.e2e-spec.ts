@@ -197,6 +197,13 @@ describe('Researcher directory (e2e)', () => {
     ]);
   });
 
+  it.each(['%', 'Beiru_', '\\'])(
+    'treats %j in a city as text',
+    async (city) => {
+      expect(await names({ city })).toEqual([]);
+    },
+  );
+
   it('filters by Lebanon or abroad', async () => {
     expect(await names({ location: 'ABROAD' })).toEqual([`Omar Khalil ${dir}`]);
     expect(await names({ location: 'LEBANON' })).toEqual([

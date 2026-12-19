@@ -1,10 +1,11 @@
 ---
 id: TASK-51
 title: API-wide rate limit and a safe error handler
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T12:41:08Z'
-updated_date: '2026-12-07T13:19:39Z'
+updated_date: '2026-12-18T18:39:08Z'
 labels:
   - backend
   - testing
@@ -23,19 +24,19 @@ Guide (security): rate limiting, and a global error handler that never leaks sta
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every API route is rate limited per user or IP; over the limit returns 429 with Retry-After (test)
-- [ ] #2 An unexpected error returns a generic 500 with no stack trace, query or file path (test)
-- [ ] #3 A validation error returns 400 with field messages and nothing internal (test)
+- [x] #1 Every API route is rate limited per user or IP; over the limit returns 429 with Retry-After (test)
+- [x] #2 An unexpected error returns a generic 500 with no stack trace, query or file path (test)
+- [x] #3 A validation error returns 400 with field messages and nothing internal (test)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
