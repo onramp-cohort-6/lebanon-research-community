@@ -187,14 +187,13 @@ export const aiToolsRoutes: [string, string, Handler][] = [
     '/workspaces/:wid/sessions/:sid/prep',
     ({ params }): SessionPrepResponse => {
       requireMyWorkspace(params.wid ?? '');
-      const s = db.sessions.find(
-        (x) => x.id === params.sid && x.workspace.id === params.wid,
-      );
-      if (!s) throw new ApiError(404, 'Session not found.');
-      if (s.id === db.id(401)) {
+      // Sessions are real (task-32); the fake ones add a paper to talk about
+      const sessionId = params.sid ?? '';
+      const s = db.sessions.find((x) => x.id === sessionId);
+      if (sessionId === db.id(401)) {
         const paperTitle = 'Attention Is All You Need';
         return {
-          sessionId: s.id,
+          sessionId,
           generatedAt: hoursAgo(3),
           overview:
             'Sections 3 and 4 explain how the Transformer is built (attention, multiple heads, position) and argue why attention beats recurrence on speed and long-range links.',
@@ -240,13 +239,13 @@ export const aiToolsRoutes: [string, string, Handler][] = [
           ],
         };
       }
-      const paperTitle = s.focusPaper?.title ?? null;
+      const paperTitle = s?.focusPaper?.title ?? null;
       return {
-        sessionId: s.id,
+        sessionId,
         generatedAt: hoursAgo(5),
         overview: paperTitle
           ? `This session covers “${paperTitle}”. Read the introduction and method first; skim the related work.`
-          : `“${s.title}” has no focus paper, so these questions are drawn from the club’s recent papers and discussion.`,
+          : 'This session has no focus paper, so these questions are drawn from the club’s recent papers and discussion.',
         questions: [
           {
             text: 'What is the single claim this work stands on, and what evidence carries it?',

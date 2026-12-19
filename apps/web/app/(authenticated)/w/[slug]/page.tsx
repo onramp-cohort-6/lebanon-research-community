@@ -6,7 +6,6 @@ import { toast } from 'sonner';
 import { ApiError } from '@/lib/api';
 import { useWorkspaceBySlug } from '@/hooks/use-workspaces';
 import { useWorkspacePapers } from '@/hooks/use-papers';
-import { useSessions } from '@/hooks/use-sessions';
 import { useMembers } from '@/hooks/use-members';
 import { formatDate, kindLabel, roleLabel } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -14,11 +13,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/page-header';
 import { PaperRow } from '@/components/paper-row';
-import { SessionItem } from '@/components/session-item';
+import { ClubSessions } from '@/components/club-sessions';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { AddPaperDialog } from '@/components/add-paper-dialog';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
-import { SessionPrepDialog } from '@/components/ai/session-prep-dialog';
 import { LibraryAsk } from '@/components/ai/library-ask';
 
 function Library({
@@ -53,32 +51,6 @@ function Library({
         </StatePanel>
       )}
     </div>
-  );
-}
-
-function Sessions({ workspaceId }: { workspaceId: string }) {
-  const { sessions, error, isLoading } = useSessions(workspaceId);
-  if (error) return <ErrorPanel error={error} />;
-  if (isLoading) return <Skeleton className="h-32 rounded-lg" />;
-  return sessions?.length ? (
-    <ul className="divide-y divide-gray-200 rounded-3xl border border-border bg-card px-4">
-      {sessions.map((s) => (
-        <SessionItem
-          key={s.id}
-          session={s}
-          showWorkspace={false}
-          action={
-            <SessionPrepDialog
-              workspaceId={workspaceId}
-              sessionId={s.id}
-              title={s.title}
-            />
-          }
-        />
-      ))}
-    </ul>
-  ) : (
-    <StatePanel title="No sessions scheduled" />
   );
 }
 
@@ -225,7 +197,7 @@ export default function WorkspacePage({
   }
   if (isLoading || !workspace) return <Skeleton className="h-80 rounded-lg" />;
 
-  const canAdd = workspace.role !== 'MEMBER';
+  const isModerator = workspace.role !== 'MEMBER';
 
   return (
     <div className="space-y-4">
@@ -250,7 +222,7 @@ export default function WorkspacePage({
           <TabsTrigger value="members">Members</TabsTrigger>
         </TabsList>
         <TabsContent value="library">
-          <Library workspaceId={workspace.id} canAdd={canAdd} />
+          <Library workspaceId={workspace.id} canAdd={isModerator} />
         </TabsContent>
         <TabsContent value="ask">
           <LibraryAsk
@@ -259,7 +231,7 @@ export default function WorkspacePage({
           />
         </TabsContent>
         <TabsContent value="sessions">
-          <Sessions workspaceId={workspace.id} />
+          <ClubSessions workspaceId={workspace.id} canManage={isModerator} />
         </TabsContent>
         <TabsContent value="members">
           <Members

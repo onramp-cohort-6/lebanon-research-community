@@ -930,7 +930,7 @@ export const sessions: ClubSessionResponse[] = [
     id: id(402),
     title: 'Members’ drafts: dialect robustness',
     startsAt: daysFromNow(6, 17),
-    location: 'Online',
+    location: null,
     meetingUrl: 'https://meet.example.com/arabic-nlp',
     host: { id: id(6), name: 'Omar Itani' },
     focusPaper: null,

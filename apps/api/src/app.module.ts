@@ -11,6 +11,7 @@ import { UsersModule } from './users/users.module';
 import { ResearchersModule } from './researchers/researchers.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
+import { ClubSessionsModule } from './club-sessions/club-sessions.module';
 import { StorageModule } from './storage/storage.module';
 import { FilesModule } from './files/files.module';
 import { DatabaseModule } from './database/database.module';
@@ -34,6 +35,7 @@ import { validateEnv } from './config/env';
     ResearchersModule,
     ConnectionsModule,
     WorkspacesModule,
+    ClubSessionsModule,
     StorageModule,
     FilesModule,
     AiModule,

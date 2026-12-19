@@ -9,6 +9,8 @@ export * from './club-create.request';
 export * from './club-list.response';
 export * from './club-detail.response';
 export * from './club-session.response';
+export * from './club-session-create.request';
+export * from './club-session-update.request';
 export * from './club-session-list.response';
 export * from './member-list.response';
 export * from './join-request-create.request';

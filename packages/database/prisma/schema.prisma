@@ -56,6 +56,7 @@ model User {
   files                  StoredFile[]        @relation("FileOwner")
   memberships            Membership[]
   foundedWorkspaces      Workspace[]         @relation("WorkspaceFounder")
+  hostedSessions         ClubSession[]
   achievements           Achievement[]
   reviewedAchievements   Achievement[]       @relation("AchievementReviewer")
   auditLogs              AuditLog[]
@@ -314,6 +315,7 @@ model Workspace {
   organization Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "workspace_unit_fkey")
   memberships  Membership[]
+  sessions     ClubSession[]
   auditLogs    AuditLog[]
   aiRuns       AiRun[]
 
@@ -340,6 +342,29 @@ model Membership {
   @@id([workspaceId, userId], map: "membership_pkey")
   @@index([userId], map: "membership_user_id_idx") // "my workspaces"
   @@map("membership")
+  @@schema("public")
+}
+
+// A club's meeting (task-32). It has a place, an online link, or both: CHECK
+// club_session_place_check. The focus paper arrives with workspace_paper
+// (task-17); RSVP is Stretch (task-44).
+model ClubSession {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  hostId      String?  @map("host_id") @db.Uuid // a moderator or admin when chosen; null once that account is deleted
+  title       String // CHECK club_session_title_check: 3 to 200 characters
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(3)
+  location    String? // null = online only
+  meetingUrl  String?  @map("meeting_url") // CHECK club_session_meeting_url_check: http or https
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  host      User?     @relation(fields: [hostId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, startsAt], map: "club_session_workspace_id_starts_at_idx") // a club's upcoming sessions
+  @@index([hostId], map: "club_session_host_id_idx")
+  @@map("club_session")
   @@schema("public")
 }
 
