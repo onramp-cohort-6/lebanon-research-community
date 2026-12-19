@@ -1,9 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
+import { researcherListRequestSchema } from '@repo/contracts';
 import {
   afterCursor,
   decodeDirectoryCursor,
   directoryWhere,
   encodeDirectoryCursor,
+  literal,
 } from './directory-query';
 
 const ORG = '0193b3c4-0000-7000-8000-000000000001';
@@ -37,8 +39,15 @@ describe('directoryWhere', () => {
     });
   });
 
-  it('ignores search words past the fifth', () => {
-    expect(directoryWhere({ q: 'a b c d e f g' }).AND).toHaveLength(5);
+  it('applies every search word', () => {
+    expect(directoryWhere({ q: 'a b c d e f g' }).AND).toHaveLength(7);
+  });
+
+  it('searches % and _ as text, not as wildcards', () => {
+    expect(literal('50%_off\\')).toBe('50\\%\\_off\\\\');
+    expect(directoryWhere({ q: '%' })).toMatchObject({
+      AND: [{ OR: [{ name: { contains: '\\%', mode: 'insensitive' } }, {}] }],
+    });
   });
 
   it('matches the city in any case', () => {
@@ -95,6 +104,16 @@ describe('directory cursor', () => {
     }
   });
 
+  it('fits the request schema for the longest possible name', () => {
+    const worst = encodeDirectoryCursor({
+      name: '\u0001'.repeat(100),
+      id: ID,
+    });
+    expect(
+      researcherListRequestSchema.safeParse({ cursor: worst }).success,
+    ).toBe(true);
+  });
+
   it('is null without a value', () => {
     expect(decodeDirectoryCursor(undefined)).toBeNull();
     expect(afterCursor(null)).toEqual({});
@@ -105,6 +124,7 @@ describe('directory cursor', () => {
     Buffer.from('["Layla"]').toString('base64url'),
     Buffer.from('["Layla","not-a-uuid"]').toString('base64url'),
     Buffer.from('{"name":"x","id":"y"}').toString('base64url'),
+    Buffer.from(JSON.stringify(['a\u0000b', ID])).toString('base64url'),
   ])('refuses a made-up cursor (%s)', (value) => {
     expect(() => decodeDirectoryCursor(value)).toThrow(BadRequestException);
   });

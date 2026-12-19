@@ -178,6 +178,11 @@ describe('Researcher directory (e2e)', () => {
     expect(await names({ q: `khal ${dir}` })).toEqual([`Omar Khalil ${dir}`]);
   });
 
+  it('treats % and _ in a search as text', async () => {
+    expect((await list({ q: `% ${dir}` })).researchers).toEqual([]);
+    expect((await list({ q: `_ ${dir}` })).researchers).toEqual([]);
+  });
+
   it('finds people by their primary institution’s short name', async () => {
     // Omar is also at Home, but not as his primary affiliation
     expect(

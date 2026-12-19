@@ -16,7 +16,9 @@ export const researcherListRequestSchema = z.object({
   verifiedOnly: z.stringbool().optional(),
   cursor: z
     .string()
-    .regex(/^[A-Za-z0-9_-]{1,800}$/)
+    // A 100-character name can take 6 bytes a character in JSON (\u0001):
+    // with the id that is about 860 characters of base64url
+    .regex(/^[A-Za-z0-9_-]{1,1200}$/)
     .optional(),
 });
 export type ResearcherListRequest = z.input<typeof researcherListRequestSchema>;

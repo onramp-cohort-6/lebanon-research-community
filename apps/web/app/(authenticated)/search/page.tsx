@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PaperListItem } from '@/components/paper-list-item';
 import { PostCard } from '@/components/post-card';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
-import { StatePanel } from '@/components/state-panel';
+import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { ShowMore } from '@/components/connection-person-row';
 
 const TABS = ['papers', 'posts', 'people'] as const;
@@ -120,7 +120,9 @@ function Results() {
         ))}
 
       {tab === 'people' &&
-        (people.isLoading && !people.researchers ? (
+        (people.error && !people.researchers?.length ? (
+          <ErrorPanel error={people.error} />
+        ) : people.isLoading && !people.researchers ? (
           loading
         ) : people.researchers?.length ? (
           <div className="space-y-3">
@@ -149,6 +151,18 @@ function Results() {
               loading={people.loadingMore}
               onClick={people.showMore}
             />
+            {people.error && (
+              <p role="alert" className="text-center text-sm text-error">
+                More researchers could not load.{' '}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={people.retry}
+                >
+                  Try again
+                </button>
+              </p>
+            )}
           </div>
         ) : (
           empty('researchers')

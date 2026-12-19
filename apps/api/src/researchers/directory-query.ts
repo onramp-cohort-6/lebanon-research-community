@@ -5,9 +5,6 @@ import type { ResearcherListQuery } from '@repo/contracts';
 /** Researchers per page of the directory. */
 export const DIRECTORY_PAGE_SIZE = 20;
 
-/** Words of a search past this many are ignored. */
-const MAX_SEARCH_WORDS = 5;
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Where a page ends: the name and id of its last researcher. */
@@ -17,6 +14,14 @@ export interface DirectoryCursor {
 }
 
 type Filters = Omit<ResearcherListQuery, 'cursor'>;
+
+/**
+ * A search word as literal text: Prisma passes `contains` to ILIKE without
+ * escaping, so `%` and `_` would match anything.
+ */
+export function literal(word: string): string {
+  return word.replace(/[\\%_]/g, '\\$&');
+}
 
 /**
  * The directory's filters as a Prisma condition (PROJECT_CONTEXT.md 4.1).
@@ -31,20 +36,18 @@ type Filters = Omit<ResearcherListQuery, 'cursor'>;
 export function directoryWhere(filters: Filters): Prisma.UserWhereInput {
   const and: Prisma.UserWhereInput[] = [];
 
-  const words = (filters.q ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, MAX_SEARCH_WORDS);
+  // The request schema caps q at 100 characters, which bounds the words
+  const words = (filters.q ?? '').split(/\s+/).filter(Boolean);
   for (const word of words) {
     and.push({
       OR: [
-        { name: { contains: word, mode: 'insensitive' } },
+        { name: { contains: literal(word), mode: 'insensitive' } },
         {
           affiliations: {
             some: {
               isPrimary: true,
               organization: {
-                shortName: { contains: word, mode: 'insensitive' },
+                shortName: { contains: literal(word), mode: 'insensitive' },
               },
             },
           },
@@ -111,7 +114,9 @@ export function decodeDirectoryCursor(
     parsed.length !== 2 ||
     typeof parsed[0] !== 'string' ||
     typeof parsed[1] !== 'string' ||
-    !UUID.test(parsed[1])
+    !UUID.test(parsed[1]) ||
+    // Postgres text cannot hold NUL, so no real name has one
+    parsed[0].includes('\u0000')
   ) {
     throw new BadRequestException('Invalid cursor');
   }

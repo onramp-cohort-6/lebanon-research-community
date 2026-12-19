@@ -20,7 +20,7 @@ export function useResearchers(
   enabled = true,
 ) {
   const path = enabled ? `/researchers${toQuery(filters)}` : null;
-  const { data, error, isLoading, isValidating, size, setSize } =
+  const { data, error, isLoading, isValidating, size, setSize, mutate } =
     useSWRInfinite<ResearcherListResponse, ApiError>(
       (index, previous: ResearcherListResponse | null) => {
         if (!path) return null;
@@ -37,6 +37,7 @@ export function useResearchers(
     hasMore: !!data?.at(-1)?.nextCursor,
     loadingMore: isValidating && size > (data?.length ?? 0),
     showMore: () => void setSize(size + 1),
+    retry: () => void mutate(),
     error,
     isLoading,
   };
