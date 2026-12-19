@@ -1,10 +1,11 @@
 ---
 id: TASK-26
 title: Row-level security as a second lock
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:52:02Z'
-updated_date: '2026-12-07T12:53:39Z'
+updated_date: '2026-12-19T19:17:03Z'
 labels:
   - backend
 milestone: m-2
