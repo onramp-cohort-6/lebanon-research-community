@@ -12,7 +12,8 @@ One board, one-week sprints, and anyone takes any task. Nobody is assigned work 
 ## The board
 
 - Every task is a Markdown file in `backlog/tasks/`, managed with [Backlog.md](https://github.com/MrLesk/Backlog.md). The files read fine on GitHub; the tool adds a board.
-- See the board: `npx backlog.md board` (terminal) or `npx backlog.md browser` (web, port 6420). Or install it once: `npm i -g backlog.md`, then `backlog board`.
+- See the board: `npx backlog.md board` (terminal) or `npx backlog.md browser` (web, port 6420). The CLI is pinned in the root `package.json` (`backlog.md` 1.57.4), so `npx` runs that version from `node_modules` after `npm install`. A global install should match it: `npm i -g backlog.md@1.57.4`, then `backlog board`.
+- Upgrade the CLI on purpose, in its own PR: change the version in `package.json`, run `npx backlog.md task list --plain` and `npx backlog.md board`, and check `git status` shows no change to `AGENTS.md` or the task files. 2.0.0 rewrites `AGENTS.md` and adds fields to every task it touches.
 - Each sprint is a milestone: Sprint 1 to Sprint 5, plus Stretch. Dates and goals: [Sprint plan](doc-2%20-%20Sprint-plan.md).
 - Labels name the area: `frontend`, `backend`, `infra`, `ai`, `docs`, `testing`.
 - Statuses: To Do, In Progress, Done.
@@ -48,12 +49,16 @@ The rules are checked by the repo wherever that is possible, so mistakes are cau
 | No secrets anywhere in the history (gitleaks) | Pass-bar item 16; a leaked key stays in the history even after the file is fixed |
 | No `console.log` in `apps/api/src` (lint) | The guide grades "no leftover debug logs"; the server logs through NestJS's `Logger` |
 | Lint, types, unit tests, format, build, quick start, e2e | Pass-bar items 2, 9, 10, 11; Testing and CI (10%) |
+| The migrations build exactly what `schema.prisma` describes | A schema change merged without its migration breaks everyone's database |
+| The api and web Docker images build | Pass-bar item 12; nothing else in CI builds them |
+| High-severity advisories in production dependencies (**a warning, it never blocks**) | Security is graded, but today's are inside Prisma, which has no fixed release yet |
+| `ci-passed`: every `CI` job above succeeded | One check to look at, and the only `CI` job a ruleset needs |
 
 **Needs a repo admin (optional, task-1).** None of us is an admin of this repo (only the instructor is), so GitHub does not block a red or unreviewed merge: **the merge rule below is ours to keep.** If an admin ever switches protection on, these are the settings, in Settings → Rules → Rulesets, a ruleset on `main` with:
 
 - Restrict deletions, block force pushes
 - Require a pull request before merging: 1 approval, dismiss stale approvals when new commits are pushed, approval of the most recent push by someone other than its author
-- Require status checks to pass: the jobs of `CI` and `PR rules`, with "Require branches to be up to date before merging" on
+- Require status checks to pass: `ci-passed` (it covers every `CI` job) and the three jobs of `PR rules`, with "Require branches to be up to date before merging" on
 - No bypass list, so the rules hold for everyone
 
 **Only the three of us can keep these** (no tool can check them):

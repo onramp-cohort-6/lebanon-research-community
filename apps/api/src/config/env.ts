@@ -23,6 +23,11 @@ const envSchema = z
     // Google Gemini (task-7). Unset outside production: the API runs on the fake
     // AI provider, so a laptop or CI needs no key and no test calls Gemini.
     GEMINI_API_KEY: z.string().optional(), // empty counts as unset
+    // Proxies in front of the API that set X-Forwarded-For (task-51): 0 on a
+    // laptop, 1 behind one load balancer or Cloudflare. Wrong in production
+    // means every user shares one rate limit (too low) or anyone can fake
+    // their IP (too high).
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || Boolean(env.GEMINI_API_KEY),
