@@ -7,12 +7,16 @@ import {
 } from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
+import { ResearchersService } from '../researchers/researchers.service';
 
 // Reads inside one workspace. Every query goes through forWorkspace, so the
 // workspace filter is applied by the scope, not repeated here.
 @Injectable()
 export class WorkspacesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly researchers: ResearchersService,
+  ) {}
 
   /**
    * The caller's clubs and labs with their role in each (the switcher). Read
@@ -57,15 +61,18 @@ export class WorkspacesService {
   }
 
   /**
-   * The members, admins first, then by join date. Join requests arrive with
-   * task-13 and their queue with task-15, so the list has none yet.
+   * The members, admins first, then by join date. For an admin it also holds
+   * the waiting join requests, oldest first, with each person's verified
+   * achievements and the connections they share with the admin; for anyone
+   * else `joinRequests` is empty.
    */
   async members(scope: WorkspaceScope): Promise<MemberListResponse> {
-    const rows = await this.prisma.forWorkspace(
+    const isAdmin = scope.role === 'ADMIN';
+    const { rows, requests } = await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
-      (tx) =>
-        tx.membership.findMany({
+      async (tx) => ({
+        rows: await tx.membership.findMany({
           orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
           select: {
             role: true,
@@ -79,7 +86,34 @@ export class WorkspacesService {
             },
           },
         }),
+        // Started from the tenant table: a public model never reads tenant rows
+        requests: isAdmin
+          ? await tx.joinRequest.findMany({
+              where: { status: 'PENDING' },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              select: {
+                id: true,
+                message: true,
+                createdAt: true,
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    profile: { select: { headline: true } },
+                  },
+                },
+              },
+            })
+          : [],
+      }),
     );
+
+    // Public data about the people, read once for all of them
+    const ids = requests.map((request) => request.user.id);
+    const [verified, mutual] = await Promise.all([
+      this.researchers.verifiedAchievementCounts(ids),
+      this.researchers.mutualCounts(scope.userId, ids),
+    ]);
     return {
       members: rows.map((row) => ({
         user: {
@@ -90,7 +124,18 @@ export class WorkspacesService {
         role: row.role,
         joinedAt: row.joinedAt.toISOString(),
       })),
-      joinRequests: [],
+      joinRequests: requests.map((request) => ({
+        id: request.id,
+        user: {
+          id: request.user.id,
+          name: request.user.name,
+          headline: request.user.profile?.headline ?? '',
+        },
+        message: request.message,
+        verifiedAchievementCount: verified.get(request.user.id) ?? 0,
+        mutualConnectionCount: mutual.get(request.user.id) ?? 0,
+        createdAt: request.createdAt.toISOString(),
+      })),
     };
   }
 }

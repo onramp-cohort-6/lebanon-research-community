@@ -63,6 +63,8 @@ model User {
   connectionsAsLow       Connection[]        @relation("ConnectionLow")
   connectionsAsHigh      Connection[]        @relation("ConnectionHigh")
   connectionsRequested   Connection[]        @relation("ConnectionRequester")
+  joinRequests           JoinRequest[]       @relation("JoinRequestUser")
+  joinRequestsDecided    JoinRequest[]       @relation("JoinRequestDecidedBy")
 
   @@map("user_account")
   @@schema("public")
@@ -314,6 +316,7 @@ model Workspace {
   organization Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "workspace_unit_fkey")
   memberships  Membership[]
+  joinRequests JoinRequest[]
   auditLogs    AuditLog[]
   aiRuns       AiRun[]
 
@@ -340,6 +343,31 @@ model Membership {
   @@id([workspaceId, userId], map: "membership_pkey")
   @@index([userId], map: "membership_user_id_idx") // "my workspaces"
   @@map("membership")
+  @@schema("public")
+}
+
+// A person's ask to join an APPROVAL_REQUIRED club (task-13). One PENDING
+// request per person and club (partial unique index in the migration).
+// Cancelling deletes the row; a decision keeps it, with who decided and when.
+model JoinRequest {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  message     String? // null when the person wrote none
+  status      String // CHECK join_request_status_check: PENDING, APPROVED, REJECTED
+  decidedById String?   @map("decided_by_id") @db.Uuid // the admin who decided; null while PENDING or once their account is deleted
+  decidedAt   DateTime? @map("decided_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation("JoinRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User?     @relation("JoinRequestDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status, createdAt], map: "join_request_workspace_id_status_created_at_idx") // the admin queue
+  @@index([userId], map: "join_request_user_id_idx")
+  @@index([decidedById], map: "join_request_decided_by_id_idx")
+  @@map("join_request")
   @@schema("public")
 }
 
