@@ -10,7 +10,8 @@ const subScoresSchema = z.object({
 
 // GET /clubs/:slug. The my* fields describe the calling user.
 export const clubDetailResponseSchema = clubCardResponseSchema.extend({
-  founder: z.object({ id: z.uuid(), name: z.string() }),
+  // null once the founder deleted their account (Workspace.founderId SetNull)
+  founder: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   institution: z.string().nullable(),
   subScores: subScoresSchema,
   myRole: membershipRoleSchema.nullable(),
