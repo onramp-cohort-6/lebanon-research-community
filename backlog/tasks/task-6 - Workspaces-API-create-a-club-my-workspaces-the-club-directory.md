@@ -1,7 +1,7 @@
 ---
 id: TASK-6
 title: 'Workspaces API: create a club, my workspaces, the club directory'
-status: In Progress
+status: Done
 assignee:
   - '@RaefKrayem'
 created_date: '2026-12-07T11:51:36Z'
