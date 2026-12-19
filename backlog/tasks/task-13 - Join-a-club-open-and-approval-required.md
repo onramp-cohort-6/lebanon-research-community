@@ -1,9 +1,11 @@
 ---
 id: TASK-13
 title: 'Join a club: open and approval required'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:44Z'
+updated_date: '2026-12-19T18:32:04Z'
 labels:
   - backend
   - frontend
