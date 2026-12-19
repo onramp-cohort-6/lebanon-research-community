@@ -34,12 +34,10 @@ function findPaper(paperId: string) {
   return p;
 }
 
-// The real API decides membership (task-4): a real workspace has no mock data
 function requireMyWorkspace(workspaceId: string) {
-  return (
-    db.myWorkspaces.find((x) => x.id === workspaceId) ??
-    db.realWorkspace(workspaceId)
-  );
+  const w = db.myWorkspaces.find((x) => x.id === workspaceId);
+  if (!w) throw new ApiError(404, 'Workspace not found.');
+  return w;
 }
 
 const sentences = (s: string) => s.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [s];

@@ -22,6 +22,7 @@ import * as db from './fixtures';
 import { feedRoutes } from './feed-routes';
 import { aiRoutes } from './ai-routes';
 import { aiToolsRoutes } from './ai-tools-routes';
+import { syncMyWorkspaces } from './my-workspaces';
 
 export const NOT_MOCKED = Symbol('not-mocked');
 
@@ -58,16 +59,13 @@ function connect(r: (typeof db.researchers)[number]) {
 const notFoundInWorkspace = () =>
   new ApiError(404, 'This paper was not found in this workspace.');
 
-/**
- * The mock data of a workspace. The real API decides who is a member (task-4),
- * so any workspace the screens reach is answered: a real one has no mock
- * papers or sessions, so its lists are empty.
- */
+const isMine = (item: { workspace: { id: string } }) =>
+  db.myWorkspaces.some((w) => w.id === item.workspace.id);
+
 function requireMyWorkspace(workspaceId: string) {
-  return (
-    db.myWorkspaces.find((w) => w.id === workspaceId) ??
-    db.realWorkspace(workspaceId)
-  );
+  const workspace = db.myWorkspaces.find((w) => w.id === workspaceId);
+  if (!workspace) throw new ApiError(404, 'Workspace not found.');
+  return workspace;
 }
 
 function findPaper(workspaceId: string, paperId: string) {
@@ -105,7 +103,7 @@ const routes: [string, string, Handler][] = [
     '/me/reading',
     () => {
       const list = db.papers
-        .filter((p) => p.index.status === 'INDEXED')
+        .filter((p) => isMine(p) && p.index.status === 'INDEXED')
         .slice(0, 4);
       return { papers: list, total: list.length };
     },
@@ -115,9 +113,9 @@ const routes: [string, string, Handler][] = [
     'GET',
     '/me/sessions',
     () => ({
-      sessions: [...db.sessions].sort((a, b) =>
-        String(a.startsAt).localeCompare(String(b.startsAt)),
-      ),
+      sessions: db.sessions
+        .filter(isMine)
+        .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt))),
     }),
   ],
 
@@ -375,11 +373,11 @@ const routes: [string, string, Handler][] = [
     '/workspaces/:wid/join-requests/:rid',
     ({ params, body }) => {
       const workspace = requireMyWorkspace(params.wid ?? '');
+      if (workspace.role !== 'ADMIN')
+        throw new ApiError(403, 'Only admins can review join requests.');
       const list = db.members[workspace.id];
       const request = list?.joinRequests.find((r) => r.id === params.rid);
       if (!list || !request) throw new ApiError(404, 'Join request not found.');
-      if (workspace.role !== 'ADMIN')
-        throw new ApiError(403, 'Only admins can review join requests.');
       const { decision } = parse(joinRequestReviewRequestSchema, body);
       list.joinRequests = list.joinRequests.filter((r) => r.id !== request.id);
       if (decision === 'APPROVE') {
@@ -437,6 +435,7 @@ export async function mockRequest(
     // Reads answer at once so pages open instantly; writes keep a short
     // delay so their pending states stay visible.
     if (method !== 'GET') await new Promise((r) => setTimeout(r, 400));
+    await syncMyWorkspaces(params.wid);
     const out = handler({ params, query: url.searchParams, body });
     // A handler may pass a request it does not know to the real API
     if (out === NOT_MOCKED) return NOT_MOCKED;

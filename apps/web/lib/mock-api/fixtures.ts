@@ -461,15 +461,8 @@ export const researchers: ResearcherProfileResponse[] = seeds.map((s) => ({
 }));
 
 // ---------------------------------------------------------------- workspaces
-/**
- * A real workspace as the mocks see it: no mock data, and no known role, as
-
- * the real API decides membership (task-4).
- */
-export function realWorkspace(id: string) {
-  return { id, slug: '', name: 'this club', role: null };
-}
-
+// The clubs the fake papers and sessions belong to. Before a mock answers,
+// this list becomes the viewer's real clubs (my-workspaces.ts)
 export const myWorkspaces: WorkspaceSummaryResponse[] = [
   {
     id: id(201),

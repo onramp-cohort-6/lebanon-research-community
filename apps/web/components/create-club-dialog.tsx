@@ -75,13 +75,19 @@ export function CreateClubDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Closing while saving would not stop the club from being created
+        if (!isSubmitting) setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button className="rounded-full">
           <Plus className="h-4 w-4" /> Create a club
         </Button>
       </DialogTrigger>
-      <DialogContent className="rounded-3xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl">
         <form onSubmit={handleSubmit(submit)} className="space-y-5">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">
@@ -168,6 +174,7 @@ export function CreateClubDialog() {
             <Button
               type="button"
               variant="ghost"
+              disabled={isSubmitting}
               className="rounded-full"
               onClick={() => setOpen(false)}
             >
