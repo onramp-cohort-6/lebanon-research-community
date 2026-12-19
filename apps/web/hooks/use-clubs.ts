@@ -3,6 +3,7 @@
 import useSWR, { mutate as globalMutate } from 'swr';
 import { useCallback } from 'react';
 import type {
+  ClubCreateBody,
   ClubDetailResponse,
   ClubListRequest,
   ClubListResponse,
@@ -26,6 +27,20 @@ export function useClubs(filters: ClubListRequest = {}) {
   };
 }
 
+/** Lists that show a club: the directory and the workspace switcher. */
+const isClubList = (key: unknown) =>
+  typeof key === 'string' &&
+  (key.startsWith('/clubs?') || key === '/clubs' || key === '/workspaces/mine');
+
+/** Create a club; its creator becomes ADMIN (task-6). */
+export function useCreateClub() {
+  return useCallback(async (body: ClubCreateBody) => {
+    const created = await apiPost<ClubDetailResponse>('/clubs', body);
+    await globalMutate(isClubList);
+    return created;
+  }, []);
+}
+
 export function useClub(slug: string) {
   const { data, error, isLoading, mutate } = useSWR<
     ClubDetailResponse,
@@ -33,13 +48,7 @@ export function useClub(slug: string) {
   >(`/clubs/${slug}`);
 
   const refreshLists = useCallback(() => {
-    void globalMutate(
-      (key) =>
-        typeof key === 'string' &&
-        (key.startsWith('/clubs?') ||
-          key === '/clubs' ||
-          key === '/workspaces/mine'),
-    );
+    void globalMutate(isClubList);
   }, []);
 
   const join = useCallback(
