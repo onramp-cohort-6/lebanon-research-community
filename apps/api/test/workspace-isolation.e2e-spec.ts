@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
+  ApiErrorResponse,
   MemberListResponse,
   WorkspaceSummaryResponse,
 } from '@repo/contracts';
@@ -118,7 +119,14 @@ describe('Workspace isolation (e2e)', () => {
     const missing = await get('amal', `/workspaces/${NO_WORKSPACE}`).expect(
       404,
     );
-    expect(other.body).toEqual(missing.body);
+    // Every response has its own request ID (task-51); the rest must match
+    const withoutId = (body: ApiErrorResponse) => ({
+      ...body,
+      requestId: undefined,
+    });
+    expect(withoutId(other.body as ApiErrorResponse)).toEqual(
+      withoutId(missing.body as ApiErrorResponse),
+    );
   });
 
   it("never lists B's members in A, even for someone in both", async () => {
