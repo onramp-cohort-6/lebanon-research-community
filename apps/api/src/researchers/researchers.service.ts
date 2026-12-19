@@ -2,6 +2,8 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@repo/db';
 import type {
   ConnectionStatus,
+  ResearcherListQuery,
+  ResearcherListResponse,
   ResearcherProfileResponse,
   ResearcherSummaryResponse,
 } from '@repo/contracts';
@@ -12,6 +14,13 @@ import {
   statusFor,
   type PairRow,
 } from '../connections/connection-rules';
+import {
+  DIRECTORY_PAGE_SIZE,
+  afterCursor,
+  decodeDirectoryCursor,
+  directoryWhere,
+  encodeDirectoryCursor,
+} from './directory-query';
 
 const institution = { select: { id: true, name: true, shortName: true } };
 
@@ -30,9 +39,10 @@ const summarySelect = {
 const visible = { onboardedAt: { not: null } } satisfies Prisma.UserWhereInput;
 
 /**
- * Public reads about researchers: the summary card used in lists, and a
- * minimal profile (task-11). The full profile, with clubs and interests, is
- * task-10's; it replaces getProfile and keeps the summaries.
+ * Public reads about researchers (PROJECT_CONTEXT.md 4.1): the directory
+ * (task-10), the summary card used in lists, and the profile. A profile's
+ * clubs come with task-6, research interests with task-25. Researchers belong
+ * to no workspace, so nothing here is tenant-scoped.
  */
 @Injectable()
 export class ResearchersService {
@@ -42,6 +52,34 @@ export class ResearchersService {
     private readonly prisma: PrismaService,
     private readonly achievements: AchievementsService,
   ) {}
+
+  /**
+   * One page of the directory, sorted by name, with the total matching.
+   * Keyset paging on (name, id), so a page never repeats or skips someone.
+   */
+  async list(query: ResearcherListQuery): Promise<ResearcherListResponse> {
+    const cursor = decodeDirectoryCursor(query.cursor);
+    const where = { AND: [visible, directoryWhere(query)] };
+    const [found, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { AND: [where, afterCursor(cursor)] },
+        select: { id: true, name: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        take: DIRECTORY_PAGE_SIZE + 1,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    const rows = found.slice(0, DIRECTORY_PAGE_SIZE);
+    const last = rows.at(-1);
+    return {
+      researchers: await this.summaries(rows.map((r) => r.id)),
+      total,
+      nextCursor:
+        found.length > DIRECTORY_PAGE_SIZE && last
+          ? encodeDirectoryCursor({ name: last.name, id: last.id })
+          : null,
+    };
+  }
 
   /** 404 unless the id is a researcher others can see. */
   async assertVisible(id: string): Promise<void> {
@@ -90,9 +128,15 @@ export class ResearchersService {
     if (!user) throw new NotFoundException('Researcher not found');
 
     const [summary] = await this.summaries([id]);
-    const [achievements, connection] = await Promise.all([
+    const [achievements, connection, memberships] = await Promise.all([
       this.achievements.listPublic(id),
       this.connectionBetween(viewerId, id),
+      // Directory information only (task-6): which clubs, never what is in them
+      this.prisma.membership.findMany({
+        where: { userId: id },
+        select: { workspace: { select: { id: true, slug: true, name: true } } },
+        orderBy: { joinedAt: 'asc' },
+      }),
     ]);
     this.logger.log(`profile ${id} read by ${viewerId}`);
     return {
@@ -107,7 +151,7 @@ export class ResearchersService {
         isPrimary: a.isPrimary,
       })),
       achievements,
-      clubs: [], // task-10: directory information about the person's clubs
+      clubs: memberships.map((m) => m.workspace),
       ...connection,
     };
   }

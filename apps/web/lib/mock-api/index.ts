@@ -7,17 +7,13 @@
 import {
   aiModeSchema,
   askPaperRequestSchema,
-  clubRatingCreateRequestSchema,
   joinRequestReviewRequestSchema,
   paperAddRequestSchema,
   type AskPaperResponse,
-  type ClubDetailResponse,
-  type ClubListResponse,
   type ConnectionAnswerRequest,
   type ConnectionStateResponse,
   type PaperReaderResponse,
   type PaperSummaryResponse,
-  type ResearcherListResponse,
   type WorkspacePaperResponse,
 } from '@repo/contracts';
 import { ApiError } from '../api';
@@ -25,6 +21,7 @@ import * as db from './fixtures';
 import { feedRoutes } from './feed-routes';
 import { aiRoutes } from './ai-routes';
 import { aiToolsRoutes } from './ai-tools-routes';
+import { syncMyWorkspaces } from './my-workspaces';
 
 export const NOT_MOCKED = Symbol('not-mocked');
 
@@ -61,6 +58,9 @@ function connect(r: (typeof db.researchers)[number]) {
 const notFoundInWorkspace = () =>
   new ApiError(404, 'This paper was not found in this workspace.');
 
+const isMine = (item: { workspace: { id: string } }) =>
+  db.myWorkspaces.some((w) => w.id === item.workspace.id);
+
 function requireMyWorkspace(workspaceId: string) {
   const workspace = db.myWorkspaces.find((w) => w.id === workspaceId);
   if (!workspace) throw new ApiError(404, 'Workspace not found.');
@@ -74,12 +74,6 @@ function findPaper(workspaceId: string, paperId: string) {
   );
   if (!paper) throw notFoundInWorkspace();
   return paper;
-}
-
-function findClub(slug: string) {
-  const club = db.clubs.find((c) => c.slug === slug);
-  if (!club) throw new ApiError(404, 'Club not found.');
-  return club;
 }
 
 export function parse<T>(
@@ -103,14 +97,12 @@ export function parse<T>(
 }
 
 const routes: [string, string, Handler][] = [
-  ['GET', '/workspaces/mine', () => ({ workspaces: db.myWorkspaces })],
-
   [
     'GET',
     '/me/reading',
     () => {
       const list = db.papers
-        .filter((p) => p.index.status === 'INDEXED')
+        .filter((p) => isMine(p) && p.index.status === 'INDEXED')
         .slice(0, 4);
       return { papers: list, total: list.length };
     },
@@ -120,43 +112,18 @@ const routes: [string, string, Handler][] = [
     'GET',
     '/me/sessions',
     () => ({
-      sessions: [...db.sessions].sort((a, b) =>
-        String(a.startsAt).localeCompare(String(b.startsAt)),
-      ),
+      sessions: db.sessions
+        .filter(isMine)
+        .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt))),
     }),
-  ],
-
-  [
-    'GET',
-    '/researchers',
-    ({ query }): ResearcherListResponse => {
-      const q = query.get('q')?.toLowerCase().trim();
-      const field = query.get('field');
-      const location = query.get('location');
-      const verifiedOnly = query.get('verifiedOnly') === 'true';
-      const list = db.researchers.filter(
-        (r) =>
-          (!q ||
-            [
-              r.name,
-              r.headline,
-              r.primaryAffiliation?.shortName ?? '',
-              ...r.fields,
-            ].some((s) => s.toLowerCase().includes(q))) &&
-          (!field || r.fields.includes(field)) &&
-          (!location || (location === 'ABROAD') === r.isAbroad) &&
-          (!verifiedOnly || r.verifiedAchievementCount > 0),
-      );
-      return { researchers: list, total: list.length };
-    },
   ],
 
   [
     'GET',
     '/researchers/:id',
     ({ params }) => {
-      // The fake directory's people only; real people come from the real
-      // API (task-11), which task-10 completes before this route goes
+      // The fake people that fake posts and AI suggestions still link to;
+      // real people, and the directory itself, come from the real API (task-10)
       return db.researchers.find((x) => x.id === params.id) ?? NOT_MOCKED;
     },
   ],
@@ -194,93 +161,33 @@ const routes: [string, string, Handler][] = [
   [
     'DELETE',
     '/researchers/:id/connection',
-    ({ params }) =>
+    ({ params, query }) =>
       fakeConnection(params.id, (r) => {
-        if (r.connectionStatus !== 'PENDING_SENT')
+        // Only what the call names, as the real API (task-66)
+        if (query.get('target') === 'CONNECTION') {
+          if (r.connectionStatus !== 'CONNECTED')
+            throw new ApiError(404, 'You are not connected with this person.');
+          r.connectionCount -= 1;
+        } else if (r.connectionStatus !== 'PENDING_SENT') {
           throw new ApiError(404, 'No request to withdraw.');
+        }
         r.connectionStatus = 'NONE';
       }),
   ],
 
   [
-    'GET',
-    '/clubs',
-    ({ query }): ClubListResponse => {
-      const q = query.get('q')?.toLowerCase().trim();
-      const subtopic = query.get('subtopic');
-      const joinPolicy = query.get('joinPolicy');
-      const sort = query.get('sort') ?? 'score';
-      const limit = Number(query.get('limit') ?? 20);
-      const list = db.clubs
-        .filter(
-          (c) =>
-            (!q || `${c.name} ${c.description}`.toLowerCase().includes(q)) &&
-            (!subtopic || c.subtopics.includes(subtopic)) &&
-            (!joinPolicy || c.joinPolicy === joinPolicy),
-        )
-        .sort((a, b) =>
-          sort === 'members'
-            ? b.memberCount - a.memberCount
-            : b.score - a.score,
-        );
-      return {
-        clubs: list.slice(0, limit),
-        total: list.length,
-        platformAverage: db.PLATFORM_AVERAGE,
-      };
-    },
-  ],
-
-  ['GET', '/clubs/:slug', ({ params }) => findClub(params.slug ?? '')],
-
-  [
     'POST',
     '/clubs/:slug/join',
-    ({ params }): ClubDetailResponse => {
-      const club = findClub(params.slug ?? '');
-      if (club.myRole) throw new ApiError(409, 'You are already a member.');
-      if (club.joinPolicy === 'INVITE_ONLY')
-        throw new ApiError(403, 'This workspace is invite-only.');
-      if (club.joinPolicy === 'APPROVAL_REQUIRED') {
-        if (club.hasPendingJoinRequest)
-          throw new ApiError(409, 'You already have a pending request.');
-        club.hasPendingJoinRequest = true;
-        return club;
-      }
-      club.myRole = 'MEMBER';
-      club.memberCount += 1;
-      club.rateBlockedReason = null;
-      db.myWorkspaces.push({
-        id: club.id,
-        slug: club.slug,
-        name: club.name,
-        kind: club.kind,
-        role: 'MEMBER',
-      });
-      db.members[club.id] ??= { members: [], joinRequests: [] };
-      return club;
+    () => {
+      throw new ApiError(501, 'Joining a club arrives with task-13.');
     },
   ],
 
   [
     'PUT',
     '/clubs/:slug/rating',
-    ({ params, body }): ClubDetailResponse => {
-      const club = findClub(params.slug ?? '');
-      if (club.rateBlockedReason === 'NOT_MEMBER')
-        throw new ApiError(403, 'Only members can rate this club.');
-      if (club.rateBlockedReason === 'IS_ADMIN')
-        throw new ApiError(403, 'Admins cannot rate their own club.');
-      const { stars } = parse(clubRatingCreateRequestSchema, body);
-      const sum =
-        (club.ratingAverage ?? 0) * club.ratingCount -
-        (club.myRating ?? 0) +
-        stars;
-      if (club.myRating === null) club.ratingCount += 1;
-      club.ratingAverage = sum / club.ratingCount;
-      club.myRating = stars;
-      club.score = db.bayesianScore(club.ratingCount, club.ratingAverage);
-      return club;
+    () => {
+      throw new ApiError(501, 'Rating a club arrives with task-16.');
     },
   ],
 
@@ -474,19 +381,6 @@ const routes: [string, string, Handler][] = [
       };
     },
   ],
-
-  [
-    'GET',
-    '/workspaces/:wid/members',
-    ({ params }) => {
-      const workspace = requireMyWorkspace(params.wid ?? '');
-      const list = db.members[workspace.id] ?? {
-        members: [],
-        joinRequests: [],
-      };
-      return workspace.role === 'ADMIN' ? list : { ...list, joinRequests: [] };
-    },
-  ],
 ];
 
 function match(pattern: string, path: string): Record<string, string> | null {
@@ -521,6 +415,7 @@ export async function mockRequest(
     // Reads answer at once so pages open instantly; writes keep a short
     // delay so their pending states stay visible.
     if (method !== 'GET') await new Promise((r) => setTimeout(r, 400));
+    await syncMyWorkspaces(params.wid);
     const out = handler({ params, query: url.searchParams, body });
     // A handler may pass a request it does not know to the real API
     if (out === NOT_MOCKED) return NOT_MOCKED;

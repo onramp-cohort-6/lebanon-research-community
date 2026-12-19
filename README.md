@@ -139,7 +139,7 @@ npm run build
 npm run test:e2e
 ```
 
-CI also runs the quick start above from a clean checkout.
+CI runs these in parallel, and also runs the quick start above from a clean checkout, checks that the migrations match `schema.prisma`, builds the Docker images and warns about vulnerable dependencies. `ci-passed` is green only when every one of those jobs is.
 
 ## Database
 
