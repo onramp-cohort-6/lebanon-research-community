@@ -60,6 +60,20 @@ describe('directoryWhere', () => {
     });
   });
 
+  it('matches %, _ and \\ in a city as text, not as wildcards', () => {
+    expect(directoryWhere({ city: '50%_off\\' })).toEqual({
+      AND: [
+        {
+          profile: {
+            is: {
+              city: { equals: '50\\%\\_off\\\\', mode: 'insensitive' },
+            },
+          },
+        },
+      ],
+    });
+  });
+
   it.each([
     ['ABROAD', true],
     ['LEBANON', false],
