@@ -5,15 +5,17 @@ import useSWR, { useSWRConfig } from 'swr';
 import { useCallback } from 'react';
 import type {
   ConnectionAnswerRequest,
+  ConnectionRemoveRequest,
   ConnectionListResponse,
   ConnectionRequestListRequest,
   ConnectionRequestListResponse,
   ConnectionStateResponse,
 } from '@repo/contracts';
-import { apiDelete, apiPost, type ApiError } from '@/lib/api';
+import { ApiError, apiDelete, apiPost } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
-export type ConnectionAction = 'connect' | 'accept' | 'decline' | 'withdraw';
+export type ConnectionAction =
+  'connect' | 'accept' | 'decline' | 'withdraw' | 'remove';
 
 // Cache entries that can show someone's connection state; "$inf$" marks the
 // "Show more" lists
@@ -21,7 +23,10 @@ const AFFECTED =
   /^(\$inf\$)?(\/me\/connection-requests|\/researchers\/[^/?]+\/connections)/;
 
 /**
- * The four connection actions on one person (task-11). Accept and decline
+ * The connection actions on one person (task-11; remove, task-66). Withdraw
+ * and remove are one DELETE that names what it removes, so a stale screen
+ * never ends a connection it meant to withdraw, or the reverse. Accept and
+ * decline
  * name the request they answer, so a newer request is never answered by
  * mistake. Afterwards every view that may show that person's state
  * refreshes: their profile, the requests page with its badge, and lists.
@@ -36,23 +41,45 @@ export function useConnectionActions() {
       requestId?: string | null,
     ): Promise<ConnectionStateResponse> => {
       const base = `/researchers/${personId}/connection`;
-      let state: ConnectionStateResponse;
-      if (action === 'withdraw') {
-        state = await apiDelete<ConnectionStateResponse>(base);
-      } else if (action === 'connect') {
-        state = await apiPost<ConnectionStateResponse>(base);
-      } else {
-        const body: ConnectionAnswerRequest = { requestId: requestId ?? '' };
-        state = await apiPost<ConnectionStateResponse>(
-          `${base}/${action}`,
-          body,
-        );
-      }
       // A key filter skips "Show more" lists, so name each cached key
-      const keys = [...cache.keys()].filter(
-        (k) => k === `/researchers/${personId}` || AFFECTED.test(k),
-      );
-      await Promise.all(keys.map((k) => mutate(k)));
+      const refresh = () =>
+        Promise.all(
+          [...cache.keys()]
+            .filter((k) => k === `/researchers/${personId}` || AFFECTED.test(k))
+            .map((k) => mutate(k)),
+        );
+      let state: ConnectionStateResponse;
+      try {
+        if (action === 'withdraw' || action === 'remove') {
+          const query: ConnectionRemoveRequest = {
+            target: action === 'remove' ? 'CONNECTION' : 'REQUEST',
+          };
+          state = await apiDelete<ConnectionStateResponse>(
+            `${base}${toQuery(query)}`,
+          );
+        } else if (action === 'connect') {
+          state = await apiPost<ConnectionStateResponse>(base);
+        } else {
+          const body: ConnectionAnswerRequest = {
+            requestId: requestId ?? '',
+          };
+          state = await apiPost<ConnectionStateResponse>(
+            `${base}/${action}`,
+            body,
+          );
+        }
+      } catch (error) {
+        // 404 or 409: the pair changed elsewhere (the other person acted
+        // first). Show its real state before reporting the error
+        if (
+          error instanceof ApiError &&
+          (error.status === 404 || error.status === 409)
+        ) {
+          await refresh();
+        }
+        throw error;
+      }
+      await refresh();
       return state;
     },
     [mutate, cache],
