@@ -25,6 +25,7 @@
     "db:reset": "npm run db:reset --workspace=@repo/db --"
   },
   "devDependencies": {
+    "backlog.md": "1.57.4",
     "prettier": "^3.10.1",
     "turbo": "^2.11.13",
     "typescript": "5.9.3"
