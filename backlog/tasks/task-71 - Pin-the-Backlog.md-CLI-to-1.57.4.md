@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-19T11:58:47Z'
-updated_date: '2026-12-19T11:59:06Z'
+updated_date: '2026-12-19T12:04:12Z'
 labels:
   - infra
 milestone: m-3
@@ -25,9 +25,9 @@ npx backlog.md is not a dependency, so it fetches the latest release. 2.0.0 (202
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 backlog.md 1.57.4 is a root devDependency, so npx backlog.md runs it from node_modules
-- [ ] #2 npx backlog.md task list --plain and board work on main's task files, including those 2.0.0 wrote, and change no file
-- [ ] #3 doc-1 How-we-work says the version is pinned and how to upgrade it on purpose
+- [x] #1 backlog.md 1.57.4 is a root devDependency, so npx backlog.md runs it from node_modules
+- [x] #2 npx backlog.md task list --plain and board work on main's task files, including those 2.0.0 wrote, and change no file
+- [x] #3 doc-1 How-we-work says the version is pinned and how to upgrade it on purpose
 <!-- AC:END -->
 
 ## Definition of Done
