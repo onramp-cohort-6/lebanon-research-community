@@ -1,18 +1,22 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   workspaceKindSchema,
   type MemberListResponse,
+  type MembershipRole,
   type WorkspaceListResponse,
   type WorkspaceSummaryResponse,
 } from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import { ResearchersService } from '../researchers/researchers.service';
+import { assertKeepsAnAdmin } from './member-rules';
 
 // Reads inside one workspace. Every query goes through forWorkspace, so the
 // workspace filter is applied by the scope, not repeated here.
 @Injectable()
 export class WorkspacesService {
+  private readonly logger = new Logger(WorkspacesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly researchers: ResearchersService,
@@ -137,5 +141,47 @@ export class WorkspacesService {
         createdAt: request.createdAt.toISOString(),
       })),
     };
+  }
+
+  /**
+   * An admin changes a member's role. A club always keeps an admin: the admin
+   * rows are locked before they are counted, so two admins demoting each
+   * other at once cannot both pass the check.
+   */
+  async changeRole(
+    scope: WorkspaceScope,
+    userId: string,
+    role: MembershipRole,
+  ): Promise<void> {
+    await this.prisma.forWorkspace(
+      scope.workspaceId,
+      scope.userId,
+      async (tx) => {
+        // Raw SQL is not scoped by forWorkspace, so it filters workspace_id
+        // itself. FOR UPDATE makes a second admin's change wait here; once the
+        // first commits, Read Committed re-checks the locked rows' WHERE.
+        const admins = await tx.$queryRaw<{ user_id: string }[]>`
+          SELECT user_id::text AS user_id FROM "public"."membership"
+          WHERE workspace_id = ${scope.workspaceId}::uuid AND role = 'ADMIN'
+          FOR UPDATE`;
+
+        const target = await tx.membership.findFirst({
+          where: { userId },
+          select: { role: true },
+        });
+        if (!target) throw new NotFoundException('Member not found.');
+        if (target.role === role) return;
+        assertKeepsAnAdmin(target.role, role, admins.length);
+
+        const { count } = await tx.membership.updateMany({
+          where: { userId },
+          data: { role },
+        });
+        if (count === 0) throw new NotFoundException('Member not found.');
+      },
+    );
+    this.logger.log(
+      `user ${scope.userId} made ${userId} ${role} in workspace ${scope.workspaceId}`,
+    );
   }
 }
