@@ -14,7 +14,6 @@ import {
   type ConnectionStateResponse,
   type PaperReaderResponse,
   type PaperSummaryResponse,
-  type ResearcherListResponse,
   type WorkspacePaperResponse,
 } from '@repo/contracts';
 import { ApiError } from '../api';
@@ -121,35 +120,10 @@ const routes: [string, string, Handler][] = [
 
   [
     'GET',
-    '/researchers',
-    ({ query }): ResearcherListResponse => {
-      const q = query.get('q')?.toLowerCase().trim();
-      const field = query.get('field');
-      const location = query.get('location');
-      const verifiedOnly = query.get('verifiedOnly') === 'true';
-      const list = db.researchers.filter(
-        (r) =>
-          (!q ||
-            [
-              r.name,
-              r.headline,
-              r.primaryAffiliation?.shortName ?? '',
-              ...r.fields,
-            ].some((s) => s.toLowerCase().includes(q))) &&
-          (!field || r.fields.includes(field)) &&
-          (!location || (location === 'ABROAD') === r.isAbroad) &&
-          (!verifiedOnly || r.verifiedAchievementCount > 0),
-      );
-      return { researchers: list, total: list.length };
-    },
-  ],
-
-  [
-    'GET',
     '/researchers/:id',
     ({ params }) => {
-      // The fake directory's people only; real people come from the real
-      // API (task-11), which task-10 completes before this route goes
+      // The fake people that fake posts and AI suggestions still link to;
+      // real people, and the directory itself, come from the real API (task-10)
       return db.researchers.find((x) => x.id === params.id) ?? NOT_MOCKED;
     },
   ],
