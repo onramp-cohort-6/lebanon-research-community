@@ -273,13 +273,131 @@ model PostTopic {
 
 ## 7. ER diagrams
 
-All 52 tables, split into four views so each one stays readable. A table that appears in two views (for example `User` or `Paper`) is the same table; only its key columns are repeated. Columns marked `FK` that point at a table drawn in another view are labelled with that table's name.
+All 52 tables, split into four views so each one stays readable, after a Core-only view (§7.0). A table that appears in two views (for example `User` or `Paper`) is the same table; only its key columns are repeated. Columns marked `FK` that point at a table drawn in another view are labelled with that table's name.
 
 Column names in the diagrams are the Prisma field names; the database uses snake_case (§10).
 
 Notation: `||--o{` is one-to-many, `||--o|` is one-to-zero-or-one, `}o--o{` is many-to-many through a join table. Tables new in this document are tagged `NEW` in their first column comment.
 
 **One deviation from spec §6:** `Collection` is drawn as a user's reading list of public papers (`CollectionPaper → Paper`), which is how the frontend uses it. The spec placed collections inside a workspace. If the team also wants folders inside a club's library, that is a separate `WorkspaceFolder` table, not a change to `Collection`.
+
+### Phases
+
+Every table is in the phase of the task that builds it (`backlog/`): **Core** is Sprints 1 to 5 and the minimum bar, **W4** is the paper chat (PROJECT_CONTEXT.md §9), and **Stretch** is built only when no Core task is ready. A Stretch table stays in the diagrams below so the design is complete, but nothing Core depends on it. §7.0 draws only the Core tables.
+
+| Table                    | Phase   | Task         |
+| :----------------------- | :------ | :----------- |
+| `User`                   | Core    | built        |
+| `ResearcherProfile`      | Core    | task-10      |
+| `Affiliation`            | Core    | built        |
+| `Organization`           | Core    | built        |
+| `OrganizationUnit`       | Core    | built        |
+| `OrganizationAdmin`      | Core    | built        |
+| `Achievement`            | Core    | task-12      |
+| `Connection`             | Core    | task-11      |
+| `ResearcherInterest`     | Core    | task-25      |
+| `Subtopic`               | Core    | task-25      |
+| `Topic`                  | Core    | task-25      |
+| `StoredFile`             | Core    | built        |
+| `WorkspacePaper`         | Core    | task-17      |
+| `Workspace`              | Core    | task-3       |
+| `Membership`             | Core    | task-3       |
+| `JoinRequest`            | Core    | task-13      |
+| `Invitation`             | Core    | task-14      |
+| `ClubRating`             | Core    | task-16      |
+| `WorkspaceSubtopic`      | Core    | task-25      |
+| `ClubSession`            | Core    | task-32      |
+| `Paper`                  | Core    | task-17      |
+| `PaperAuthor`            | Core    | task-17      |
+| `PaperSubtopic`          | Core    | task-25      |
+| `PaperChunk`             | Core    | task-20      |
+| `PaperRating`            | Core    | task-34      |
+| `PaperNote`              | Core    | task-31      |
+| `Collection`             | Core    | task-33      |
+| `CollectionPaper`        | Core    | task-33      |
+| `Notification`           | Core    | task-52      |
+| `AuditLog`               | Core    | task-12      |
+| `PaperSummary`           | Core    | task-22      |
+| `AiRun`                  | Core    | built        |
+| `PaperChat`              | W4      | task-27      |
+| `ChatMessage`            | W4      | task-27      |
+| `ChatCitation`           | W4      | task-27      |
+| `CollaboratorSuggestion` | Stretch | task-46      |
+| `SessionAttendee`        | Stretch | task-44      |
+| `SessionPrep`            | Stretch | task-46      |
+| `Post`                   | Stretch | task-41      |
+| `PostAttachment`         | Stretch | task-59      |
+| `PostComment`            | Stretch | task-59      |
+| `PostReaction`           | Stretch | task-59      |
+| `SavedPost`              | Stretch | task-59      |
+| `PostTopic`              | Stretch | task-46      |
+| `PublicPaperSummary`     | Stretch | task-53      |
+| `FeedDigest`             | Stretch | task-46      |
+| `Recommendation`         | Stretch | task-42      |
+| `RecommendationFeedback` | Stretch | task-42      |
+| `McpClient`              | Stretch | cut, task-63 |
+| `McpToolSetting`         | Stretch | cut, task-63 |
+| `McpToken`               | Stretch | cut, task-63 |
+| `McpWorkspaceGrant`      | Stretch | cut, task-63 |
+
+`OrganizationUnit` and `OrganizationAdmin` are Core as flat units with organization-wide or per-unit admins; nesting units under units (`parentId`, `depth`) and an admin covering the units below theirs are Stretch (task-45).
+
+### 7.0 Core tables
+
+The 32 Core tables and how they connect. Columns are in the views below.
+
+```mermaid
+erDiagram
+  User ||--o| ResearcherProfile : "has"
+  User ||--o{ Affiliation : "holds"
+  Organization ||--o{ Affiliation : "employs"
+  Organization |o--o{ Organization : "parent of"
+  Organization ||--o{ OrganizationUnit : "contains"
+  OrganizationUnit |o--o{ OrganizationUnit : "parent of"
+  OrganizationUnit |o--o{ Affiliation : "in unit"
+  User ||--o{ OrganizationAdmin : "administers via"
+  Organization ||--o{ OrganizationAdmin : "has admins"
+  OrganizationUnit |o--o{ OrganizationAdmin : "scoped to"
+  OrganizationUnit |o--o{ Achievement : "asked to verify"
+  User ||--o{ Connection : "is one of the pair"
+  User ||--o{ Connection : "requested"
+  User ||--o{ ResearcherInterest : "lists"
+  Subtopic ||--o{ ResearcherInterest : "chosen in"
+  Topic ||--o{ Subtopic : "groups"
+  User ||--o{ Achievement : "logs"
+  Organization |o--o{ Achievement : "verifies"
+  User |o--o{ Achievement : "reviewed by"
+  User ||--o{ StoredFile : "uploads"
+  StoredFile |o--o| User : "avatar of"
+  StoredFile |o--o{ WorkspacePaper : "PDF of"
+  Organization |o--o{ Workspace : "owns (labs)"
+  OrganizationUnit |o--o{ Workspace : "houses (labs)"
+  Workspace ||--o{ Membership : "has"
+  User ||--o{ Membership : "joins"
+  Workspace ||--o{ JoinRequest : "receives"
+  User ||--o{ JoinRequest : "sends"
+  Workspace ||--o{ Invitation : "sends"
+  Workspace ||--o{ ClubRating : "is rated"
+  User ||--o{ ClubRating : "rates"
+  Workspace ||--o{ WorkspaceSubtopic : "tagged"
+  Workspace ||--o{ ClubSession : "schedules"
+  WorkspacePaper |o--o{ ClubSession : "focus paper"
+  Workspace ||--o{ WorkspacePaper : "holds"
+  Paper ||--o{ WorkspacePaper : "copied into"
+  Paper ||--o{ PaperAuthor : "written by"
+  Paper ||--o{ PaperSubtopic : "tagged"
+  WorkspacePaper ||--o{ PaperChunk : "split into"
+  WorkspacePaper ||--o{ PaperRating : "rated"
+  WorkspacePaper ||--o{ PaperNote : "annotated"
+  User ||--o{ Collection : "owns"
+  Collection ||--o{ CollectionPaper : "contains"
+  Paper ||--o{ CollectionPaper : "listed in"
+  User ||--o{ Notification : "receives"
+  User |o--o{ AuditLog : "acts"
+  WorkspacePaper ||--o{ PaperSummary : "private AI cache"
+  User |o--o{ AiRun : "triggers"
+  Workspace |o--o{ AiRun : "billed to"
+```
 
 ### 7.1 People, institutions and achievements
 
@@ -852,9 +970,9 @@ An admin's scope covers their unit **and every unit below it**. An organization-
 
 - **Same organization.** `OrganizationUnit` has `UNIQUE (id, organizationId)`. Every reference to a unit (`parentId`, `Affiliation.unitId`, `OrganizationAdmin.unitId`, `Post.authorUnitId`, `Achievement.unitId`, `Workspace.unitId`) is a composite foreign key `(unitId, organizationId) → OrganizationUnit (id, organizationId)`. A unit of LAU can never be attached to AUB, even through a bug.
 - **Depth.** `CHECK (depth BETWEEN 0 AND 3)`: up to four levels of units under an organization. The service sets `depth = parent.depth + 1`.
-- **No cycles.** Moving a unit runs in one transaction: lock the unit (`SELECT … FOR UPDATE`), check that the new parent is not inside its own subtree, then update `parentId` and the subtree's `depth`.
+- **No moves.** A unit's parent is set when it is created and never changes, so the tree cannot form a loop and every `depth` stays right. Moving a unit was dropped (task-8): two moves at once can make a loop, and a move can push the units below it past the depth limit. To reorganize, create the new unit and move people and labs to it.
 - **Unique names among siblings:** `UNIQUE NULLS NOT DISTINCT (organizationId, parentId, name)` (Postgres 15 and later).
-- **Deleting.** `onDelete: Restrict` everywhere a unit is referenced. A unit with child units, people, posts or labs is moved or renamed, not deleted.
+- **Deleting.** `onDelete: Restrict` everywhere a unit is referenced. A unit with child units, people, posts or labs is renamed, not deleted.
 
 ### Queries
 
@@ -877,13 +995,13 @@ The reverse check ("may this user post as this unit?") walks up from the unit th
 
 ### Endpoints and contracts (not built yet)
 
-| Endpoint                                  | Who                       | Does                                                   |
-| :---------------------------------------- | :------------------------ | :----------------------------------------------------- |
-| `GET /organizations/:id/units`            | Anyone                    | The unit tree, as a flat list with `parentId`          |
-| `POST /organizations/:id/units`           | Admin covering the parent | Adds a unit                                            |
-| `PATCH /organizations/:id/units/:unitId`  | Admin covering the unit   | Renames, or moves it under another unit it also covers |
-| `DELETE /organizations/:id/units/:unitId` | Admin covering the unit   | Only when nothing references it                        |
-| `PUT /organizations/:id/admins`           | Organization-wide admin   | Grants or removes admins, with an optional `unitId`    |
+| Endpoint                                  | Who                       | Does                                                |
+| :---------------------------------------- | :------------------------ | :-------------------------------------------------- |
+| `GET /organizations/:id/units`            | Anyone                    | The unit tree, as a flat list with `parentId`       |
+| `POST /organizations/:id/units`           | Admin covering the parent | Adds a unit                                         |
+| `PATCH /organizations/:id/units/:unitId`  | Admin covering the unit   | Renames it                                          |
+| `DELETE /organizations/:id/units/:unitId` | Admin covering the unit   | Only when nothing references it                     |
+| `PUT /organizations/:id/admins`           | Organization-wide admin   | Grants or removes admins, with an optional `unitId` |
 
 Contract changes, when built: a new `organization-unit.response` (`id`, `parentId`, `kind`, `name`, `shortName`); `unit: { id, name, shortName } | null` on the organization variant of `PostAuthor`, on achievement institutions and on affiliations; an optional `unitId` on `post-create.request` and `achievement-create.request`. The frontend does not show units yet.
 

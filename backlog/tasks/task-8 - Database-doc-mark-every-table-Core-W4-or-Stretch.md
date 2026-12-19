@@ -1,10 +1,11 @@
 ---
 id: TASK-8
 title: 'Database doc: mark every table Core, W4 or Stretch'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:38Z'
-updated_date: '2026-12-07T13:19:39Z'
+updated_date: '2026-12-19T12:06:10Z'
 labels:
   - docs
 milestone: m-0
@@ -22,9 +23,9 @@ Architecture is 15% of the grade, marked on adherence: the doc must match what w
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every table in DATABASE_DESIGN.md is marked Core, W4 or Stretch
-- [ ] #2 The Core ER diagram shows only Core tables
-- [ ] #3 The move-a-unit endpoint is removed from the doc
+- [x] #1 Every table in DATABASE_DESIGN.md is marked Core, W4 or Stretch
+- [x] #2 The Core ER diagram shows only Core tables
+- [x] #3 The move-a-unit endpoint is removed from the doc
 <!-- AC:END -->
 
 ## Definition of Done
