@@ -47,20 +47,23 @@ export class JoinRequestsService {
     const message = body.message?.trim() || null;
 
     const plan = await this.prisma.forWorkspace(club.id, userId, async (tx) => {
-      const [membership, pending] = await Promise.all([
-        tx.membership.findFirst({
-          where: { userId },
-          select: { userId: true },
-        }),
-        tx.joinRequest.findFirst({
-          where: { userId, status: 'PENDING' },
-          select: { id: true },
-        }),
-      ]);
-      const next = planJoin(club.joinPolicy, {
-        isMember: membership !== null,
-        hasPending: pending !== null,
-      });
+      // One statement, so one snapshot under READ COMMITTED: an approval
+      // committing between two reads could make a member file a new request.
+      // Raw SQL is not scoped by forWorkspace, so it filters by workspace_id.
+      const [state] = await tx.$queryRaw<
+        { isMember: boolean; hasPending: boolean }[]
+      >`
+        SELECT
+          EXISTS (SELECT 1 FROM "public"."membership"
+                  WHERE workspace_id = ${club.id}::uuid
+                    AND user_id = ${userId}::uuid) AS "isMember",
+          EXISTS (SELECT 1 FROM "public"."join_request"
+                  WHERE workspace_id = ${club.id}::uuid
+                    AND user_id = ${userId}::uuid
+                    AND status = 'PENDING') AS "hasPending"`;
+      // Two EXISTS always return one row
+      if (!state) throw new Error('join state query returned no row');
+      const next = planJoin(club.joinPolicy, state);
       // A double click passes the reads twice: the database refuses the second
       // write, and it gets the answer planJoin would have given
       try {
