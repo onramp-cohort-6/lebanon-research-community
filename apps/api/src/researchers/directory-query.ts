@@ -16,11 +16,12 @@ export interface DirectoryCursor {
 type Filters = Omit<ResearcherListQuery, 'cursor'>;
 
 /**
- * A search word as literal text: Prisma passes `contains` to ILIKE without
- * escaping, so `%` and `_` would match anything.
+ * Typed text as literal text: Prisma passes a case-insensitive `contains` or
+ * `equals` to ILIKE without escaping, so `%` and `_` would match anything and
+ * a trailing `\` would be an error.
  */
-export function literal(word: string): string {
-  return word.replace(/[\\%_]/g, '\\$&');
+export function literal(text: string): string {
+  return text.replace(/[\\%_]/g, '\\$&');
 }
 
 /**
@@ -59,7 +60,7 @@ export function directoryWhere(filters: Filters): Prisma.UserWhereInput {
   if (filters.city) {
     and.push({
       profile: {
-        is: { city: { equals: filters.city, mode: 'insensitive' } },
+        is: { city: { equals: literal(filters.city), mode: 'insensitive' } },
       },
     });
   }
