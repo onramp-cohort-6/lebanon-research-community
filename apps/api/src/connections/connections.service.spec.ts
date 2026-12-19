@@ -177,6 +177,24 @@ describe('ConnectionsService', () => {
     const [[arg]] = create.mock.calls as [[{ data: object }]];
     expect(arg.data).not.toHaveProperty('id');
   });
+
+  it('answers 404 when the connection was ended first, without reading again', async () => {
+    findUnique.mockResolvedValue({
+      ...pendingFromThem,
+      status: 'ACCEPTED',
+      userLowId: me,
+      userHighId: them,
+    });
+    deleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.remove(me, them, 'CONNECTION')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(findUnique).toHaveBeenCalledTimes(1);
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { id: 'pair-1', status: 'ACCEPTED' },
+    });
+  });
 });
 
 describe('connection cursors', () => {

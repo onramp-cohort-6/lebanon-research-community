@@ -51,7 +51,9 @@ export function toCard(p: (typeof feed.feedPapers)[number]): PaperCardResponse {
         x.attachment.paperId === p.id,
     ).length,
     viewerCollectionIds: collectionIdsFor(p.id),
-    workspaceCopies: feed.workspaceCopies[p.id] ?? [],
+    workspaceCopies: (feed.workspaceCopies[p.id] ?? []).filter((c) =>
+      memberSlugs().has(c.workspaceSlug),
+    ),
   };
 }
 

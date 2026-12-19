@@ -12,7 +12,8 @@ One board, one-week sprints, and anyone takes any task. Nobody is assigned work 
 ## The board
 
 - Every task is a Markdown file in `backlog/tasks/`, managed with [Backlog.md](https://github.com/MrLesk/Backlog.md). The files read fine on GitHub; the tool adds a board.
-- See the board: `npx backlog.md board` (terminal) or `npx backlog.md browser` (web, port 6420). Or install it once: `npm i -g backlog.md`, then `backlog board`.
+- See the board: `npx backlog.md board` (terminal) or `npx backlog.md browser` (web, port 6420). The CLI is pinned in the root `package.json` (`backlog.md` 1.57.4), so `npx` runs that version from `node_modules` after `npm install`. A global install should match it: `npm i -g backlog.md@1.57.4`, then `backlog board`.
+- Upgrade the CLI on purpose, in its own PR: change the version in `package.json`, run `npx backlog.md task list --plain` and `npx backlog.md board`, and check `git status` shows no change to `AGENTS.md` or the task files. 2.0.0 rewrites `AGENTS.md` and adds fields to every task it touches.
 - Each sprint is a milestone: Sprint 1 to Sprint 5, plus Stretch. Dates and goals: [Sprint plan](doc-2%20-%20Sprint-plan.md).
 - Labels name the area: `frontend`, `backend`, `infra`, `ai`, `docs`, `testing`.
 - Statuses: To Do, In Progress, Done.
