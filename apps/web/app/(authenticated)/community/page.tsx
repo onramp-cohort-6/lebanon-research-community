@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { Suspense, useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BadgeCheck, Search } from 'lucide-react';
+import { BadgeCheck, MapPin, Search } from 'lucide-react';
 import type { ResearcherListRequest } from '@repo/contracts';
 import { useResearchers } from '@/hooks/use-researchers';
+import { useInstitutions } from '@/hooks/use-institutions';
+import { ShowMore } from '@/components/connection-person-row';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -24,19 +26,6 @@ import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { Mark } from '@/components/provenance';
 import { cn } from '@/lib/utils';
 
-const FIELDS = [
-  'Biomedical engineering',
-  'Climate science',
-  'Epidemiology',
-  'Machine learning',
-  'Materials science',
-  'Natural language processing',
-  'Neuroscience',
-  'Public health',
-  'Robotics',
-  'Water resources',
-];
-
 const LOCATIONS = [
   { value: undefined, label: 'Everywhere' },
   { value: 'LEBANON', label: 'In Lebanon' },
@@ -46,18 +35,37 @@ const LOCATIONS = [
 function Directory() {
   const params = useSearchParams();
   const [q, setQ] = useState(params.get('q') ?? '');
-  const [field, setField] = useState<string | undefined>();
+  const [city, setCity] = useState('');
+  const [organizationId, setOrganizationId] = useState<string | undefined>();
   const [location, setLocation] = useState<ResearcherListRequest['location']>();
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const deferredQ = useDeferredValue(q);
+  const deferredCity = useDeferredValue(city);
+  const { institutions } = useInstitutions();
 
-  const { researchers, total, error, isLoading } = useResearchers({
-    q: deferredQ,
-    field,
+  // The field filter comes with research interests (task-25)
+  const {
+    researchers,
+    total,
+    hasMore,
+    loadingMore,
+    showMore,
+    error,
+    isLoading,
+  } = useResearchers({
+    q: deferredQ.trim(),
+    city: deferredCity.trim(),
+    organizationId,
     location,
-    verifiedOnly,
+    verifiedOnly: verifiedOnly ? 'true' : undefined,
   });
-  const hasFilters = !!(q || field || location || verifiedOnly);
+  const hasFilters = !!(
+    q.trim() ||
+    city.trim() ||
+    organizationId ||
+    location ||
+    verifiedOnly
+  );
 
   return (
     <div className="space-y-4">
@@ -73,36 +81,51 @@ function Directory() {
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500" />
           <Label htmlFor="dir-q" className="sr-only">
-            Search by name, field or institution
+            Search by name or institution
           </Label>
           <Input
             id="dir-q"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Name, field or institution"
+            placeholder="Name or institution"
             className="pl-9 shadow-none"
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Select
-            value={field ?? 'all'}
-            onValueChange={(v) => setField(v === 'all' ? undefined : v)}
+            value={organizationId ?? 'all'}
+            onValueChange={(v) =>
+              setOrganizationId(v === 'all' ? undefined : v)
+            }
           >
             <SelectTrigger
               className="w-full shadow-none sm:w-56"
-              aria-label="Field"
+              aria-label="Institution"
             >
-              <SelectValue placeholder="All fields" />
+              <SelectValue placeholder="All institutions" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All fields</SelectItem>
-              {FIELDS.map((f) => (
-                <SelectItem key={f} value={f}>
-                  {f}
+              <SelectItem value="all">All institutions</SelectItem>
+              {institutions?.map((i) => (
+                <SelectItem key={i.id} value={i.id}>
+                  {i.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          <div className="relative w-full sm:w-40">
+            <MapPin className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500" />
+            <Label htmlFor="dir-city" className="sr-only">
+              City
+            </Label>
+            <Input
+              id="dir-city"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="City"
+              className="pl-9 shadow-none"
+            />
+          </div>
           <div
             role="radiogroup"
             aria-label="Location"
@@ -152,62 +175,71 @@ function Directory() {
           ))}
         </div>
       ) : researchers?.length ? (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {researchers.map((r) => (
-            <li
-              key={r.id}
-              className="group card-lift relative flex flex-col rounded-3xl border border-border bg-card p-4"
-            >
-              <div className="flex items-start gap-3">
-                <span>
-                  <ResearcherAvatar
-                    name={r.name}
-                    className="ring-2 ring-card"
-                  />
-                </span>
-                <div className="min-w-0">
-                  <Link
-                    href={`/community/${r.id}`}
-                    className="font-display text-[17px] font-semibold text-ink after:absolute after:inset-0 group-hover:text-cedar-800"
-                  >
-                    {r.name}
-                  </Link>
-                  <p className="text-sm leading-snug text-gray-600">
-                    {r.headline}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-600">
-                <span className="flex items-center gap-1">
-                  {r.city}
-                  {r.isAbroad && ' · abroad'}
-                </span>
-                {r.primaryAffiliation && (
-                  <span className="font-medium text-gray-700">
-                    · {r.primaryAffiliation.shortName}
+        <div className="space-y-4">
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {researchers.map((r) => (
+              <li
+                key={r.id}
+                className="group card-lift relative flex flex-col rounded-3xl border border-border bg-card p-4"
+              >
+                <div className="flex items-start gap-3">
+                  <span>
+                    <ResearcherAvatar
+                      name={r.name}
+                      className="ring-2 ring-card"
+                    />
                   </span>
-                )}
-              </div>
-              <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-                {r.verifiedAchievementCount > 0 ? (
-                  <Mark tone="verified" icon={BadgeCheck}>
-                    {r.verifiedAchievementCount} verified
-                  </Mark>
-                ) : (
-                  <Mark tone="neutral">No verified entries</Mark>
-                )}
-                <span className="text-xs text-gray-500">{r.fields[0]}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
+                  <div className="min-w-0">
+                    <Link
+                      href={`/community/${r.id}`}
+                      className="font-display text-[17px] font-semibold text-ink after:absolute after:inset-0 group-hover:text-cedar-800"
+                    >
+                      {r.name}
+                    </Link>
+                    <p className="text-sm leading-snug text-gray-600">
+                      {r.headline}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                  <span className="flex items-center gap-1">
+                    {r.city}
+                    {r.isAbroad && ' · abroad'}
+                  </span>
+                  {r.primaryAffiliation && (
+                    <span className="font-medium text-gray-700">
+                      · {r.primaryAffiliation.shortName}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+                  {r.verifiedAchievementCount > 0 ? (
+                    <Mark tone="verified" icon={BadgeCheck}>
+                      {r.verifiedAchievementCount} verified
+                    </Mark>
+                  ) : (
+                    <Mark tone="neutral">No verified entries</Mark>
+                  )}
+                  <span className="text-xs text-gray-500">{r.fields[0]}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <ShowMore
+            shown={researchers.length}
+            total={total}
+            hasMore={hasMore}
+            loading={loadingMore}
+            onClick={showMore}
+          />
+        </div>
       ) : (
         <StatePanel
           kind="no-results"
           title="No researchers match these filters"
         >
           {hasFilters
-            ? 'Try a broader field, or include researchers abroad.'
+            ? 'Try fewer filters, or include researchers abroad.'
             : 'The directory is empty.'}
         </StatePanel>
       )}

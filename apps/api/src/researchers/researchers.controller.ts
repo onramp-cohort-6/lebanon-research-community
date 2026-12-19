@@ -1,12 +1,26 @@
-import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
-import type { ResearcherProfileResponse } from '@repo/contracts';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  researcherListRequestSchema,
+  type ResearcherListQuery,
+  type ResearcherListResponse,
+  type ResearcherProfileResponse,
+} from '@repo/contracts';
 import { CurrentUser } from '../auth/decorators';
+import { ZodValidationPipe } from '../common/pipes';
 import { ResearchersService } from './researchers.service';
 
-// The researcher profile (task-11's minimal version; task-10 completes it)
+// The community directory and researcher profiles (task-10, task-11)
 @Controller('researchers')
 export class ResearchersController {
   constructor(private readonly researchers: ResearchersService) {}
+
+  @Get()
+  list(
+    @Query(new ZodValidationPipe(researcherListRequestSchema))
+    query: ResearcherListQuery,
+  ): Promise<ResearcherListResponse> {
+    return this.researchers.list(query);
+  }
 
   @Get(':id')
   profile(
