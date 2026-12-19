@@ -13,5 +13,5 @@ export const SKIP_RATE_LIMIT_KEY = 'skipRateLimit';
 export const RateLimit = (rule: RateLimitRule) =>
   SetMetadata(RATE_LIMIT_KEY, rule);
 
-/** No rate limit at all: only for health checks a load balancer polls. */
+/** No rate limit at all: only for health checks and sign-out, which must always work. */
 export const SkipRateLimit = () => SetMetadata(SKIP_RATE_LIMIT_KEY, true);

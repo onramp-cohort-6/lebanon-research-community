@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
-import { CurrentUser, Public } from './decorators';
+import { CurrentUser, Public, SkipRateLimit } from './decorators';
 import type { AuthenticatedRequest } from './guards/auth.guard';
 import {
   SESSION_COOKIE_NAME,
@@ -66,6 +66,7 @@ export class AuthController {
     return { user };
   }
 
+  @SkipRateLimit()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(

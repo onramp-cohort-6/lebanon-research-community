@@ -136,6 +136,37 @@ describe('ApiExceptionFilter', () => {
     );
   });
 
+  it.each([
+    [413, 'PAYLOAD_TOO_LARGE', 'The request body is too large.'],
+    [
+      415,
+      'UNSUPPORTED_MEDIA_TYPE',
+      'The request body has an unsupported content type or charset.',
+    ],
+  ])(
+    'keeps the %s of a body parser error, with our own message',
+    (status, code, message) => {
+      const error = Object.assign(new Error('raw parser text'), {
+        status,
+        expose: true,
+      });
+      filter.catch(error, host());
+      expect(res.status).toHaveBeenCalledWith(status);
+      expect(body()).toEqual({
+        statusCode: status,
+        code,
+        message,
+        requestId: 'req-1',
+      });
+      expect(logError).not.toHaveBeenCalled();
+    },
+  );
+
+  it('treats an error with a status but not marked expose as a 500', () => {
+    filter.catch(Object.assign(new Error('x'), { status: 413 }), host());
+    expect(res.status).toHaveBeenCalledWith(500);
+  });
+
   it('only ends a response whose headers were already sent', () => {
     res.headersSent = true;
     filter.catch(new Error('stream broke'), host());

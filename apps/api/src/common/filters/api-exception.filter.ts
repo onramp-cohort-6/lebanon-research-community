@@ -33,7 +33,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const body =
       exception instanceof HttpException
         ? fromHttpException(exception, requestId)
-        : internalError(requestId);
+        : (parserError(exception, requestId) ?? internalError(requestId));
 
     if (body.statusCode >= 500) {
       // The path without its query string: a query can hold a token
@@ -86,6 +86,44 @@ function internalError(requestId: string): ApiErrorResponse {
     statusCode,
     code: codeOf(statusCode),
     message: GENERIC_MESSAGE,
+    requestId,
+  };
+}
+
+/** Our messages for the request errors Express's body parser raises. */
+const PARSER_MESSAGES: Record<number, string> = {
+  400: 'The request body could not be read.',
+  413: 'The request body is too large.',
+  415: 'The request body has an unsupported content type or charset.',
+};
+
+/**
+ * Express's body parser throws plain errors marked `expose: true` with a
+ * 4xx `status` (an oversized body, an unknown charset). They are the
+ * caller's to fix, so they keep their status, with our message rather
+ * than the parser's.
+ */
+function parserError(
+  exception: unknown,
+  requestId: string,
+): ApiErrorResponse | undefined {
+  if (typeof exception !== 'object' || exception === null) return undefined;
+  const { status, expose } = exception as {
+    status?: unknown;
+    expose?: unknown;
+  };
+  if (
+    expose !== true ||
+    typeof status !== 'number' ||
+    status < 400 ||
+    status > 499
+  ) {
+    return undefined;
+  }
+  return {
+    statusCode: status,
+    code: codeOf(status),
+    message: PARSER_MESSAGES[status] ?? 'The request could not be processed.',
     requestId,
   };
 }

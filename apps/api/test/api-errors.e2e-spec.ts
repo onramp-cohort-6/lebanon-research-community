@@ -106,6 +106,19 @@ describe('Error responses (e2e)', () => {
     );
   });
 
+  it('answers an oversized body with 413, not 500', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/auth/magic-link')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ email: 'a'.repeat(200_000) }))
+      .expect(413);
+    expect(res.body).toMatchObject({
+      statusCode: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'The request body is too large.',
+    });
+  });
+
   it('answers an unknown route with the same shape', async () => {
     const res = await request(app.getHttpServer())
       .get('/no-such-route')
