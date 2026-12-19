@@ -281,6 +281,23 @@ describe('AiService', () => {
     );
   });
 
+  it('keeps the user on the row, without the workspace, when they left the club mid-call', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    create.mockRejectedValueOnce(
+      new Error(
+        'new row violates row-level security policy for table "ai_run"',
+      ),
+    );
+
+    await ai.embed(context, ['text'], 'query');
+
+    expect(rows()[1]).toMatchObject({ userId: 'user-1', workspaceId: null });
+    expect(prismaMock.forUser).toHaveBeenCalledWith(
+      'user-1',
+      expect.any(Function),
+    );
+  });
+
   it('keeps the row unattributed when the user goes between the check and the retry', async () => {
     const ai = await serviceWith(new FakeAiProvider());
     const fkError = () =>

@@ -222,14 +222,22 @@ export class AiService {
         ]);
         const userGone = Boolean(row.userId) && !user;
         const workspaceGone = Boolean(row.workspaceId) && !workspace;
-        if (!userGone && !workspaceGone) throw error;
+        // Both still exist, but the user left the club meanwhile
+        const leftClub =
+          !userGone &&
+          !workspaceGone &&
+          Boolean(row.workspaceId) &&
+          String((error as Error)?.message).includes('row-level security');
+        if (!userGone && !workspaceGone && !leftClub) throw error;
         this.logger.warn(
-          `${context.feature}: ${userGone ? 'user ' : ''}${workspaceGone ? 'workspace ' : ''}gone during the call, ai_run kept without it${userGone && row.workspaceId ? ` (workspace ${row.workspaceId} dropped too: no member is left to act for it)` : ''}`,
+          leftClub
+            ? `${context.feature}: user ${row.userId} left workspace ${row.workspaceId} during the call, ai_run kept without the workspace`
+            : `${context.feature}: ${userGone ? 'user ' : ''}${workspaceGone ? 'workspace ' : ''}gone during the call, ai_run kept without it${userGone && row.workspaceId ? ` (workspace ${row.workspaceId} dropped too: no member is left to act for it)` : ''}`,
         );
         try {
-          // Without a user there is no member to act for the workspace, so
-          // that row is recorded with neither; without the workspace, the
-          // user keeps the row
+          // Without a user, or once they left, there is no member to act for
+          // the workspace, so the row is recorded without it; a user who
+          // still exists keeps the row
           await this.write({
             ...row,
             userId: userGone ? null : row.userId,

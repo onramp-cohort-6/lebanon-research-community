@@ -80,7 +80,8 @@ ALTER TABLE audit_log FORCE ROW LEVEL SECURITY;
 CREATE POLICY membership_select ON membership FOR SELECT TO cedar_app
   USING (true);
 
--- Join yourself: as MEMBER of an OPEN club, or as ADMIN of a club you founded;
+-- Join yourself: as MEMBER of an OPEN club, or as the first ADMIN of a new club
+-- you founded (a founder who was removed cannot make themselves ADMIN again);
 -- add someone else: only an ADMIN of the club in scope.
 CREATE POLICY membership_insert ON membership FOR INSERT TO cedar_app
   WITH CHECK (
@@ -88,9 +89,12 @@ CREATE POLICY membership_insert ON membership FOR INSERT TO cedar_app
       (SELECT app.is_admin())
       OR (user_id = (SELECT app.user_id()) AND (
            (role = 'MEMBER' AND EXISTS (SELECT 1 FROM public.workspace w
-              WHERE w.id = workspace_id AND w.join_policy = 'OPEN'))
+              WHERE w.id = membership.workspace_id AND w.join_policy = 'OPEN'))
         OR (role = 'ADMIN' AND EXISTS (SELECT 1 FROM public.workspace w
-              WHERE w.id = workspace_id AND w.founder_id = (SELECT app.user_id())))))));
+              WHERE w.id = membership.workspace_id
+                AND w.founder_id = (SELECT app.user_id()))
+           AND NOT EXISTS (SELECT 1 FROM public.membership m
+              WHERE m.workspace_id = membership.workspace_id))))));
 
 -- Change a role: only an ADMIN of the club in scope.
 CREATE POLICY membership_update ON membership FOR UPDATE TO cedar_app

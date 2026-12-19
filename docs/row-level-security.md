@@ -87,7 +87,7 @@ change and no extra transaction per request.
 Writes are locked:
 
 - **Insert yourself:** allowed only into the club in scope, and only as MEMBER
-  of an OPEN club, or as ADMIN of a club you founded. The database itself then
+  of an OPEN club, or as the first ADMIN of a new club you founded. The database itself then
   refuses joining an approval club without a decision.
 - **Insert someone else:** only an ADMIN of the club in scope.
 - **Change a role or remove a member:** an ADMIN, or yourself leaving.
@@ -145,7 +145,7 @@ D9. **Tests.**
   go through a test-only owner client (`test/owner-prisma.ts`, from the
   `packages/database` URL). The app under test connects as `cedar_app`.
 - **New RLS file** (`test/row-level-security.e2e-spec.ts`), as `cedar_app`:
-  - with no scope, every tenant table returns nothing and refuses an insert;
+  - with no scope, every tenant table except `membership` (public by D6) returns nothing and refuses an insert;
   - with another club's scope, nothing is visible;
   - a non-member with a scope set sees nothing;
   - self-joining an approval club is refused;

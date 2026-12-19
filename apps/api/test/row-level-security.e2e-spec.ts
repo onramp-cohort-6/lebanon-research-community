@@ -265,6 +265,13 @@ describe('Row-level security (database)', () => {
         role: 'ADMIN',
       });
       await leave(clubB, outsider);
+      // Only as the first member of a new club: once the club has members, a
+      // founder who was removed cannot make themselves ADMIN again
+      await ownerPrisma().membership.create({
+        data: { workspaceId: clubB, userId: member, role: 'MEMBER' },
+      });
+      await expect(join(clubB, outsider, 'ADMIN')).rejects.toThrow(REFUSED);
+      await leave(clubB, member);
       await ownerPrisma().workspace.update({
         where: { id: clubB },
         data: { founderId: null },
