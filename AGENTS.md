@@ -41,14 +41,28 @@ There are no global roles. Permissions come from three places:
 
 An `Organization` is a **public institution** (AUB, LAU, CNRS-L), not a tenant. The tenant is the **workspace**: tenant-scoped models carry a `workspaceId` FK indexed with `@@index([workspaceId])`.
 
-**Every Prisma query on a tenant-scoped model must filter by `workspaceId`.** No exceptions. Even `findUnique` should be `findFirst({ where: { id, workspaceId } })`. Cross-tenant leakage is the #1 security bug in multi-tenant SaaS.
+**Every Prisma query on a tenant-scoped model must filter by `workspaceId`.** No exceptions. Cross-tenant leakage is the #1 security bug in multi-tenant SaaS. The filter lives in one place, so a service cannot forget it (task-4):
+
+1. **Route:** tenant routes are `/workspaces/:workspaceId/...`. The global `WorkspaceGuard` (`src/auth/guards/`) checks the caller's `Membership` on every route with that param: a non-member gets **404** (as if the workspace did not exist), a member below `@WorkspaceRole('MODERATOR' | 'ADMIN')` gets **403**. `@NonMembersAllowed()` opts a route out (the public club card, a join request); it must then not touch tenant tables.
+2. **Controller:** `@CurrentWorkspace() scope: WorkspaceScope` gives `{ workspaceId, userId, role }`. Pass it to the service.
+3. **Service:** reach tenant tables only through `this.prisma.forWorkspace(scope.workspaceId, scope.userId, (tx) => ...)`. It runs one transaction, sets `app.workspace_id` and `app.user_id` for row-level security (task-26), and filters every model with a `workspaceId` column (and `Workspace` by `id`): reads and updates are ANDed with the workspace, creates get its `workspaceId` (or `workspace: { connect }` when the row sets relations), and naming another workspace throws.
+   - **Nested writes are refused**, because the filter covers only the top-level model: `tx.user.update({ data: { memberships: { deleteMany: {} } } })` would reach every workspace. Write each table with its own call; the transaction keeps them atomic. The one exception is `connect` from a tenant row to a public row it points at by its own `<relation>Id` column (`Membership.user`). A `connect` from the other side is refused: `tx.workspace.update({ data: { memberships: { connect: ... } } })` would move another club's membership, role included, into this one.
+   - **Reads of tenant rows through a public model are refused**, at any depth (`include`, `select`, `_count`): `user.memberships` would list every club. Start from the tenant model (`tx.membership.findMany({ include: { user: true } })`). Relation filters in a public model's `where` (`user: { memberships: { some: ... } }`) and raw SQL are not checked: filter `$queryRaw` by `workspace_id` yourself.
+   - **Another workspace's row is simply not found**, so `update`, `delete` and `findUniqueOrThrow` by its key throw Prisma `P2025`, which no filter maps: the caller gets a 500. Use `updateMany`/`deleteMany` and check `count`, or `findFirst` and throw `NotFoundException`.
+   - **Database work only in the callback.** It holds a pooled connection and fails after 10 s (`maxWait` 5 s): call `AiService`, mail and storage before or after `forWorkspace`, never inside it.
+
+The guard's membership lookup, `AiService` metering (`ai_run`, the monthly quota), `audit_log` rows with no workspace (an institution's decisions, `achievements.service.ts`) cross-workspace reads by the caller's own `userId` ("my workspaces"), the public directory (`workspace` columns and member counts for the club cards, and which clubs a person is in on their profile: never what is inside a club), and creating a club with its first ADMIN membership in one statement (`clubs.service.ts`) are the only tenant queries outside `forWorkspace`. RLS on `ai_run` and `audit_log` (task-26) must allow their `workspace_id IS NULL` rows.
+
+**Derived private tables carry `workspaceId` too**: paper ratings, summaries, notes, chat messages and citations, even though their parent row already has it. Then `forWorkspace` scopes them with no join, every RLS policy is a plain column check, and a bug that joins the wrong parent still cannot cross tenants (`docs/schema-review.md` §3).
+
+**A tenant table that points at another tenant table uses a composite foreign key** `(workspace_id, <parent>_id)` to `<parent>(workspace_id, id)` (with `@@unique([workspaceId, id])` on the parent). `forWorkspace` checks a row's own `workspaceId`, not where its foreign keys lead, so without it a note in club A could point at a paper in club B; with it, the database refuses the link.
 
 ### NestJS (`apps/api`)
 
 - One folder per feature: `src/<feature>/<feature>.{controller,service,module}.ts`. Register the module in `app.module.ts`.
 - Validate every request body / query with `ZodValidationPipe` from `src/common/pipes/`. Schemas come from `@repo/contracts`. Pass it to the parameter (`@Body(new ZodValidationPipe(schema))`), not `@UsePipes`, which would also run it on `@CurrentUser()` and route params.
 - Database access only through `PrismaService` (extends `PrismaClient`, in `src/database/`). Never `new PrismaClient()` outside `packages/database`.
-- Routes are protected by default (global `AuthGuard`). Use `@Public()` to opt out, `@PlatformAdmin()` to restrict to platform admins, `@CurrentUser()` to get the calling user.
+- Routes are protected by default (global `AuthGuard`). Use `@Public()` to opt out, `@PlatformAdmin()` to restrict to platform admins, `@CurrentUser()` to get the calling user. Workspace routes: see "Tenancy and permissions" above.
 - Cookie-based sessions (`cedarscholar_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords. A link for an unknown address creates the account when it is used (never when it is requested); new accounts finish the `/welcome` form (`PATCH /me`). Magic-link requests are rate-limited per address and per IP in Redis (`RateLimitService`).
 - AI calls go only through `AiService` (`src/ai/`), which meters each call in `ai_run`. **Batch to save cost:** pass all of a job's texts to one `embed` call (it sends up to 100 per request), never one call per chunk in a loop; and work nobody waits for on screen (indexing a paper, digests, recommendations) should use the Gemini Batch API at half the price once it exists in `AiService` (task-64). Streaming chat is only for answers a user is watching. See ARCHITECTURE.md "AI provider".
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
@@ -130,7 +144,7 @@ Run those commands locally before pushing if you want a pre-flight check.
 - Don't add Husky / lint-staged / pre-commit hooks. Quality gates live in CI.
 - Don't define DTOs in `apps/api` or `apps/web` — put them in `packages/contracts`.
 - Don't access Prisma directly from controllers — go through a service that uses `PrismaService`.
-- Don't query tenant-scoped models without a `workspaceId` filter.
+- Don't query tenant-scoped models outside `prisma.forWorkspace(...)` (see "Tenancy and permissions").
 - Don't hand-edit files under `apps/web/components/ui/`.
 - Don't edit the SQL Prisma generated; only append raw SQL it cannot express (see Prisma above).
 - Don't run `prisma migrate dev` without `--name` in scripts — it prompts and will hang.

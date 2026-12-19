@@ -13,10 +13,12 @@ import {
   sessionCookieOptions,
 } from '../session.constants';
 import { IS_PUBLIC_KEY } from '../decorators';
+import type { WorkspaceScope } from './workspace.guard';
 
 export interface AuthenticatedRequest extends Request {
   user?: User;
   sessionId?: string;
+  workspace?: WorkspaceScope;
 }
 
 @Injectable()
