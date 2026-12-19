@@ -24,6 +24,7 @@ import {
   planRemove,
   sortedPair,
   type PairRow,
+  type RemoveTarget,
 } from './connection-rules';
 
 export const PAGE_SIZE = 20;
@@ -140,16 +141,25 @@ export class ConnectionsService {
   }
 
   /**
-   * Remove: withdraw the request I sent, or end our connection (task-66),
-   * for either of us. Ending it deletes the row, so nobody is told and
-   * either can ask again; both connection counts and every mutual count
-   * drop at once, because they are counted from the rows.
+   * Remove what `target` names, and nothing else: withdraw the request I
+   * sent, or end our connection (task-66), for either of us. Ending it
+   * deletes the row, so nobody is told and either can ask again; both
+   * connection counts and every mutual count drop at once, because they are
+   * counted from the rows.
    */
-  remove(me: string, other: string): Promise<ConnectionStateResponse> {
+  remove(
+    me: string,
+    other: string,
+    target: RemoveTarget,
+  ): Promise<ConnectionStateResponse> {
     return this.act(me, other, async (pair, now) => {
-      const plan = planRemove(me, pair, now);
+      const plan = planRemove(me, pair, now, target);
       if (plan === 'NOTHING_TO_REMOVE') {
-        throw new NotFoundException('No connection or request to remove.');
+        throw new NotFoundException(
+          target === 'CONNECTION'
+            ? 'You are not connected with this person.'
+            : 'No request to withdraw.',
+        );
       }
       const p = pair as Pair;
       if (plan === 'MARK_WITHDRAWN') {
@@ -163,7 +173,9 @@ export class ConnectionsService {
         // Someone ended it first. Reading the pair again could find a newer
         // request and withdraw that instead, so stop here
         if (count === 0) {
-          throw new NotFoundException('No connection or request to remove.');
+          throw new NotFoundException(
+            'You are not connected with this person.',
+          );
         }
         this.logger.log(`connection ${p.id} ended by ${me}`);
         return 'DONE';

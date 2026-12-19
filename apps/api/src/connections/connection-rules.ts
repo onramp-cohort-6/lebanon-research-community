@@ -83,19 +83,25 @@ export type RemovePlan =
   | 'DISCONNECT' // our connection, whoever asked first (task-66)
   | 'NOTHING_TO_REMOVE';
 
+/** What a remove call means: withdraw my request, or end our connection. */
+export type RemoveTarget = 'REQUEST' | 'CONNECTION';
+
 /**
- * Remove, from `me`'s side of the pair: withdraw my request, or end our
- * connection. `row` is always the pair of `me` and the other person, so an
- * accepted row is mine to end whichever of us asked. Ending it deletes the
- * row: nobody is told, and either can ask again at once.
+ * Remove, from `me`'s side of the pair, only what `target` names, so a stale
+ * screen never does the other one. `row` is always the pair of `me` and the
+ * other person, so an accepted row is mine to end whichever of us asked.
+ * Ending it deletes the row: nobody is told, and either can ask again at once.
  */
 export function planRemove(
   me: string,
   row: PairRow | null,
   now: Date,
+  target: RemoveTarget,
 ): RemovePlan {
   if (!row) return 'NOTHING_TO_REMOVE';
-  if (row.status === 'ACCEPTED') return 'DISCONNECT';
+  if (target === 'CONNECTION') {
+    return row.status === 'ACCEPTED' ? 'DISCONNECT' : 'NOTHING_TO_REMOVE';
+  }
   if (row.requesterId !== me) return 'NOTHING_TO_REMOVE';
   if (row.status === 'PENDING') return 'DELETE_REQUEST';
   // A declined request the sender still sees as sent: keep the row, so

@@ -5,6 +5,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { useCallback } from 'react';
 import type {
   ConnectionAnswerRequest,
+  ConnectionRemoveRequest,
   ConnectionListResponse,
   ConnectionRequestListRequest,
   ConnectionRequestListResponse,
@@ -23,8 +24,9 @@ const AFFECTED =
 
 /**
  * The connection actions on one person (task-11; remove, task-66). Withdraw
- * and remove are the same DELETE: the API withdraws my request or ends our
- * connection, whichever the pair has. Accept and decline
+ * and remove are one DELETE that names what it removes, so a stale screen
+ * never ends a connection it meant to withdraw, or the reverse. Accept and
+ * decline
  * name the request they answer, so a newer request is never answered by
  * mistake. Afterwards every view that may show that person's state
  * refreshes: their profile, the requests page with its badge, and lists.
@@ -49,7 +51,12 @@ export function useConnectionActions() {
       let state: ConnectionStateResponse;
       try {
         if (action === 'withdraw' || action === 'remove') {
-          state = await apiDelete<ConnectionStateResponse>(base);
+          const query: ConnectionRemoveRequest = {
+            target: action === 'remove' ? 'CONNECTION' : 'REQUEST',
+          };
+          state = await apiDelete<ConnectionStateResponse>(
+            `${base}${toQuery(query)}`,
+          );
         } else if (action === 'connect') {
           state = await apiPost<ConnectionStateResponse>(base);
         } else {

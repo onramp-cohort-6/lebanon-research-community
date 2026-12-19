@@ -194,12 +194,15 @@ const routes: [string, string, Handler][] = [
   [
     'DELETE',
     '/researchers/:id/connection',
-    ({ params }) =>
+    ({ params, query }) =>
       fakeConnection(params.id, (r) => {
-        if (r.connectionStatus === 'CONNECTED') {
-          r.connectionCount -= 1; // remove a connection (task-66)
+        // Only what the call names, as the real API (task-66)
+        if (query.get('target') === 'CONNECTION') {
+          if (r.connectionStatus !== 'CONNECTED')
+            throw new ApiError(404, 'You are not connected with this person.');
+          r.connectionCount -= 1;
         } else if (r.connectionStatus !== 'PENDING_SENT') {
-          throw new ApiError(404, 'No connection or request to remove.');
+          throw new ApiError(404, 'No request to withdraw.');
         }
         r.connectionStatus = 'NONE';
       }),

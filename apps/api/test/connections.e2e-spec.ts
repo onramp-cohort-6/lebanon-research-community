@@ -50,6 +50,7 @@ describe('Connections (e2e)', () => {
     };
   };
   const conn = (other: string) => `/researchers/${ids[other]}/connection`;
+  const disconnect = (other: string) => `${conn(other)}?target=CONNECTION`;
   const status = async (who: string, other: string) =>
     (
       (await as(who).get(`/researchers/${ids[other]}`).expect(200))
@@ -189,8 +190,12 @@ describe('Connections (e2e)', () => {
     expect(await count('imad')).toBe(2);
     expect(await mutualWithImad()).toBe(1);
 
+    // A Withdraw from a stale screen never ends a connection
+    await as('hana').delete(conn('imad')).expect(404);
+    expect(await status('hana', 'imad')).toBe('CONNECTED');
+
     // hana asked imad first; imad, who accepted, ends it
-    const res = (await as('imad').delete(conn('hana')).expect(200))
+    const res = (await as('imad').delete(disconnect('hana')).expect(200))
       .body as ConnectionStateResponse;
     expect(res).toEqual({ connectionStatus: 'NONE', connectionCount: 1 });
     expect(await pairRow('hana', 'imad')).toBeNull();
@@ -201,17 +206,24 @@ describe('Connections (e2e)', () => {
     expect(await mutualWithImad()).toBe(0);
 
     // Nothing left to remove, and a stranger has nothing to remove either
-    await as('imad').delete(conn('hana')).expect(404);
-    await as('kamal').delete(conn('hana')).expect(404);
+    await as('imad').delete(disconnect('hana')).expect(404);
+    await as('kamal').delete(disconnect('hana')).expect(404);
 
     // The one who asked first can end it too
-    await as('hana').delete(conn('jana')).expect(200);
+    await as('hana').delete(disconnect('jana')).expect(200);
     expect(await count('hana')).toBe(0);
 
     // Either can ask again at once
     await as('hana').post(conn('imad')).expect(200);
     expect(await status('hana', 'imad')).toBe('PENDING_SENT');
     expect(await status('imad', 'hana')).toBe('PENDING_RECEIVED');
+
+    // A Remove from a stale screen never withdraws that new request
+    await as('hana').delete(disconnect('imad')).expect(404);
+    expect(await status('hana', 'imad')).toBe('PENDING_SENT');
+    await as('hana')
+      .delete(`${conn('imad')}?target=BOTH`)
+      .expect(400);
   });
 
   it('answers only the request that was shown, not a newer one', async () => {

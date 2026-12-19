@@ -187,7 +187,7 @@ describe('ConnectionsService', () => {
     });
     deleteMany.mockResolvedValue({ count: 0 });
 
-    await expect(service.remove(me, them)).rejects.toBeInstanceOf(
+    await expect(service.remove(me, them, 'CONNECTION')).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(findUnique).toHaveBeenCalledTimes(1);
