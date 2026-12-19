@@ -29,5 +29,15 @@ export const DEFAULT_API_RATE_LIMITS: ApiRateLimits = {
  */
 export const AI_RATE_LIMIT: RateLimitRule = { limit: 20, windowSeconds: 60 };
 
+/**
+ * Sign-out skips the API-wide limits, so a busy campus can never block it,
+ * but keeps this one per IP, counted before the session is read: a flood of
+ * made-up cookies stops here instead of costing a session lookup each.
+ */
+export const SIGN_OUT_RATE_LIMIT: RateLimitRule = {
+  limit: 60,
+  windowSeconds: 60,
+};
+
 export const TOO_MANY_REQUESTS =
   'Too many requests. Please wait a moment and try again.';

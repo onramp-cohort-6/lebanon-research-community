@@ -5,7 +5,11 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { RATE_LIMIT_KEY, SKIP_RATE_LIMIT_KEY } from '../decorators';
+import {
+  RATE_LIMIT_KEY,
+  SKIP_RATE_LIMIT_KEY,
+  type SkipRateLimitOptions,
+} from '../decorators';
 import { clientKey } from '../client-ip';
 import {
   API_RATE_LIMITS,
@@ -16,12 +20,11 @@ import {
 import { RateLimitService } from '../rate-limit.service';
 import type { AuthenticatedRequest } from './auth.guard';
 
-function skipped(reflector: Reflector, context: ExecutionContext) {
-  return Boolean(
-    reflector.getAllAndOverride<boolean | undefined>(SKIP_RATE_LIMIT_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]),
+/** The route's @SkipRateLimit() options, or undefined when it has none. */
+function skipOptions(reflector: Reflector, context: ExecutionContext) {
+  return reflector.getAllAndOverride<SkipRateLimitOptions | undefined>(
+    SKIP_RATE_LIMIT_KEY,
+    [context.getHandler(), context.getClass()],
   );
 }
 
@@ -39,11 +42,25 @@ export class IpRateLimitGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (skipped(this.reflector, context)) return true;
+    const skip = skipOptions(this.reflector, context);
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const ip = clientKey(request.ip);
+    if (skip) {
+      // The route's own per-IP limit, apart from the API-wide one
+      if (skip.perIp) {
+        const route = `${context.getClass().name}.${context.getHandler().name}`;
+        await this.rateLimit.consumeLeniently(
+          `route:${route}:ip:${ip}`,
+          skip.perIp.limit,
+          skip.perIp.windowSeconds,
+          TOO_MANY_REQUESTS,
+        );
+      }
+      return true;
+    }
     const { limit, windowSeconds } = this.limits.perIp;
     await this.rateLimit.consumeLeniently(
-      `api:ip:${clientKey(request.ip)}`,
+      `api:ip:${ip}`,
       limit,
       windowSeconds,
       TOO_MANY_REQUESTS,
@@ -66,7 +83,7 @@ export class UserRateLimitGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (skipped(this.reflector, context)) return true;
+    if (skipOptions(this.reflector, context)) return true;
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const caller = request.user
       ? `user:${request.user.id}`

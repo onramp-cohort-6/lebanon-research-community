@@ -8,6 +8,7 @@ import { setupApp } from '../src/app.setup';
 import { Public, RateLimit, SkipRateLimit } from '../src/auth/decorators';
 import {
   API_RATE_LIMITS,
+  SIGN_OUT_RATE_LIMIT,
   type ApiRateLimits,
 } from '../src/auth/rate-limit.constants';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
@@ -152,6 +153,22 @@ describe('API-wide rate limit (e2e)', () => {
     for (let i = 0; i < limits.perIp.limit + 3; i++) {
       await get('health', ip).expect(200);
     }
+  });
+
+  it('limits sign-out per IP on its own, before the session is read', async () => {
+    const ip = freshIp();
+    const logout = () =>
+      request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('X-Forwarded-For', ip)
+        .set('Cookie', `${SESSION_COOKIE_NAME}=made-up`);
+    for (let i = 0; i < SIGN_OUT_RATE_LIMIT.limit; i++) {
+      await logout().expect(401);
+    }
+    const res = await logout().expect(429);
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    // Counted apart from the API-wide limit: other routes still answer
+    await get('open', ip).expect(200);
   });
 
   it('ignores X-Forwarded-For when no proxy is trusted', async () => {

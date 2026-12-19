@@ -13,5 +13,13 @@ export const SKIP_RATE_LIMIT_KEY = 'skipRateLimit';
 export const RateLimit = (rule: RateLimitRule) =>
   SetMetadata(RATE_LIMIT_KEY, rule);
 
-/** No rate limit at all: only for health checks and sign-out, which must always work. */
-export const SkipRateLimit = () => SetMetadata(SKIP_RATE_LIMIT_KEY, true);
+/** What `@SkipRateLimit()` stores; `{}` skips every limit. */
+export type SkipRateLimitOptions = { perIp?: RateLimitRule };
+
+/**
+ * No API-wide limit: only for health checks and sign-out, which must
+ * always work. `perIp` keeps a limit of the route's own, per client IP,
+ * counted before the session is read (sign-out uses it).
+ */
+export const SkipRateLimit = (options: SkipRateLimitOptions = {}) =>
+  SetMetadata(SKIP_RATE_LIMIT_KEY, options);

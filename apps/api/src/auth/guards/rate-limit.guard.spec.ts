@@ -11,6 +11,8 @@ class PapersController {
   ask() {}
   @SkipRateLimit()
   health() {}
+  @SkipRateLimit({ perIp: { limit: 60, windowSeconds: 60 } })
+  logout() {}
 }
 
 @RateLimit({ limit: 3, windowSeconds: 60 })
@@ -115,6 +117,23 @@ describe('rate limit guards', () => {
     await expect(ipGuard.canActivate(ctx)).resolves.toBe(true);
     await expect(userGuard.canActivate(ctx)).resolves.toBe(true);
     expect(consumeLeniently).not.toHaveBeenCalled();
+  });
+
+  it('counts only its own per-IP limit on a route that skips with perIp', async () => {
+    const ctx = context(PapersController, 'logout', {
+      ip: '::ffff:203.0.113.7',
+      user: { id: 'u1' },
+    });
+    await ipGuard.canActivate(ctx);
+    await userGuard.canActivate(ctx);
+    expect(consumeLeniently.mock.calls).toEqual([
+      [
+        'route:PapersController.logout:ip:203.0.113.7',
+        60,
+        60,
+        expect.any(String),
+      ],
+    ]);
   });
 
   it('lets the 429 through', async () => {
