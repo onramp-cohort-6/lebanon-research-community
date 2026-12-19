@@ -2,16 +2,13 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
   clubCreateRequestSchema,
   clubListRequestSchema,
+  type ClubCreateBody,
   type ClubDetailResponse,
   type ClubListResponse,
 } from '@repo/contracts';
 import { CurrentUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
-import {
-  ClubsService,
-  type ClubCreateBody,
-  type ClubListQuery,
-} from './clubs.service';
+import { ClubsService, type ClubListQuery } from './clubs.service';
 
 // The public club directory and club pages (task-6). Signed-in users only, as
 // every route but /health, but no membership needed: they show the directory

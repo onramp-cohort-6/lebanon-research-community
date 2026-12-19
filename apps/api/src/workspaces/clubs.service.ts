@@ -7,11 +7,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  clubCreateRequestSchema,
   clubListRequestSchema,
   joinPolicySchema,
   workspaceKindSchema,
   type ClubCardResponse,
+  type ClubCreateBody,
   type ClubDetailResponse,
   type ClubListResponse,
 } from '@repo/contracts';
@@ -22,7 +22,6 @@ import { ResearchersService } from '../researchers/researchers.service';
 import { ratingAverage, rateBlockedReason, slugFromName } from './club-rules';
 
 export type ClubListQuery = z.output<typeof clubListRequestSchema>;
-export type ClubCreateBody = z.output<typeof clubCreateRequestSchema>;
 
 // The public directory card: workspace columns and a member count, never
 // papers, notes or anything else private (PROJECT_CONTEXT.md §5.5). These
