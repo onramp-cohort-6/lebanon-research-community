@@ -21,9 +21,10 @@ import {
   DECLINE_WAIT_DAYS,
   canAnswer,
   planSend,
-  planWithdraw,
+  planRemove,
   sortedPair,
   type PairRow,
+  type RemoveTarget,
 } from './connection-rules';
 
 export const PAGE_SIZE = 20;
@@ -139,16 +140,45 @@ export class ConnectionsService {
     return this.respond(me, other, requestId, 'DECLINED');
   }
 
-  withdraw(me: string, other: string): Promise<ConnectionStateResponse> {
+  /**
+   * Remove what `target` names, and nothing else: withdraw the request I
+   * sent, or end our connection (task-66), for either of us. Ending it
+   * deletes the row, so nobody is told and either can ask again; both
+   * connection counts and every mutual count drop at once, because they are
+   * counted from the rows.
+   */
+  remove(
+    me: string,
+    other: string,
+    target: RemoveTarget,
+  ): Promise<ConnectionStateResponse> {
     return this.act(me, other, async (pair, now) => {
-      const plan = planWithdraw(me, pair, now);
-      if (plan === 'NOTHING_TO_WITHDRAW') {
-        throw new NotFoundException('No request to withdraw.');
+      const plan = planRemove(me, pair, now, target);
+      if (plan === 'NOTHING_TO_REMOVE') {
+        throw new NotFoundException(
+          target === 'CONNECTION'
+            ? 'You are not connected with this person.'
+            : 'No request to withdraw.',
+        );
       }
       const p = pair as Pair;
       if (plan === 'MARK_WITHDRAWN') {
         // Kept, so withdrawing does not restart the wait
         return this.write(p, { withdrawnAt: now });
+      }
+      if (plan === 'DISCONNECT') {
+        const { count } = await this.prisma.connection.deleteMany({
+          where: { id: p.id, status: 'ACCEPTED' },
+        });
+        // Someone ended it first. Reading the pair again could find a newer
+        // request and withdraw that instead, so stop here
+        if (count === 0) {
+          throw new NotFoundException(
+            'You are not connected with this person.',
+          );
+        }
+        this.logger.log(`connection ${p.id} ended by ${me}`);
+        return 'DONE';
       }
       const { count } = await this.prisma.connection.deleteMany({
         where: { id: p.id, status: 'PENDING', requesterId: me },

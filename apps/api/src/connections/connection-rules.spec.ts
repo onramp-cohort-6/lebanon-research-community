@@ -3,7 +3,7 @@ import {
   canAnswer,
   inDeclineWait,
   planSend,
-  planWithdraw,
+  planRemove,
   sortedPair,
   statusFor,
   type PairRow,
@@ -91,23 +91,48 @@ describe('planSend', () => {
   });
 });
 
-describe('planWithdraw', () => {
-  it('deletes my waiting request', () => {
-    expect(planWithdraw(me, pending(me), now)).toBe('DELETE');
+describe('planRemove', () => {
+  describe('withdrawing a request (target REQUEST)', () => {
+    const plan = (who: string, row: PairRow | null) =>
+      planRemove(who, row, now, 'REQUEST');
+
+    it('deletes my waiting request', () => {
+      expect(plan(me, pending(me))).toBe('DELETE_REQUEST');
+    });
+
+    it('keeps a declined request on withdraw, so the wait does not restart', () => {
+      expect(plan(me, declined(me, 3))).toBe('MARK_WITHDRAWN');
+      expect(plan(me, declined(me, 3, true))).toBe('NOTHING_TO_REMOVE');
+      expect(plan(me, declined(me, 31))).toBe('NOTHING_TO_REMOVE');
+    });
+
+    it('never ends a connection, even one I asked for', () => {
+      expect(plan(me, accepted)).toBe('NOTHING_TO_REMOVE');
+      expect(plan(them, accepted)).toBe('NOTHING_TO_REMOVE');
+    });
+
+    it("has nothing to withdraw on no row, someone else's request or their decline", () => {
+      expect(plan(me, null)).toBe('NOTHING_TO_REMOVE');
+      expect(plan(me, pending(them))).toBe('NOTHING_TO_REMOVE');
+      expect(plan(me, declined(them, 3))).toBe('NOTHING_TO_REMOVE');
+    });
   });
 
-  it('keeps a declined request on withdraw, so the wait does not restart', () => {
-    expect(planWithdraw(me, declined(me, 3), now)).toBe('MARK_WITHDRAWN');
-    expect(planWithdraw(me, declined(me, 3, true), now)).toBe(
-      'NOTHING_TO_WITHDRAW',
-    );
-    expect(planWithdraw(me, declined(me, 31), now)).toBe('NOTHING_TO_WITHDRAW');
-  });
+  describe('ending a connection (target CONNECTION)', () => {
+    const plan = (who: string, row: PairRow | null) =>
+      planRemove(who, row, now, 'CONNECTION');
 
-  it("has nothing to withdraw on someone else's request or a connection", () => {
-    expect(planWithdraw(me, null, now)).toBe('NOTHING_TO_WITHDRAW');
-    expect(planWithdraw(me, pending(them), now)).toBe('NOTHING_TO_WITHDRAW');
-    expect(planWithdraw(me, accepted, now)).toBe('NOTHING_TO_WITHDRAW');
+    it('ends our connection, whichever of us asked first', () => {
+      expect(plan(me, accepted)).toBe('DISCONNECT');
+      expect(plan(them, accepted)).toBe('DISCONNECT');
+    });
+
+    it('never withdraws a request or touches a decline', () => {
+      expect(plan(me, null)).toBe('NOTHING_TO_REMOVE');
+      expect(plan(me, pending(me))).toBe('NOTHING_TO_REMOVE');
+      expect(plan(me, pending(them))).toBe('NOTHING_TO_REMOVE');
+      expect(plan(me, declined(me, 3))).toBe('NOTHING_TO_REMOVE');
+    });
   });
 });
 
