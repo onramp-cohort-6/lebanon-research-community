@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// null clears a sub-score on an edit, as leaving it out does on a first rating
+// PUT replaces the whole rating: a sub-score left out or null is stored as null
 const subScore = z.number().int().min(1).max(5).nullable().optional();
 
 // PUT /clubs/:slug/rating: creates or replaces the caller's rating (one per

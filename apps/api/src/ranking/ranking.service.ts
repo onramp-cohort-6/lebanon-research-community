@@ -17,7 +17,14 @@ export class RankingService {
    * will call a SECURITY DEFINER function instead.
    */
   async recompute(): Promise<{ clubs: number; platformAverage: number }> {
-    const [row] = await this.prisma.$queryRaw<{ clubs: number; c: number }[]>`
+    const [row] = await this.prisma.$transaction(async (tx) => {
+      // Lock every club first, as a rating does (club-ratings.service.ts):
+      // a rating in flight commits before the count below starts, under Read
+      // Committed it then sees that rating, and a new one waits for the
+      // rewrite. Counting first and updating after could write counters that
+      // miss a rating committed in between.
+      await tx.$queryRaw`SELECT id FROM "public"."workspace" ORDER BY id FOR UPDATE`;
+      return tx.$queryRaw<{ clubs: number; c: number }[]>`
       WITH counted AS (
         SELECT
           w.id,
@@ -55,6 +62,7 @@ export class RankingService {
       )
       SELECT (SELECT COUNT(*) FROM updated)::int AS clubs, platform.c AS c
       FROM platform`;
+    });
     // The SELECT always returns one row
     if (!row) throw new Error('ranking recompute returned no row');
     return { clubs: row.clubs, platformAverage: row.c };
