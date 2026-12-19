@@ -1,10 +1,11 @@
 ---
 id: TASK-8
 title: 'Database doc: mark every table Core, W4 or Stretch'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:38Z'
-updated_date: '2026-12-07T13:19:39Z'
+updated_date: '2026-12-19T11:59:01Z'
 labels:
   - docs
 milestone: m-0
