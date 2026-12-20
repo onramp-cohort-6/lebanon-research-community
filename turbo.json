@@ -38,7 +38,8 @@
         "MAIL_FROM",
         "S3_*",
         "GEMINI_API_KEY",
-        "TRUST_PROXY_HOPS"
+        "TRUST_PROXY_HOPS",
+        "API_RATE_LIMIT_PER_IP"
       ]
     },
     "dev": {
