@@ -1,4 +1,3 @@
-import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type {
@@ -10,7 +9,7 @@ import type {
   WorkspaceSummaryResponse,
 } from '@repo/contracts';
 import type { Prisma, PrismaClient } from '@repo/db';
-import type { Job, Queue } from 'bullmq';
+import type { Job } from 'bullmq';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
@@ -18,11 +17,12 @@ import { setupApp } from '../src/app.setup';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { SessionService } from '../src/auth/session.service';
 import { hashInvitationToken } from '../src/invitations/invitation-rules';
-import { MAIL_JOBS, MAIL_QUEUE } from '../src/mail/mail.constants';
+import { MAIL_JOBS } from '../src/mail/mail.constants';
 import {
   MailProcessor,
   type SendInvitationJobData,
 } from '../src/mail/mail.processor';
+import { MailService } from '../src/mail/mail.service';
 import { MailTransport } from '../src/mail/mail.transport';
 import { ownerPrisma } from './owner-prisma';
 
@@ -141,11 +141,13 @@ describe('Invitations (e2e)', () => {
     setupApp(app);
     await app.init();
     prisma = ownerPrisma();
+    // Only the invitation is caught: the whole queue mocked would also swallow
+    // emails this app's other workers queue for other files' jobs
     jest
-      .spyOn(app.get<Queue>(getQueueToken(MAIL_QUEUE)), 'add')
-      .mockImplementation((_name, data) => {
-        jobs.push(data as SendInvitationJobData);
-        return Promise.resolve({} as Job);
+      .spyOn(app.get(MailService), 'enqueueInvitation')
+      .mockImplementation((data) => {
+        jobs.push(data);
+        return Promise.resolve();
       });
     // This app is not to deliver mail: e2e files share one Redis, and with the
     // transport mocked its worker would swallow other files' emails. The
