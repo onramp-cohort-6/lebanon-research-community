@@ -11,8 +11,10 @@ import { MAIL_QUEUE } from './mail.constants';
     BullModule.registerQueue({
       name: MAIL_QUEUE,
       defaultJobOptions: {
-        attempts: 5,
-        backoff: { type: 'exponential', delay: 5_000, jitter: 0.5 },
+        // 15 s doubling over 8 attempts: about half an hour in all, so a
+        // short mail outage delays an email instead of losing it
+        attempts: 8,
+        backoff: { type: 'exponential', delay: 15_000, jitter: 0.5 },
         // Payloads contain sign-in links and invitation tokens, so completed
         // jobs are not kept
         removeOnComplete: true,
