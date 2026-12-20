@@ -36,18 +36,21 @@ export function EmailSettings() {
     }
   };
 
+  // One save at a time: each sends all three values, so a second click during
+  // a save would send the first box's old value and undo it
+  const anySaving = Object.values(pending).some((v) => v !== undefined);
+
   return (
     <div className="space-y-2">
       <ul className="divide-y divide-gray-200 rounded-3xl border border-border bg-card">
         {EMAIL_CATEGORIES.map(({ key, label, description }) => {
-          const saving = pending[key] !== undefined;
           return (
             <li key={key} className="flex items-start gap-3 px-4 py-4">
               <Checkbox
                 id={`email-${key}`}
                 className="mt-0.5"
                 checked={pending[key] ?? preferences[key]}
-                disabled={saving}
+                disabled={anySaving}
                 onCheckedChange={(on) => change(key, on === true)}
               />
               <div className="space-y-0.5">

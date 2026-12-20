@@ -46,4 +46,19 @@ describe('MailService', () => {
       'redis down',
     );
   });
+
+  it('gives up when the queue does not answer', async () => {
+    jest.useFakeTimers();
+    try {
+      queue.add.mockReturnValue(new Promise(() => undefined));
+
+      const result = service.enqueue(job);
+      await jest.advanceTimersByTimeAsync(5_000);
+
+      await expect(result).resolves.toBeUndefined();
+      expect(logError).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

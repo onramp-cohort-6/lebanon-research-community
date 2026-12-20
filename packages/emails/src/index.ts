@@ -1,5 +1,6 @@
 import { createElement, type ComponentType } from 'react';
-import { render } from '@react-email/render';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { toPlainText } from '@react-email/render';
 import {
   MagicLinkEmail,
   type MagicLinkEmailProps,
@@ -31,6 +32,9 @@ const registry: {
   },
 };
 
+const DOCTYPE =
+  '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">';
+
 export interface RenderedEmail {
   subject: string;
   html: string;
@@ -43,10 +47,12 @@ export async function renderEmail<T extends EmailTemplate>(
   props: TemplateProps[T],
 ): Promise<RenderedEmail> {
   const entry = registry[template];
-  const element = createElement(entry.component, props);
-  const [html, text] = await Promise.all([
-    render(element),
-    render(element, { plainText: true }),
-  ]);
+  // renderToStaticMarkup is synchronous and loads with a plain require, so
+  // it runs in Jest without --experimental-vm-modules. React Email's own
+  // render() imports react-dom/server dynamically. Our templates use no
+  // Suspense, so nothing is lost. The doctype is the one React Email adds.
+  const markup = renderToStaticMarkup(createElement(entry.component, props));
+  const html = `${DOCTYPE}${markup}`;
+  const text = toPlainText(markup);
   return { subject: entry.subject(props), html, text };
 }

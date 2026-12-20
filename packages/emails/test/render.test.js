@@ -1,5 +1,5 @@
-// Runs on Node's own test runner against the built package: React's server
-// renderer loads through a dynamic import that Jest's CommonJS sandbox refuses.
+// Runs on Node's own test runner against the built package, so it checks the
+// same dist the API loads.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { renderEmail } = require('../dist');
