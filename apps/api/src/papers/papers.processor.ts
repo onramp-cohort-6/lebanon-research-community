@@ -50,7 +50,7 @@ export class PaperIndexProcessor extends WorkerHost {
     const attempts = job.opts.attempts ?? 1;
     const attempt = job.attemptsMade + 1;
     try {
-      const outcome = await this.indexing.index(job.data);
+      const outcome = await this.indexing.index(job.data, attempt);
       this.logger.log(
         `job ${job.id} paper ${job.data.workspacePaperId}: ${outcome} in ${Date.now() - started} ms (attempt ${attempt} of ${attempts})`,
       );
@@ -66,7 +66,16 @@ export class PaperIndexProcessor extends WorkerHost {
         const reason = final
           ? error.message
           : `Indexing failed after ${attempts} tries. Try again later.`;
-        await this.indexing.fail(job.data, reason, !final);
+        try {
+          await this.indexing.fail(job.data, reason, !final);
+        } catch (failError) {
+          // Marking it failed failed too (a database or Redis blip): log it,
+          // and still end the job with its own error, so a job meant to stop
+          // is not retried (review of #49)
+          this.logger.error(
+            `job ${job.id} paper ${job.data.workspacePaperId}: could not record the failure: ${failError instanceof Error ? (failError.stack ?? failError.message) : String(failError)}`,
+          );
+        }
       }
       throw error;
     }

@@ -531,6 +531,7 @@ model WorkspacePaper {
   totalChunks        Int?     @map("total_chunks") // known once the text is split; null before
   indexSource        String?  @map("index_source") // CHECK workspace_paper_index_source_check: PDF, ARXIV_PDF, ABSTRACT; what was indexed
   readerText         Json?    @map("reader_text") // the extracted sections and paragraphs the reader shows (task-20)
+  indexRunId         String?  @map("index_run_id") @db.Uuid // the current indexing run: a job of an older run finds it changed and stops (task-20)
   addedById          String?  @map("added_by_id") @db.Uuid // null once that account is deleted
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)

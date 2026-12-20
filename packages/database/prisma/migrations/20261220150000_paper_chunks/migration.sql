@@ -1,6 +1,7 @@
 SET lock_timeout = '5s';
 -- AlterTable
-ALTER TABLE "workspace_paper" ADD COLUMN     "index_source" TEXT,
+ALTER TABLE "workspace_paper" ADD COLUMN     "index_run_id" UUID,
+ADD COLUMN     "index_source" TEXT,
 ADD COLUMN     "indexed_chunks" INTEGER NOT NULL DEFAULT 0,
 ADD COLUMN     "reader_text" JSONB,
 ADD COLUMN     "total_chunks" INTEGER;
