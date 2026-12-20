@@ -1,4 +1,10 @@
-import { pickTitle, readPdf } from './pdf-text';
+import {
+  childEnv,
+  parseChildOutput,
+  pickTitle,
+  readPdf,
+  RESULT_MARKER,
+} from './pdf-text';
 import { buildPdf } from './test-pdf';
 
 const upright = (str: string, size: number) => ({
@@ -61,5 +67,38 @@ describe('readPdf', () => {
     await expect(
       readPdf(new Uint8Array(Buffer.from('not a pdf at all'))),
     ).rejects.toThrow(/Could not read the PDF/);
+  });
+});
+
+describe('the PDF reader process', () => {
+  it('gets none of the API secrets', () => {
+    // Made-up values: only the names matter
+    const env = childEnv({
+      PATH: '/usr/bin',
+      DATABASE_URL: 'made-up',
+      GEMINI_API_KEY: 'made-up',
+      S3_SECRET_ACCESS_KEY: 'made-up',
+    });
+
+    expect(env).toEqual({ PATH: '/usr/bin' });
+  });
+
+  it('skips warnings PDF.js prints before the result', () => {
+    const stdout = `Warning: TT: undefined function: 32\n${RESULT_MARKER}\n{"title":null,"pages":["text"],"items":[]}`;
+
+    expect(parseChildOutput(stdout)).toEqual({
+      title: null,
+      pages: ['text'],
+      items: [],
+    });
+  });
+
+  it('turns a missing or broken result into "Could not read the PDF"', () => {
+    expect(() => parseChildOutput('Warning: only noise')).toThrow(
+      /Could not read the PDF/,
+    );
+    expect(() => parseChildOutput(`${RESULT_MARKER}\n{"title":`)).toThrow(
+      /Could not read the PDF/,
+    );
   });
 });
