@@ -318,15 +318,21 @@ export class PapersService {
   /** The one catalog row for this identifier, made if it is new. */
   private async catalogEntry(tx: WorkspaceTx, id: PaperIdentifier) {
     const where = id.kind === 'DOI' ? { doi: id.value } : { arxivId: id.value };
-    const existing = await tx.paper.findUnique({ where });
-    if (existing) return existing;
-    // Starts with its identifier as its title until the lookup finds it
-    return tx.paper.create({
-      data: {
-        ...where,
-        title: id.kind === 'DOI' ? `DOI ${id.value}` : `arXiv:${id.value}`,
-      },
+    // Insert or keep (ON CONFLICT DO NOTHING), then read: two clubs adding the
+    // same new paper at once both get the one catalog row. A plain create
+    // would fail the second one on the unique index, and a failed statement
+    // aborts the whole transaction, so it could not be caught and re-read.
+    // Starts with its identifier as its title until the lookup finds it.
+    await tx.paper.createMany({
+      data: [
+        {
+          ...where,
+          title: id.kind === 'DOI' ? `DOI ${id.value}` : `arXiv:${id.value}`,
+        },
+      ],
+      skipDuplicates: true,
     });
+    return tx.paper.findUniqueOrThrow({ where });
   }
 
   private async find(tx: WorkspaceTx, workspacePaperId: string) {

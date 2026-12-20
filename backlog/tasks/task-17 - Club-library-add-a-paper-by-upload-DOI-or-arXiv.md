@@ -1,7 +1,7 @@
 ---
 id: TASK-17
 title: 'Club library: add a paper by upload, DOI or arXiv'
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:50Z'
