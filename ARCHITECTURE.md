@@ -44,7 +44,8 @@ Each workspace keeps its own library (task-17, PROJECT_CONTEXT.md 4.5). `Paper` 
 
 - `GET /workspaces/:workspaceId/papers`: `WorkspacePaperListResponse`, newest first.
 - `POST /workspaces/:workspaceId/papers`: `PaperAddRequest` (DOI, arXiv id, or an uploaded PDF's `fileId`), returns the new `WorkspacePaperResponse` at once (201). A published paper starts with its identifier as its title and `lookupStatus` `PENDING`; the `paper-lookup` queue fills it from Crossref or arXiv (`FOUND`, `NOT_FOUND`, or `FAILED` after three tries). Every copy queues a `paper-index` job carrying `workspaceId` and the member's `userId` (see "Paper indexing" below). The same paper twice in one library: 409.
-- `GET /workspaces/:workspaceId/papers/:paperId/text`: `PaperReaderResponse`; the abstract now, the extracted sections with task-20.
+- `GET /workspaces/:workspaceId/papers/:paperId/text`: `PaperReaderResponse`: the abstract and the sections indexing read, each paragraph with the id citations point at (`s2p3`); no sections until indexing has run, or for an abstract-only paper. A draft's abstract comes from its PDF's Abstract section.
+- `POST /workspaces/:workspaceId/papers/:paperId/reindex`: Retry, 202 with the paper back in `QUEUED`. Any member, only for a paper whose indexing `FAILED` (409 otherwise), so nobody can re-run a healthy paper and spend the club's AI calls; under the AI rate limit (task-20).
 - `DELETE /workspaces/:workspaceId/papers/:paperId`: 204; a draft's PDF is deleted with it.
 
 A paper PDF is uploaded with `purpose: PAPER_PDF` and its `workspaceId` (`POST /files/uploads`, moderators and admins only) and opens only for that workspace's members.

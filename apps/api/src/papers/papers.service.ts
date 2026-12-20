@@ -27,6 +27,7 @@ import type {
   PaperLookup,
 } from './paper-lookup';
 import type { PaperIndexJob } from './indexing/paper-index.service';
+import type { ReaderSection } from './indexing/paper-text';
 import {
   MAX_TITLE_LENGTH,
   PAPER_INDEX_QUEUE,
@@ -121,12 +122,73 @@ export class PapersService {
       scope.userId,
       (tx) => this.find(tx, workspacePaperId),
     );
-    // The extracted text and its passages arrive with indexing (task-20)
+    // The sections indexing read (task-20), with paragraph ids for
+    // citations; empty until it has run. An abstract-only paper's one
+    // section is its abstract, which the reader already shows.
+    const read =
+      row.indexSource === 'ABSTRACT'
+        ? []
+        : ((row.readerText as ReaderSection[] | null) ?? []);
+    const abstractSection = read.find((s) => /^abstract$/i.test(s.heading));
     return {
       paper: toResponse(row),
-      abstract: row.paper?.abstract ?? '',
-      sections: [],
+      // A draft has no catalog abstract: its PDF's Abstract section stands in
+      abstract:
+        row.paper?.abstract ??
+        abstractSection?.paragraphs.map((p) => p.text).join('\n\n') ??
+        '',
+      sections: read.map(({ number, heading, paragraphs }) => ({
+        number,
+        heading,
+        paragraphs,
+      })),
     };
+  }
+
+  /**
+   * Retry: queues indexing again for a paper whose indexing failed, as the
+   * member who pressed it (task-20). Any member may, since a failed paper
+   * blocks everyone's AI features on it; only a failed one, so nobody can
+   * re-run a healthy paper and spend the club's AI calls.
+   */
+  async reindex(
+    scope: WorkspaceScope,
+    workspacePaperId: string,
+  ): Promise<WorkspacePaperResponse> {
+    const row = await this.prisma.forWorkspace(
+      scope.workspaceId,
+      scope.userId,
+      async (tx) => {
+        const found = await this.find(tx, workspacePaperId);
+        if (found.indexStatus !== 'FAILED') {
+          throw new ConflictException(
+            'Only a paper whose indexing failed can be retried.',
+          );
+        }
+        // Only the FAILED row moves, so two Retry clicks queue one job
+        const moved = await tx.workspacePaper.updateMany({
+          where: { id: workspacePaperId, indexStatus: 'FAILED' },
+          data: {
+            indexStatus: 'QUEUED',
+            indexFailureReason: null,
+            indexedChunks: 0,
+            totalChunks: null,
+          },
+        });
+        if (moved.count === 0) {
+          throw new ConflictException(
+            'Only a paper whose indexing failed can be retried.',
+          );
+        }
+        return this.find(tx, workspacePaperId);
+      },
+    );
+    await this.queueIndex({
+      workspaceId: scope.workspaceId,
+      workspacePaperId,
+      userId: scope.userId,
+    });
+    return toResponse(row);
   }
 
   /**
