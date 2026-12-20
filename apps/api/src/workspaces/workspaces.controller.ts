@@ -2,12 +2,16 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
 } from '@nestjs/common';
 import {
   joinRequestReviewRequestSchema,
+  memberRoleUpdateRequestSchema,
+  type MemberRoleUpdateRequest,
   type JoinRequestReviewRequest,
   type MemberListResponse,
   WorkspaceListResponse,
@@ -64,6 +68,32 @@ export class WorkspacesController {
     body: JoinRequestReviewRequest,
   ): Promise<MemberListResponse> {
     await this.joinRequests.review(scope, requestId, body);
+    return this.workspaces.members(scope);
+  }
+
+  // An admin changes a member's role; the list that comes back shows it
+  @Patch(':workspaceId/members/:userId')
+  @WorkspaceRole('ADMIN')
+  async changeRole(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body(new ZodValidationPipe(memberRoleUpdateRequestSchema))
+    body: MemberRoleUpdateRequest,
+  ): Promise<MemberListResponse> {
+    await this.workspaces.changeRole(scope, userId, body.role);
+    return this.workspaces.members(scope);
+  }
+
+  // An admin puts a fresh approval back in the queue (a POST on its own
+  // '/undo' path, so it never meets the PATCH above)
+  @Post(':workspaceId/join-requests/:requestId/undo')
+  @HttpCode(200)
+  @WorkspaceRole('ADMIN')
+  async undoApproval(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ): Promise<MemberListResponse> {
+    await this.joinRequests.undoApproval(scope, requestId);
     return this.workspaces.members(scope);
   }
 }

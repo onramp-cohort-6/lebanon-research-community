@@ -14,3 +14,4 @@ export * from './member-list.response';
 export * from './join-request-create.request';
 export * from './club-rating-create.request';
 export * from './join-request-review.request';
+export * from './member-role-update.request';
