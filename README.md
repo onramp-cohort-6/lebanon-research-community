@@ -12,7 +12,7 @@ Onramp Cohort 6, Group 2.
 
 ## Built on
 
-This project starts from [chrisshaddad/bootcamp-starter](https://github.com/chrisshaddad/bootcamp-starter), a full-stack monorepo with multi-tenant auth already wired in. Its full history is kept in this repo.
+This project is derived from the bootcamp starter Chris Shaddad gave us, [chrisshaddad/bootcamp-starter](https://github.com/chrisshaddad/bootcamp-starter): a full-stack monorepo with multi-tenant auth already wired in. Its full history is kept in this repo.
 
 ## Tech stack
 
