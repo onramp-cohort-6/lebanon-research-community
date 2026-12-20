@@ -19,6 +19,7 @@ import { PapersModule } from './papers/papers.module';
 import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
 import { RankingModule } from './ranking/ranking.module';
+import { ClubUpdatesModule } from './club-updates/club-updates.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -45,6 +46,7 @@ import { validateEnv } from './config/env';
     PapersModule,
     AiModule,
     RankingModule,
+    ClubUpdatesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

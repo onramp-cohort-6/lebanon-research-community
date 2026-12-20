@@ -186,7 +186,8 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
 - **System jobs across clubs** (the "Not in this task" trigger below): the
   nightly ranking reads per-club totals through `app.club_rating_totals()`, and
   the hourly file cleanup lists abandoned files through `app.abandoned_files()`
-  and removes each as its owner. Both are `SECURITY DEFINER` functions that
+  and removes each as its owner, and the daily club updates email reads what is
+  new in a person's current clubs through `app.club_updates_for()` (task-78). All are `SECURITY DEFINER` functions that
   return only what the job needs, never a single rating.
 
 ## Production
@@ -201,7 +202,7 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
   jobs keep the owner's URL. `TEST_OWNER_DATABASE_URL` exists only for e2e
   fixtures: the server never has it.
 - The `SECURITY DEFINER` functions in `app` (`is_member`, `is_admin`,
-  `is_member_of`, `club_rating_totals`, `abandoned_files`) run as the owner.
+  `is_member_of`, `club_rating_totals`, `abandoned_files`, `club_updates_for`) run as the owner.
   Locally and in CI the owner is a superuser, which RLS does not bind. On a
   managed database whose owner is not a superuser, `FORCE` binds it too, so
   those functions would see no rows: give the function owner `BYPASSRLS` (or

@@ -1267,6 +1267,9 @@ These rules apply to every table in this document and in the spec. They come fro
 | `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check` |
 | `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`                                                                                           |
 | `email_consent_event`     | `email_consent_event_category_check`, `email_consent_event_source_check`: allowed values (task-77)                                                                                                                |
+| `club_updates_email`      | `club_updates_email_status_check`: PENDING, SENT, EMPTY (task-78)                                                                                                                                                 |
+
+`club_updates_email` (task-78) is the daily club summary's ledger: one row per person and Beirut calendar day (primary key `user_id, day`, cascade with the user), `status` PENDING while the job decides, then SENT or EMPTY. The primary key is what makes a second run for the same day send nothing. It has no `workspace_id` and no RLS: only the system job writes it, and what the email lists comes from `app.club_updates_for(user, since, per_club)`, a `SECURITY DEFINER` function that reads the person's current clubs only.
 
 ### Indexes
 

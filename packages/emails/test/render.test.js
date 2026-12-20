@@ -57,3 +57,62 @@ test('the sign-in email has no unsubscribe line', async () => {
 
   assert.doesNotMatch(html, /Unsubscribe/);
 });
+
+const clubUpdates = {
+  name: 'Layla',
+  day: '2026-12-24',
+  clubs: [
+    {
+      name: 'Beirut ML',
+      url: 'http://localhost:3000/clubs/beirut-ml',
+      items: [
+        {
+          kind: 'SESSION_NEW',
+          title: 'Reading group',
+          when: 'Tue 24 Dec, 18:00',
+        },
+        { kind: 'PAPER', title: 'Deep Residual Learning' },
+      ],
+    },
+    {
+      name: 'Cedar Physics',
+      url: 'http://localhost:3000/clubs/cedar-physics',
+      items: [
+        {
+          kind: 'SESSION_CHANGED',
+          title: 'Journal club',
+          when: 'Thu 26 Dec, 16:30',
+        },
+      ],
+    },
+  ],
+};
+
+test('the club updates email lists each club with its items', async () => {
+  const { subject, html, text } = await renderEmail(
+    'club-updates',
+    clubUpdates,
+  );
+
+  assert.equal(subject, "What's new in your clubs");
+  assert.ok(html.includes('http://localhost:3000/clubs/beirut-ml'));
+  for (const version of [html, text]) {
+    assert.ok(version.includes('Hello Layla,'));
+    assert.ok(
+      version.includes('New session: Reading group, Tue 24 Dec, 18:00'),
+    );
+    assert.ok(version.includes('New paper: Deep Residual Learning'));
+    assert.ok(
+      version.includes('Session updated: Journal club, Thu 26 Dec, 16:30'),
+    );
+  }
+});
+
+test('the club updates subject names a single club', async () => {
+  const { subject } = await renderEmail('club-updates', {
+    ...clubUpdates,
+    clubs: [clubUpdates.clubs[0]],
+  });
+
+  assert.equal(subject, "What's new in Beirut ML");
+});

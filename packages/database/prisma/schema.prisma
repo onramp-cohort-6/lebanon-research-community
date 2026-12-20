@@ -70,6 +70,7 @@ model User {
   clubRatings            ClubRating[]
   emailPreference        EmailPreference?
   emailConsentEvents     EmailConsentEvent[]
+  clubUpdatesEmails      ClubUpdatesEmail[]
 
   @@map("user_account")
   @@schema("public")
@@ -123,6 +124,22 @@ model EmailConsentEvent {
 
   @@index([userId, createdAt], map: "email_consent_event_user_id_created_at_idx")
   @@map("email_consent_event")
+  @@schema("public")
+}
+
+/// One daily club summary per person and Beirut day (task-78). PENDING while the
+/// job decides, then SENT or EMPTY (nothing new). Written by the system job only.
+model ClubUpdatesEmail {
+  userId    String   @map("user_id") @db.Uuid
+  day       DateTime @db.Date // the Beirut calendar day
+  status    String // CHECK club_updates_email_status_check: PENDING, SENT, EMPTY
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day], map: "club_updates_email_pkey")
+  @@map("club_updates_email")
   @@schema("public")
 }
 
