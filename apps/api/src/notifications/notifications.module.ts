@@ -22,8 +22,10 @@ import {
         attempts: 5,
         backoff: { type: 'exponential', delay: 5_000, jitter: 0.5 },
         removeOnComplete: true,
-        // Failed jobs are the dead-letter list
-        removeOnFail: { age: 7 * 24 * 3600 },
+        // Not kept: a kept failed job holds its job id, and the sweeper's
+        // re-add would be ignored for days. The row stays PENDING, so the
+        // sweeper retries it in 5 minutes; the "failed for good" line is logged.
+        removeOnFail: true,
       },
     }),
   ],
