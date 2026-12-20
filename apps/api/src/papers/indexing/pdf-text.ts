@@ -94,7 +94,9 @@ function childScript(pdfParseUrl: string): string {
  * The child's whole environment: PATH, and SystemRoot, which Windows needs
  * to start a process. Nothing else: no database URL, AI key or bucket key.
  */
-export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function childEnv(
+  env: Record<string, string | undefined>,
+): Record<string, string> {
   return {
     PATH: env.PATH ?? '',
     ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}),
@@ -162,7 +164,9 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfText> {
         timeout: READ_TIMEOUT_MS,
         maxBuffer: 64 * 1024 * 1024,
         encoding: 'utf8',
-        env: childEnv(process.env),
+        // execFile wants ProcessEnv, which this repo extends with its own
+        // required variables: a smaller environment is the point here
+        env: childEnv(process.env) as NodeJS.ProcessEnv,
       },
       (error, stdout, stderr) => {
         if (error) {
