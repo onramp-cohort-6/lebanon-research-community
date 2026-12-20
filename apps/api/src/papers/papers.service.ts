@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -26,6 +27,7 @@ import type {
   PaperIdentifier,
   PaperLookup,
 } from './paper-lookup';
+import type { PaperIndexJob } from './indexing/paper-index.service';
 import {
   MAX_TITLE_LENGTH,
   PAPER_INDEX_QUEUE,
@@ -34,10 +36,6 @@ import {
   PAPER_LOOKUP_QUEUE,
 } from './papers.constants';
 
-export interface PaperIndexJob {
-  workspaceId: string; // the job sets the same scope before it touches data (task-20)
-  workspacePaperId: string;
-}
 export interface PaperLookupJob {
   paperId: string; // a public catalog row, no workspace
 }
@@ -48,8 +46,12 @@ const paperInclude = {
   addedBy: { select: { id: true, name: true } },
 } satisfies Prisma.WorkspacePaperInclude;
 
+// The reader's text can be hundreds of KB a paper: only the reader loads it
+const paperOmit = { readerText: true } satisfies Prisma.WorkspacePaperOmit;
+
 type PaperRow = Prisma.WorkspacePaperGetPayload<{
   include: typeof paperInclude;
+  omit: typeof paperOmit;
 }>;
 
 const isUniqueViolation = (error: unknown) =>
@@ -74,9 +76,10 @@ function toResponse(row: PaperRow): WorkspacePaperResponse {
     pdfUrl: row.pdfFileId ? fileContentPath(row.pdfFileId) : null,
     index: {
       status: row.indexStatus as WorkspacePaperResponse['index']['status'], // workspace_paper_index_status_check
-      indexedChunks: 0, // chunks arrive with task-20
-      totalChunks: null,
+      indexedChunks: row.indexedChunks,
+      totalChunks: row.totalChunks,
       failureReason: row.indexFailureReason,
+      source: row.indexSource as WorkspacePaperResponse['index']['source'], // workspace_paper_index_source_check
     },
     ratingAverage: null, // ratings, notes and collections come with later tasks
     noteCount: 0,
@@ -108,6 +111,7 @@ export class PapersService {
       (tx) =>
         tx.workspacePaper.findMany({
           include: paperInclude,
+          omit: paperOmit,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         }),
     );
@@ -144,6 +148,7 @@ export class PapersService {
     this.logger.log(
       `add ${body.source} to workspace ${scope.workspaceId} by ${scope.userId}`,
     );
+    const runId = randomUUID(); // the first indexing run of this copy
     let created: { row: PaperRow; lookup: boolean };
     try {
       created = await this.prisma.forWorkspace(
@@ -172,8 +177,10 @@ export class PapersService {
                 workspaceId: scope.workspaceId, // the scope checks it too
                 pdfFileId: file.id,
                 addedById: scope.userId,
+                indexRunId: runId,
               },
               include: paperInclude,
+              omit: paperOmit,
             });
             return { row, lookup: false };
           }
@@ -183,8 +190,10 @@ export class PapersService {
               workspaceId: scope.workspaceId, // the scope checks it too
               paperId: paper.id,
               addedById: scope.userId,
+              indexRunId: runId,
             },
             include: paperInclude,
+            omit: paperOmit,
           });
           // A new entry, or one whose earlier lookup failed, is looked up
           return {
@@ -205,6 +214,8 @@ export class PapersService {
     await this.queueIndex({
       workspaceId: scope.workspaceId,
       workspacePaperId: row.id,
+      userId: scope.userId,
+      runId,
     });
     return toResponse(row);
   }
@@ -339,6 +350,7 @@ export class PapersService {
     const row = await tx.workspacePaper.findFirst({
       where: { id: workspacePaperId },
       include: paperInclude,
+      omit: paperOmit,
     });
     if (!row) throw new NotFoundException('Paper not found in this library.');
     return row;
@@ -362,17 +374,33 @@ export class PapersService {
     }
   }
 
-  private async queueIndex(job: PaperIndexJob) {
+  /**
+   * Queues a run's indexing job, one per run (jobId). If the queue is down
+   * the paper shows FAILED with Retry, rather than QUEUED with no job.
+   */
+  private async queueIndex(job: PaperIndexJob): Promise<boolean> {
     try {
-      await this.indexQueue.add(PAPER_JOBS.INDEX, job);
+      await this.indexQueue.add(PAPER_JOBS.INDEX, job, {
+        jobId: `index-${job.runId}`,
+      });
       this.logger.log(
-        `queued indexing of ${job.workspacePaperId} in workspace ${job.workspaceId}`,
+        `queued indexing of ${job.workspacePaperId} in workspace ${job.workspaceId} (run ${job.runId})`,
       );
+      return true;
     } catch (error) {
-      // The copy stays QUEUED; Retry (task-20) queues it again
       this.logger.error(
         `could not queue indexing of ${job.workspacePaperId}: ${String(error)}`,
       );
+      await this.prisma.forWorkspace(job.workspaceId, job.userId!, (tx) =>
+        tx.workspacePaper.updateMany({
+          where: { id: job.workspacePaperId, indexRunId: job.runId },
+          data: {
+            indexStatus: 'FAILED',
+            indexFailureReason: 'Indexing could not be started. Press Retry.',
+          },
+        }),
+      );
+      return false;
     }
   }
 }
