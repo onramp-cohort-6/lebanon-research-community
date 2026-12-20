@@ -292,6 +292,8 @@ export class InvitationsService {
         },
       });
       if (!found) return null;
+      // A used one stays "used" (410) below, even if a newer one was sent since
+      if (found.acceptedAt) return found;
       const newest = await tx.invitation.findFirst(
         newestFor(invitee, found.workspace.id),
       );

@@ -248,6 +248,10 @@ describe('Invitations (e2e)', () => {
     });
     await accept('byuser', token).expect(410);
     expect(await roleOf('byuser')).toBeUndefined();
+    // Nor once they are invited again: it was used, not withdrawn
+    await tokenFor({ userId: ids.byuser! });
+    await preview('byuser', token).expect(410);
+    await accept('byuser', token).expect(410);
   });
 
   it('refuses an expired link and no longer lists it', async () => {
