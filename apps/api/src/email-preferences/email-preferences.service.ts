@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type {
   EmailCategory,
   EmailPreferencesResponse,
   EmailPreferencesUpdateRequest,
 } from '@repo/contracts';
 import { PrismaService } from '../database/prisma.service';
+import { UnsubscribeLinks } from '../mail/unsubscribe-links';
 import { consentChanges, shouldAsk, type Choices } from './email-rules';
 
 interface LockedRow {
@@ -17,7 +18,69 @@ interface LockedRow {
 
 @Injectable()
 export class EmailPreferencesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly links: UnsubscribeLinks,
+  ) {}
+
+  /** The signed links for one email: the web page and the one-click endpoint. */
+  unsubscribeLinks(
+    userId: string,
+    category: EmailCategory,
+  ): { pageUrl: string; oneClickUrl: string } {
+    return this.links.build(userId, category);
+  }
+
+  /**
+   * Turns one category off for the person the token names, and logs it as a
+   * revocation. A second click, or a person who is gone, changes nothing and
+   * still succeeds: the link did its job.
+   */
+  async unsubscribe(token: string): Promise<{ category: EmailCategory }> {
+    const verified = this.links.verify(token);
+    if (!verified) {
+      throw new BadRequestException('This unsubscribe link is not valid.');
+    }
+    const { userId, category } = verified;
+    const now = new Date();
+
+    await this.prisma.$transaction(async (tx) => {
+      // Inserted only for a user that exists, so a deleted user is no error
+      await tx.$executeRaw`
+        INSERT INTO "public"."email_preference" (user_id, updated_at)
+        SELECT id, ${now} FROM "public"."user_account"
+        WHERE id = ${userId}::uuid
+        ON CONFLICT (user_id) DO NOTHING`;
+      const rows = await tx.$queryRaw<LockedRow[]>`
+        SELECT notifications, club_updates, news, agreed_at, prompted_at
+        FROM "public"."email_preference"
+        WHERE user_id = ${userId}::uuid
+        FOR UPDATE`;
+      const locked = rows[0];
+      if (!locked) return;
+
+      const isOn =
+        category === 'NOTIFICATIONS'
+          ? locked.notifications
+          : category === 'CLUB_UPDATES'
+            ? locked.club_updates
+            : locked.news;
+      if (!isOn) return;
+
+      await tx.emailPreference.update({
+        where: { userId },
+        data: {
+          notifications: category === 'NOTIFICATIONS' ? false : undefined,
+          clubUpdates: category === 'CLUB_UPDATES' ? false : undefined,
+          news: category === 'NEWS' ? false : undefined,
+        },
+      });
+      await tx.emailConsentEvent.create({
+        data: { userId, category, granted: false, source: 'UNSUBSCRIBE' },
+      });
+    });
+    return { category };
+  }
 
   async get(userId: string): Promise<EmailPreferencesResponse> {
     const [row, user] = await Promise.all([

@@ -8,6 +8,12 @@ const envSchema = z
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().min(1),
     APP_URL: z.url(),
+    // The API's public address, for links in emails that the browser or a mail
+    // provider calls directly (unsubscribe, task-77)
+    API_URL: z.url().default('http://localhost:3001'),
+    // Signs unsubscribe links. Rotating it invalidates every link already sent.
+    // Unset outside production: a fixed development value is used.
+    EMAIL_LINK_SECRET: z.string().min(32).optional(),
     // SMTP server for every email: Mailpit locally, your provider in production
     SMTP_URL: z
       .string()
@@ -43,7 +49,14 @@ const envSchema = z
   .refine((env) => env.NODE_ENV !== 'production' || Boolean(env.SMTP_URL), {
     path: ['SMTP_URL'],
     message: 'SMTP_URL is required in production',
-  });
+  })
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || Boolean(env.EMAIL_LINK_SECRET),
+    {
+      path: ['EMAIL_LINK_SECRET'],
+      message: 'EMAIL_LINK_SECRET is required in production',
+    },
+  );
 
 /**
  * Fails fast at startup when the environment is misconfigured, instead of

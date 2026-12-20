@@ -28,3 +28,32 @@ test('a new account gets its own subject and wording', async () => {
   assert.equal(subject, 'Create your CedarScholar account');
   assert.ok(text.includes('create your account'));
 });
+
+test('a consented email names the category and links to unsubscribe', async () => {
+  const unsubscribeUrl = 'http://localhost:3000/email/unsubscribe?token=t.s';
+  const settingsUrl = 'http://localhost:3000/settings';
+  const { html, text } = await renderEmail(
+    'magic-link',
+    { magicLink },
+    {
+      unsubscribe: {
+        unsubscribeUrl,
+        settingsUrl,
+        categoryLabel: 'club updates',
+      },
+    },
+  );
+
+  for (const version of [html, text]) {
+    assert.ok(version.includes(unsubscribeUrl));
+    assert.ok(version.includes(settingsUrl));
+    assert.ok(version.includes('you turned on'));
+    assert.ok(version.includes('club updates'));
+  }
+});
+
+test('the sign-in email has no unsubscribe line', async () => {
+  const { html } = await renderEmail('magic-link', { magicLink });
+
+  assert.doesNotMatch(html, /Unsubscribe/);
+});

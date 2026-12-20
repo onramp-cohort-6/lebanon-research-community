@@ -9,6 +9,7 @@ import { setupApp } from '../src/app.setup';
 import { ownerPrisma } from './owner-prisma';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
+import { signUnsubscribe } from '../src/email-preferences/unsubscribe-token';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -199,6 +200,92 @@ describe('Email preferences and the mailing service (e2e)', () => {
     await request(server).get('/me/email-preferences').expect(401);
     await request(server).put('/me/email-preferences').send({}).expect(401);
     await request(server).post('/me/email-preferences/dismiss').expect(401);
+  });
+
+  describe('unsubscribe', () => {
+    const secret = () => process.env.EMAIL_LINK_SECRET as string;
+    const tokenFor = (who: string, category: 'NOTIFICATIONS' | 'NEWS') =>
+      signUnsubscribe(ids[who] as string, category, secret());
+    const unsubscribe = (token: string) =>
+      request(app.getHttpServer()).post(
+        `/email/unsubscribe?token=${encodeURIComponent(token)}`,
+      );
+
+    beforeAll(async () => {
+      await person('leaver');
+      await person('gone');
+    });
+
+    it('turns the category off, logs it once and is safe to repeat', async () => {
+      await save('leaver', { notifications: true, news: true }).expect(200);
+      const token = tokenFor('leaver', 'NOTIFICATIONS');
+
+      const first = await unsubscribe(token).expect(200);
+      expect(first.body).toEqual({ category: 'NOTIFICATIONS' });
+      expect(await prefs('leaver')).toEqual({
+        notifications: false,
+        clubUpdates: false,
+        news: true,
+        askNow: false,
+      });
+      const afterFirst = (await events('leaver')).filter(
+        (e) => e.source === 'UNSUBSCRIBE',
+      );
+      expect(afterFirst).toHaveLength(1);
+      expect(afterFirst[0]).toMatchObject({
+        category: 'NOTIFICATIONS',
+        granted: false,
+      });
+
+      await unsubscribe(token).expect(200);
+      const afterSecond = (await events('leaver')).filter(
+        (e) => e.source === 'UNSUBSCRIBE',
+      );
+      expect(afterSecond).toHaveLength(1);
+    });
+
+    it('accepts a mail provider one-click POST with no session', async () => {
+      await save('leaver', { news: true }).expect(200);
+      const token = tokenFor('leaver', 'NEWS');
+
+      const res = await request(app.getHttpServer())
+        .post(`/email/unsubscribe?token=${encodeURIComponent(token)}`)
+        .set('Content-Type', 'application/x-www-form-urlencoded')
+        .send('List-Unsubscribe=One-Click')
+        .expect(200);
+
+      expect(res.body).toEqual({ category: 'NEWS' });
+      expect((await prefs('leaver')).news).toBe(false);
+    });
+
+    it('refuses a tampered or missing token', async () => {
+      const token = tokenFor('leaver', 'NEWS');
+      const [payload, mac] = token.split('.');
+      const flipped = (mac?.[0] === 'A' ? 'B' : 'A') + (mac ?? '').slice(1);
+
+      await unsubscribe(`${payload}.${flipped}`).expect(400);
+      await unsubscribe('garbage').expect(400);
+      await request(app.getHttpServer()).post('/email/unsubscribe').expect(400);
+    });
+
+    it('changes nothing on a GET', async () => {
+      await save('leaver', { news: true }).expect(200);
+      await request(app.getHttpServer())
+        .get(
+          `/email/unsubscribe?token=${encodeURIComponent(tokenFor('leaver', 'NEWS'))}`,
+        )
+        .expect(404);
+      expect((await prefs('leaver')).news).toBe(true);
+    });
+
+    it('treats a deleted person as done', async () => {
+      const token = tokenFor('gone', 'NEWS');
+      await prisma.user.delete({ where: { id: ids.gone as string } });
+      delete ids.gone;
+
+      const res = await unsubscribe(token).expect(200);
+      expect(res.body).toEqual({ category: 'NEWS' });
+    });
   });
 
   describe('the mailing service', () => {

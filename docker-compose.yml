@@ -135,6 +135,9 @@ services:
       REDIS_URL: redis://redis:6379
       SMTP_URL: smtp://mailpit:1025
       APP_URL: http://localhost:3000
+      API_URL: http://localhost:3001
+      # development only: production must set its own (32+ characters)
+      EMAIL_LINK_SECRET: dev-only-email-link-secret-change-me-0123456789
       S3_ENDPOINT: http://storage:9000
       S3_PUBLIC_ENDPOINT: http://localhost:${STORAGE_HOST_PORT:-9000}
       S3_REGION: us-east-1

@@ -1,4 +1,4 @@
-import type { EmailPreferencesResponse } from '@repo/contracts';
+import type { EmailCategory, EmailPreferencesResponse } from '@repo/contracts';
 
 type Choice = 'notifications' | 'clubUpdates' | 'news';
 
@@ -27,3 +27,10 @@ export const EMAIL_CATEGORIES: {
 ];
 
 export type EmailChoices = Pick<EmailPreferencesResponse, Choice>;
+
+// The API's category names, for the unsubscribe page
+export const EMAIL_CATEGORY_LABELS: Record<EmailCategory, string> = {
+  NOTIFICATIONS: 'Notifications',
+  CLUB_UPDATES: 'Club updates',
+  NEWS: 'News and offers',
+};

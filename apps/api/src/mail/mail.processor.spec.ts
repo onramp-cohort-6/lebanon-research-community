@@ -4,6 +4,8 @@ import { MailProcessor } from './mail.processor';
 import { MAIL_JOBS } from './mail.constants';
 import type { MailTransport } from './mail.transport';
 import type { MailJob } from './mail.types';
+import { renderEmail } from '@repo/emails';
+import { UnsubscribeLinks } from './unsubscribe-links';
 
 // Rendering is tested in packages/emails; React's server renderer cannot load
 // inside Jest's sandbox
@@ -35,10 +37,18 @@ describe('MailProcessor', () => {
       ...extra,
     }) as Job<MailJob>;
 
+  beforeAll(() => {
+    process.env.APP_URL = 'http://localhost:3000';
+    process.env.API_URL = 'http://localhost:3001';
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
-    processor = new MailProcessor(transport as unknown as MailTransport);
+    processor = new MailProcessor(
+      transport as unknown as MailTransport,
+      new UnsubscribeLinks(),
+    );
   });
 
   it('renders the email and sends it', async () => {
@@ -54,6 +64,52 @@ describe('MailProcessor', () => {
         text: expect.stringContaining('token=abc') as string,
       }),
     );
+  });
+
+  it('sends no unsubscribe headers or footer without a category', async () => {
+    transport.send.mockResolvedValue(undefined);
+
+    await processor.process(job());
+
+    expect(renderEmail).toHaveBeenCalledWith(
+      'magic-link',
+      data.props,
+      undefined,
+    );
+    const sent = (
+      transport.send.mock.calls as [{ headers?: unknown }][]
+    )[0]?.[0];
+    expect(sent?.headers).toBeUndefined();
+  });
+
+  it('adds the one-click headers and the footer for a consented email', async () => {
+    transport.send.mockResolvedValue(undefined);
+    const userId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+
+    await processor.process(
+      job({
+        data: { ...data, unsubscribe: { userId, category: 'CLUB_UPDATES' } },
+      }),
+    );
+
+    const sent = (
+      transport.send.mock.calls as [{ headers: Record<string, string> }][]
+    )[0]?.[0];
+    expect(sent?.headers['List-Unsubscribe']).toMatch(
+      /^<http:\/\/localhost:3001\/email\/unsubscribe\?token=[\w%.-]+>$/,
+    );
+    expect(sent?.headers['List-Unsubscribe-Post']).toBe(
+      'List-Unsubscribe=One-Click',
+    );
+    expect(renderEmail).toHaveBeenCalledWith('magic-link', data.props, {
+      unsubscribe: {
+        unsubscribeUrl: expect.stringContaining(
+          `${process.env.APP_URL}/email/unsubscribe?token=`,
+        ) as string,
+        settingsUrl: `${process.env.APP_URL}/settings`,
+        categoryLabel: 'club updates',
+      },
+    });
   });
 
   it('lets a transport error through so the queue retries', async () => {

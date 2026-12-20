@@ -3,6 +3,8 @@ declare namespace NodeJS {
     DATABASE_URL: string;
     REDIS_URL: string;
     APP_URL: string;
+    API_URL?: string;
+    EMAIL_LINK_SECRET?: string;
     SMTP_URL?: string;
     MAIL_FROM?: string;
     S3_BUCKET: string;

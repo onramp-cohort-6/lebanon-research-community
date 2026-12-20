@@ -3,6 +3,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { MailService } from './mail.service';
 import { MailProcessor } from './mail.processor';
 import { MailTransport } from './mail.transport';
+import { UnsubscribeLinks } from './unsubscribe-links';
 import { MAIL_QUEUE } from './mail.constants';
 
 @Module({
@@ -20,7 +21,7 @@ import { MAIL_QUEUE } from './mail.constants';
       },
     }),
   ],
-  providers: [MailService, MailProcessor, MailTransport],
-  exports: [MailService],
+  providers: [MailService, MailProcessor, MailTransport, UnsubscribeLinks],
+  exports: [MailService, UnsubscribeLinks],
 })
 export class MailModule {}
