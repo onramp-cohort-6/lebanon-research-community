@@ -12,6 +12,7 @@ import { setupApp } from '../src/app.setup';
 import { PrismaService } from '../src/database/prisma.service';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
+import { ownerPrisma } from './owner-prisma';
 
 const NO_WORKSPACE = '00000000-0000-7000-8000-000000000000';
 
@@ -52,7 +53,7 @@ describe('Workspace isolation (e2e)', () => {
       },
     });
     ids[label] = w.id;
-    await prisma.membership.createMany({
+    await ownerPrisma().membership.createMany({
       data: members.map(([who, role]) => ({
         workspaceId: w.id,
         userId: ids[who]!,
@@ -96,6 +97,18 @@ describe('Workspace isolation (e2e)', () => {
       where: { id: { in: [ids.amal!, ids.bilal!, ids.carla!] } },
     });
     await app.close();
+    await ownerPrisma().$disconnect();
+  });
+
+  it('the app connects as cedar_app, so row-level security binds it', async () => {
+    const [me] = await prisma.$queryRaw<
+      { current_user: string; rolsuper: boolean; rolbypassrls: boolean }[]
+    >`SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`;
+    expect(me).toEqual({
+      current_user: 'cedar_app',
+      rolsuper: false,
+      rolbypassrls: false,
+    });
   });
 
   it('shows a member their own workspace, with their role', async () => {

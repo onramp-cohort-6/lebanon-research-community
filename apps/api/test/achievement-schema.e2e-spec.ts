@@ -1,6 +1,7 @@
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../src/database/prisma.service';
+import { ownerPrisma } from './owner-prisma';
 
 // The database rules on achievement and audit_log (task-12), checked against
 // the real Postgres: needs `npm run services:init` and the migrations applied.
@@ -70,7 +71,9 @@ describe('Achievement and audit log rules (database)', () => {
       // row: the owner's rows are deleted only once the owner exists
       if (owner) {
         await prisma.achievement.deleteMany({ where: { userId: owner } });
-        await prisma.auditLog.deleteMany({ where: { actorId: owner } });
+        await ownerPrisma().auditLog.deleteMany({
+          where: { actorId: owner },
+        });
         await prisma.user.delete({ where: { id: owner } });
       }
       await prisma.organizationUnit.deleteMany({
@@ -78,6 +81,7 @@ describe('Achievement and audit log rules (database)', () => {
       });
       await prisma.organization.deleteMany({ where: { id: { in: orgs } } });
     } finally {
+      await ownerPrisma().$disconnect();
       await prisma.$disconnect();
     }
   });
@@ -158,19 +162,19 @@ describe('Achievement and audit log rules (database)', () => {
 
   it('keeps audit rows when the actor is deleted, and refuses a free-text action', async () => {
     await expect(
-      prisma.auditLog.create({ data: { action: 'verified it' } }),
+      ownerPrisma().auditLog.create({ data: { action: 'verified it' } }),
     ).rejects.toThrow(/audit_log_action_check/);
     const actor = await prisma.user.create({
       data: { email: `actor-${run}@achievement-schema.example` },
     });
-    const log = await prisma.auditLog.create({
+    const log = await ownerPrisma().auditLog.create({
       data: { actorId: actor.id, action: 'ACHIEVEMENT_VERIFIED' },
     });
     await prisma.user.delete({ where: { id: actor.id } });
-    const kept = await prisma.auditLog.findUniqueOrThrow({
+    const kept = await ownerPrisma().auditLog.findUniqueOrThrow({
       where: { id: log.id },
     });
     expect(kept.actorId).toBeNull();
-    await prisma.auditLog.delete({ where: { id: log.id } });
+    await ownerPrisma().auditLog.delete({ where: { id: log.id } });
   });
 });

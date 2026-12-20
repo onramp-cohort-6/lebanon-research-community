@@ -29,7 +29,9 @@ export class UsersService {
   private async replaceAvatar(userId: string, fileId: string | null) {
     const previous = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { avatarFile: { select: { id: true, objectKey: true } } },
+      select: {
+        avatarFile: { select: { id: true, objectKey: true, ownerId: true } },
+      },
     });
     await this.prisma.user.update({
       where: { id: userId },

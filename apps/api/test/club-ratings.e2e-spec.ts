@@ -5,7 +5,8 @@ import { App } from 'supertest/types';
 import type { ClubDetailResponse, ClubListResponse } from '@repo/contracts';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
-import { PrismaService } from '../src/database/prisma.service';
+import type { PrismaClient } from '@repo/db';
+import { ownerPrisma } from './owner-prisma';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { RankingService } from '../src/ranking/ranking.service';
@@ -16,7 +17,9 @@ import { bayesianScore } from '../src/workspaces/rating-rules';
 // ratings, and the nightly recount.
 describe('Club ratings (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  // Fixtures write as the owner: the app under test is bound by row-level
+  // security as cedar_app (task-26, test/owner-prisma.ts)
+  let prisma: PrismaClient;
   const run = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const ids: Record<string, string> = {};
   const cookies: Record<string, string> = {};
@@ -87,7 +90,7 @@ describe('Club ratings (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = ownerPrisma();
     for (const label of ['admin', 'member', 'moderator', 'outsider']) {
       await person(label);
     }
@@ -100,6 +103,7 @@ describe('Club ratings (e2e)', () => {
     const users = Object.values(ids);
     await prisma.workspace.deleteMany({ where: { founderId: { in: users } } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });
+    await prisma.$disconnect();
     await app.close();
   });
 

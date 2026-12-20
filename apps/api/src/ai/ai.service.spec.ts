@@ -25,8 +25,27 @@ const request = {
   messages: [{ role: 'user' as const, text: 'What does chapter 2 claim?' }],
 };
 
+// The scoped helpers run their callback on a client with the same mocks, so a
+// test sees every ai_run write whichever scope it went through
+function scopedPrisma(aiRun: { create: jest.Mock; count?: jest.Mock }) {
+  return {
+    aiRun,
+    forWorkspace: jest.fn(
+      (_workspaceId: string, _userId: string, work: (tx: unknown) => unknown) =>
+        work({ aiRun }),
+    ),
+    forUser: jest.fn((_userId: string, work: (tx: unknown) => unknown) =>
+      work({ aiRun }),
+    ),
+  };
+}
+
 describe('AiService', () => {
   let create: jest.Mock;
+  let prismaMock: Pick<
+    ReturnType<typeof scopedPrisma>,
+    'forWorkspace' | 'forUser'
+  >;
   let userFound: jest.Mock;
   let workspaceFound: jest.Mock;
   let workspaceLimit: jest.Mock;
@@ -38,21 +57,17 @@ describe('AiService', () => {
     workspaceFound = jest.fn().mockResolvedValue({ id: 'workspace-1' });
     workspaceLimit = jest.fn().mockResolvedValue({ aiMonthlyLimit: 1000 });
     usedThisMonth = jest.fn().mockResolvedValue(0);
+    const prismaStub = {
+      ...scopedPrisma({ create, count: usedThisMonth }),
+      user: { findFirst: userFound },
+      workspace: { findFirst: workspaceFound, findUnique: workspaceLimit },
+    };
+    prismaMock = prismaStub;
     const moduleRef = await Test.createTestingModule({
       providers: [
         AiService,
         { provide: AI_PROVIDER, useValue: provider },
-        {
-          provide: PrismaService,
-          useValue: {
-            aiRun: { create, count: usedThisMonth },
-            user: { findFirst: userFound },
-            workspace: {
-              findFirst: workspaceFound,
-              findUnique: workspaceLimit,
-            },
-          },
-        },
+        { provide: PrismaService, useValue: prismaStub },
       ],
     }).compile();
     return moduleRef.get(AiService);
@@ -235,7 +250,7 @@ describe('AiService', () => {
     ]);
   });
 
-  it('keeps the workspace on the row when only the user was deleted mid-call', async () => {
+  it('records the row with no user and no workspace when the user was deleted mid-call', async () => {
     const ai = await serviceWith(new FakeAiProvider());
     create.mockRejectedValueOnce(
       Object.assign(new Error('foreign key'), { code: 'P2003' }),
@@ -244,14 +259,13 @@ describe('AiService', () => {
 
     await ai.embed(context, ['text'], 'query');
 
+    // No member is left to act for the workspace (task-26), so it is dropped
     expect(rows()).toHaveLength(2);
-    expect(rows()[1]).toMatchObject({
-      userId: null,
-      workspaceId: 'workspace-1',
-    });
+    expect(rows()[1]).toMatchObject({ userId: null, workspaceId: null });
+    expect(prismaMock.forUser).not.toHaveBeenCalled();
   });
 
-  it('keeps the user on the row when only the workspace was deleted mid-call', async () => {
+  it('keeps the user on the row, written for them, when only the workspace was deleted mid-call', async () => {
     const ai = await serviceWith(new FakeAiProvider());
     create.mockRejectedValueOnce(
       Object.assign(new Error('foreign key'), { code: 'P2003' }),
@@ -261,19 +275,78 @@ describe('AiService', () => {
     await ai.embed(context, ['text'], 'query');
 
     expect(rows()[1]).toMatchObject({ userId: 'user-1', workspaceId: null });
+    expect(prismaMock.forUser).toHaveBeenCalledWith(
+      'user-1',
+      expect.any(Function),
+    );
   });
 
-  it('keeps the row unattributed when the other one goes between the check and the retry', async () => {
+  it('keeps the user on the row, without the workspace, when they left the club mid-call', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    create.mockRejectedValueOnce(
+      new Error(
+        'new row violates row-level security policy for table "ai_run"',
+      ),
+    );
+
+    await ai.embed(context, ['text'], 'query');
+
+    expect(rows()[1]).toMatchObject({ userId: 'user-1', workspaceId: null });
+    expect(prismaMock.forUser).toHaveBeenCalledWith(
+      'user-1',
+      expect.any(Function),
+    );
+  });
+
+  it('keeps the row unattributed when the user goes between the check and the retry', async () => {
     const ai = await serviceWith(new FakeAiProvider());
     const fkError = () =>
       Object.assign(new Error('foreign key'), { code: 'P2003' });
     create.mockRejectedValueOnce(fkError()).mockRejectedValueOnce(fkError());
-    userFound.mockResolvedValueOnce(null);
+    workspaceFound.mockResolvedValueOnce(null);
 
     await ai.embed(context, ['text'], 'query');
 
     expect(rows()).toHaveLength(3);
     expect(rows()[2]).toMatchObject({ userId: null, workspaceId: null });
+  });
+
+  it('writes a club call in the scope of the workspace and the user', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    await ai.embed(context, ['text'], 'query');
+    expect(prismaMock.forWorkspace).toHaveBeenCalledWith(
+      'workspace-1',
+      'user-1',
+      expect.any(Function),
+    );
+  });
+
+  it('writes a call outside a workspace for its user, and a system call as it is', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    await ai.embed({ ...context, workspaceId: null }, ['text'], 'query');
+    expect(prismaMock.forUser).toHaveBeenCalledTimes(1);
+
+    await ai.embed(
+      { ...context, workspaceId: null, userId: null },
+      ['text'],
+      'query',
+    );
+    expect(prismaMock.forUser).toHaveBeenCalledTimes(1);
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('refuses a call in a workspace with no user, before anything else', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    const noUser = { ...context, userId: null };
+    const message =
+      'An AI call inside a workspace needs the user it acts for (task-26).';
+
+    await expect(ai.embed(noUser, ['text'], 'query')).rejects.toThrow(message);
+    await expect(collect(ai.streamChat(noUser, request))).rejects.toThrow(
+      message,
+    );
+    expect(workspaceLimit).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('returns the answer even when the ai_run write fails', async () => {
@@ -296,7 +369,7 @@ describe('AiService monthly limit', () => {
         {
           provide: PrismaService,
           useValue: {
-            aiRun: { create, count },
+            ...scopedPrisma({ create, count }),
             workspace: {
               findUnique: jest
                 .fn()

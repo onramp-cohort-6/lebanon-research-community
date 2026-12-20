@@ -62,18 +62,21 @@ export class ClubSessionsService {
   /**
    * The caller's upcoming sessions in every club and lab they belong to. A
    * cross-workspace read by their own userId, like "my workspaces"
-   * (AGENTS.md), so it does not go through forWorkspace.
+   * (AGENTS.md), so it does not go through forWorkspace. It runs in forUser:
+   * row-level security shows a session only to its club's members (task-26).
    */
   async mine(userId: string): Promise<ClubSessionListResponse> {
-    const rows = await this.prisma.clubSession.findMany({
-      where: {
-        startsAt: { gte: upcomingSince(new Date()) },
-        workspace: { memberships: { some: { userId } } },
-      },
-      select: sessionSelect,
-      orderBy: soonestFirst,
-      take: MAX_SESSIONS,
-    });
+    const rows = await this.prisma.forUser(userId, (tx) =>
+      tx.clubSession.findMany({
+        where: {
+          startsAt: { gte: upcomingSince(new Date()) },
+          workspace: { memberships: { some: { userId } } },
+        },
+        select: sessionSelect,
+        orderBy: soonestFirst,
+        take: MAX_SESSIONS,
+      }),
+    );
     return { sessions: rows.map(toResponse) };
   }
 

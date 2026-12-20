@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../src/database/prisma.service';
+import { ownerPrisma } from './owner-prisma';
 
 // The database rules on workspace and membership (task-3), checked against the
 // real Postgres: needs `npm run services:init` and the migrations applied.
@@ -81,6 +82,7 @@ describe('Workspace and membership rules (database)', () => {
       where: { organizationId: { in: ids.orgs } },
     });
     await prisma.organization.deleteMany({ where: { id: { in: ids.orgs } } });
+    await ownerPrisma().$disconnect();
     await prisma.$disconnect();
   });
 
@@ -210,11 +212,11 @@ describe('Workspace and membership rules (database)', () => {
     it('allows one membership per user and workspace', async () => {
       const workspace = await club();
       const member = await user('member');
-      await prisma.membership.create({
+      await ownerPrisma().membership.create({
         data: { workspaceId: workspace.id, userId: member },
       });
       await expect(
-        prisma.membership.create({
+        ownerPrisma().membership.create({
           data: { workspaceId: workspace.id, userId: member, role: 'ADMIN' },
         }),
       ).rejects.toThrow(/membership_pkey|Unique constraint/i);
@@ -223,12 +225,13 @@ describe('Workspace and membership rules (database)', () => {
     it('defaults to MEMBER and refuses a role outside the list', async () => {
       const workspace = await club();
       const member = await user('role');
-      const created = await prisma.membership.create({
+      const created = await ownerPrisma().membership.create({
         data: { workspaceId: workspace.id, userId: member },
       });
       expect(created.role).toBe('MEMBER');
       await expect(
-        prisma.$executeRaw`UPDATE membership SET role = 'OWNER' WHERE user_id = ${member}::uuid`,
+        ownerPrisma()
+          .$executeRaw`UPDATE membership SET role = 'OWNER' WHERE user_id = ${member}::uuid`,
       ).rejects.toThrow(/invalid input value for enum membership_role/);
     });
   });
@@ -237,14 +240,14 @@ describe('Workspace and membership rules (database)', () => {
     it('an account deletes its memberships; the clubs it founded stay', async () => {
       const founder = await user('leaving');
       const founded = await club({ founderId: founder });
-      await prisma.membership.create({
+      await ownerPrisma().membership.create({
         data: { workspaceId: founded.id, userId: founder, role: 'ADMIN' },
       });
 
       await prisma.user.delete({ where: { id: founder } });
 
       expect(
-        await prisma.membership.count({ where: { userId: founder } }),
+        await ownerPrisma().membership.count({ where: { userId: founder } }),
       ).toBe(0);
       const kept = await prisma.workspace.findUnique({
         where: { id: founded.id },
@@ -255,14 +258,16 @@ describe('Workspace and membership rules (database)', () => {
     it('a workspace deletes its memberships', async () => {
       const workspace = await club();
       const member = await user('gone-with-club');
-      await prisma.membership.create({
+      await ownerPrisma().membership.create({
         data: { workspaceId: workspace.id, userId: member },
       });
 
       await prisma.workspace.delete({ where: { id: workspace.id } });
 
       expect(
-        await prisma.membership.count({ where: { workspaceId: workspace.id } }),
+        await ownerPrisma().membership.count({
+          where: { workspaceId: workspace.id },
+        }),
       ).toBe(0);
     });
 

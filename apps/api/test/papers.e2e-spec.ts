@@ -11,7 +11,8 @@ import type {
 } from '@repo/contracts';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
-import { PrismaService } from '../src/database/prisma.service';
+import type { PrismaClient } from '@repo/db';
+import { ownerPrisma } from './owner-prisma';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { PAPER_INDEX_QUEUE } from '../src/papers/papers.constants';
@@ -21,7 +22,9 @@ import type { PaperIndexJob } from '../src/papers/papers.service';
 // the fake (NODE_ENV=test): no call reaches Crossref or arXiv.
 describe('Club library (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  // Fixtures write as the owner: the app under test is bound by row-level
+  // security as cedar_app (task-26, test/owner-prisma.ts)
+  let prisma: PrismaClient;
   const run = randomUUID().slice(0, 8);
   const ids: Record<string, string> = {};
   const cookies: Record<string, string> = {};
@@ -109,7 +112,7 @@ describe('Club library (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = ownerPrisma();
 
     // mona moderates A, mira is a plain member of A, bilal runs B
     for (const label of ['mona', 'mira', 'bilal']) await person(label);
@@ -132,6 +135,7 @@ describe('Club library (e2e)', () => {
     await prisma.user.deleteMany({
       where: { id: { in: [ids.mona!, ids.mira!, ids.bilal!] } },
     });
+    await prisma.$disconnect();
     await app.close();
   });
 

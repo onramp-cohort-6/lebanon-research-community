@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../src/database/prisma.service';
+import { ownerPrisma } from './owner-prisma';
 
 // forWorkspace against the real Postgres (task-4): the filter holds inside the
 // interactive transaction, and app.workspace_id lives only as long as it.
@@ -44,7 +45,7 @@ describe('forWorkspace (database)', () => {
     bob = await user('bob');
     clubA = await club(1);
     clubB = await club(2);
-    await prisma.membership.createMany({
+    await ownerPrisma().membership.createMany({
       data: [
         { workspaceId: clubA, userId: alice, role: 'ADMIN' },
         { workspaceId: clubB, userId: alice },
@@ -58,6 +59,7 @@ describe('forWorkspace (database)', () => {
       where: { slug: { startsWith: `test-${run}-` } },
     });
     await prisma.user.deleteMany({ where: { id: { in: [alice, bob] } } });
+    await ownerPrisma().$disconnect();
     await prisma.$disconnect();
   });
 
@@ -89,7 +91,7 @@ describe('forWorkspace (database)', () => {
       }),
     );
     expect(result.count).toBe(0);
-    const bobInB = await prisma.membership.findUniqueOrThrow({
+    const bobInB = await ownerPrisma().membership.findUniqueOrThrow({
       where: { workspaceId_userId: { workspaceId: clubB, userId: bob } },
     });
     expect(bobInB.role).toBe('MEMBER');
@@ -107,7 +109,7 @@ describe('forWorkspace (database)', () => {
       }),
     );
     expect(row).toEqual({ workspaceId: clubA, userId: bob });
-    await prisma.membership.delete({
+    await ownerPrisma().membership.delete({
       where: { workspaceId_userId: { workspaceId: clubA, userId: bob } },
     });
   });
@@ -121,7 +123,9 @@ describe('forWorkspace (database)', () => {
         }),
       ),
     ).rejects.toThrow(/is not scoped/);
-    const kept = await prisma.membership.count({ where: { userId: alice } });
+    const kept = await ownerPrisma().membership.count({
+      where: { userId: alice },
+    });
     expect(kept).toBe(2);
   });
 
@@ -140,7 +144,7 @@ describe('forWorkspace (database)', () => {
         }),
       ),
     ).rejects.toThrow(/is not scoped/);
-    const bobInB = await prisma.membership.findUnique({
+    const bobInB = await ownerPrisma().membership.findUnique({
       where: { workspaceId_userId: { workspaceId: clubB, userId: bob } },
     });
     expect(bobInB).not.toBeNull();

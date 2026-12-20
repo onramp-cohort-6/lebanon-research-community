@@ -9,7 +9,8 @@ import type {
 } from '@repo/contracts';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
-import { PrismaService } from '../src/database/prisma.service';
+import type { PrismaClient } from '@repo/db';
+import { ownerPrisma } from './owner-prisma';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 
@@ -21,7 +22,9 @@ const inHours = (hours: number) =>
 // and edit, what the lists show, and that one club never sees another's.
 describe('Club sessions (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  // Fixtures write as the owner: the app under test is bound by row-level
+  // security as cedar_app (task-26, test/owner-prisma.ts)
+  let prisma: PrismaClient;
   const run = Date.now().toString(36);
   const ids: Record<string, string> = {};
   const cookies: Record<string, string> = {};
@@ -99,7 +102,7 @@ describe('Club sessions (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = ownerPrisma();
 
     // admin, mod and member are in club A, outsider runs B, member is in both
     for (const label of ['admin', 'mod', 'member', 'outsider'])
@@ -128,6 +131,7 @@ describe('Club sessions (e2e)', () => {
     await prisma.user.deleteMany({
       where: { email: { endsWith: `-${run}@sessions-test.example` } },
     });
+    await prisma.$disconnect();
     await app.close();
   });
 
