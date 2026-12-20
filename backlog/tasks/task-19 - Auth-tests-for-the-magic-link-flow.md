@@ -1,11 +1,11 @@
 ---
 id: TASK-19
 title: Auth tests for the magic-link flow
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:53Z'
-updated_date: '2026-12-19T13:06:19Z'
+updated_date: '2026-12-20T11:33:37Z'
 labels:
   - testing
 milestone: m-1
