@@ -133,7 +133,12 @@ export class StorageService implements OnModuleInit {
   /** A URL the browser reads the file from, served with the stored type. */
   presignDownload(
     key: string,
-    opts: { contentType: string; fileName: string; expiresIn: number },
+    opts: {
+      contentType: string;
+      fileName: string;
+      expiresIn: number;
+      cacheControl: string;
+    },
   ) {
     // Quotes and non-ASCII characters are not safe in the header's plain form
     const ascii = opts.fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
@@ -144,7 +149,7 @@ export class StorageService implements OnModuleInit {
         Key: key,
         ResponseContentType: opts.contentType,
         ResponseContentDisposition: `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(opts.fileName)}`,
-        ResponseCacheControl: 'private, max-age=3600',
+        ResponseCacheControl: opts.cacheControl,
       }),
       { expiresIn: opts.expiresIn },
     );

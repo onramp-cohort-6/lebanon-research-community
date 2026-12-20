@@ -36,7 +36,7 @@ function Library({
     <div className="space-y-4">
       {canAdd && (
         <div className="flex justify-end">
-          <AddPaperDialog onAdd={addPaper} />
+          <AddPaperDialog workspaceId={workspaceId} onAdd={addPaper} />
         </div>
       )}
       {papers?.length ? (
