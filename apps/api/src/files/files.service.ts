@@ -14,6 +14,7 @@ import {
   type UploadCreateResponse,
 } from '@repo/contracts';
 import type { StoredFile } from '@repo/db';
+import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { sniffContentType } from '../storage/sniff-content-type';
@@ -84,17 +85,21 @@ export class FilesService {
     );
 
     const objectKey = `${KEY_PREFIX[body.purpose]}/${randomUUID()}${EXTENSION[body.contentType]}`;
-    const file = await this.prisma.storedFile.create({
-      data: {
-        ownerId,
-        purpose: body.purpose,
-        objectKey,
-        contentType: body.contentType,
-        sizeBytes: body.sizeBytes,
-        originalName: cleanFileName(body.fileName),
-        workspaceId: body.workspaceId ?? null, // set only for PAPER_PDF (contract)
-      },
-    });
+    // stored_file is under row-level security (task-26): a file is written
+    // and read by its owner in forUser, so the policy can tie it to them
+    const file = await this.prisma.forUser(ownerId, (tx) =>
+      tx.storedFile.create({
+        data: {
+          ownerId,
+          purpose: body.purpose,
+          objectKey,
+          contentType: body.contentType,
+          sizeBytes: body.sizeBytes,
+          originalName: cleanFileName(body.fileName),
+          workspaceId: body.workspaceId ?? null, // set only for PAPER_PDF (contract)
+        },
+      }),
+    );
 
     const { url, headers } = await this.storage.presignUpload(
       objectKey,
@@ -118,9 +123,11 @@ export class FilesService {
    * bytes). A file that fails is deleted. Calling it again is harmless.
    */
   async complete(ownerId: string, fileId: string): Promise<FileResponse> {
-    const file = await this.prisma.storedFile.findFirst({
-      where: { id: fileId, ownerId },
-    });
+    // Two short forUser calls: the storage checks between them are not
+    // database work, so no transaction is held across them
+    const file = await this.prisma.forUser(ownerId, (tx) =>
+      tx.storedFile.findFirst({ where: { id: fileId, ownerId } }),
+    );
     if (!file) throw new NotFoundException('File not found');
     if (file.status === 'READY') return toFileResponse(file);
 
@@ -143,10 +150,12 @@ export class FilesService {
       );
     }
 
-    const ready = await this.prisma.storedFile.update({
-      where: { id: file.id },
-      data: { status: 'READY', uploadedAt: new Date() },
-    });
+    const ready = await this.prisma.forUser(ownerId, (tx) =>
+      tx.storedFile.update({
+        where: { id: file.id },
+        data: { status: 'READY', uploadedAt: new Date() },
+      }),
+    );
     return toFileResponse(ready);
   }
 
@@ -160,9 +169,12 @@ export class FilesService {
     viewerId: string,
     fileId: string,
   ): Promise<{ url: string; cacheControl: string }> {
-    const file = await this.prisma.storedFile.findFirst({
-      where: { id: fileId, status: 'READY' },
-    });
+    // In forUser: row-level security shows a paper PDF only to its
+    // workspace's members (and its uploader), so the check below is the
+    // first lock and the database the second
+    const file = await this.prisma.forUser(viewerId, (tx) =>
+      tx.storedFile.findFirst({ where: { id: fileId, status: 'READY' } }),
+    );
     // A paper PDF opens only for its workspace's members, its uploader
     // included only while a member (ARCHITECTURE.md, Dec 18, task-17)
     const visible =
@@ -218,9 +230,11 @@ export class FilesService {
 
   /** A READY file of this owner and purpose, for attaching it somewhere. */
   async requireReady(ownerId: string, fileId: string, purpose: FilePurpose) {
-    const file = await this.prisma.storedFile.findFirst({
-      where: { id: fileId, ownerId, purpose, status: 'READY' },
-    });
+    const file = await this.prisma.forUser(ownerId, (tx) =>
+      tx.storedFile.findFirst({
+        where: { id: fileId, ownerId, purpose, status: 'READY' },
+      }),
+    );
     if (!file) {
       throw new BadRequestException('Upload the file first, then use it here.');
     }
@@ -230,10 +244,25 @@ export class FilesService {
   /**
    * Deletes the object, then the row. If the object delete fails the row
    * stays, so the cleanup job retries instead of leaving an orphan object.
+   * The row is deleted by its owner (forUser), or, given a scope, by a member
+   * of the club it belongs to (a draft's PDF removed with its paper): the
+   * two cases row-level security allows (task-26).
    */
-  async remove(file: Pick<StoredFile, 'id' | 'objectKey'>): Promise<void> {
+  async remove(
+    file: Pick<StoredFile, 'id' | 'objectKey' | 'ownerId'>,
+    scope?: WorkspaceScope,
+  ): Promise<void> {
     await this.storage.delete(file.objectKey);
-    await this.prisma.storedFile.deleteMany({ where: { id: file.id } });
+    const where = { where: { id: file.id } };
+    if (scope) {
+      await this.prisma.forWorkspace(scope.workspaceId, scope.userId, (tx) =>
+        tx.storedFile.deleteMany(where),
+      );
+    } else {
+      await this.prisma.forUser(file.ownerId, (tx) =>
+        tx.storedFile.deleteMany(where),
+      );
+    }
   }
 
   /**
@@ -242,21 +271,13 @@ export class FilesService {
    */
   async cleanupAbandoned(batchSize = 200): Promise<number> {
     const cutoff = new Date(Date.now() - ABANDONED_AFTER_MS);
-    const files = await this.prisma.storedFile.findMany({
-      where: {
-        OR: [
-          { status: 'PENDING', createdAt: { lt: cutoff } },
-          {
-            status: 'READY',
-            purpose: 'AVATAR',
-            uploadedAt: { lt: cutoff },
-            avatarOf: null,
-          },
-        ],
-      },
-      select: { id: true, objectKey: true },
-      take: batchSize,
-    });
+    // A system job across every user and club: row-level security would hide
+    // these rows, so a SECURITY DEFINER function lists them (id, key and
+    // owner only), and each is then removed by its owner (task-26)
+    const files = await this.prisma.$queryRaw<
+      { id: string; objectKey: string; ownerId: string }[]
+    >`SELECT id::text AS id, object_key AS "objectKey", owner_id::text AS "ownerId"
+      FROM app.abandoned_files(${cutoff}::timestamptz, ${batchSize}::int)`;
 
     let removed = 0;
     for (const file of files) {

@@ -220,7 +220,7 @@ export class PapersService {
           row.paperId === null && row.pdfFileId
             ? await tx.storedFile.findFirst({
                 where: { id: row.pdfFileId },
-                select: { id: true, objectKey: true },
+                select: { id: true, objectKey: true, ownerId: true },
               })
             : null;
         await tx.workspacePaper.deleteMany({ where: { id: row.id } });
@@ -231,7 +231,7 @@ export class PapersService {
       `removed paper ${workspacePaperId} from workspace ${scope.workspaceId}`,
     );
     // Storage is not database work, so it runs after the transaction
-    if (pdf) await this.files.remove(pdf);
+    if (pdf) await this.files.remove(pdf, scope);
   }
 
   /**

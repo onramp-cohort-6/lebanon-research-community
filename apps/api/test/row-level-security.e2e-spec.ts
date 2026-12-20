@@ -387,6 +387,247 @@ describe('Row-level security (database)', () => {
     });
   });
 
+  describe('the club tables (join_request, workspace_paper, club_session, club_rating, stored_file)', () => {
+    const owner = () => ownerPrisma();
+    let paperId: string;
+    let pdfA: string; // a paper PDF of club A, uploaded by its admin
+    let avatar: string; // the outsider's avatar
+    let ownFile: string; // a file of the outsider with no workspace
+
+    beforeAll(async () => {
+      paperId = (
+        await owner().paper.create({
+          data: { doi: `10.5555/rls-${run}`, title: label('paper') },
+        })
+      ).id;
+      await owner().workspacePaper.createMany({
+        data: [
+          { workspaceId: clubA, paperId },
+          { workspaceId: clubB, paperId },
+        ],
+      });
+      const soon = new Date(Date.now() + 86_400_000);
+      await owner().clubSession.createMany({
+        data: [
+          {
+            workspaceId: clubA,
+            title: label('session-A'),
+            startsAt: soon,
+            location: 'Room 1',
+          },
+          {
+            workspaceId: clubB,
+            title: label('session-B'),
+            startsAt: soon,
+            location: 'Room 1',
+          },
+        ],
+      });
+      await owner().clubRating.createMany({
+        data: [
+          { workspaceId: clubA, userId: member, stars: 4 },
+          { workspaceId: clubA, userId: admin, stars: 2 },
+        ],
+      });
+      await owner().joinRequest.create({
+        data: { workspaceId: clubA, userId: outsider, status: 'PENDING' },
+      });
+      const file = (
+        ownerId: string,
+        purpose: string,
+        workspaceId: string | null,
+      ) =>
+        owner().storedFile.create({
+          data: {
+            ownerId,
+            purpose,
+            workspaceId,
+            status: 'READY',
+            uploadedAt: new Date(),
+            objectKey: `rls/${run}/${randomUUID()}`,
+            contentType: purpose === 'AVATAR' ? 'image/png' : 'application/pdf',
+            sizeBytes: 1,
+            originalName: label(purpose),
+          },
+        });
+      pdfA = (await file(admin, 'PAPER_PDF', clubA)).id;
+      avatar = (await file(outsider, 'AVATAR', null)).id;
+      ownFile = (await file(outsider, 'POST_ATTACHMENT', null)).id;
+    });
+
+    afterAll(async () => {
+      // Club rows go with the clubs (outer afterAll); the catalog paper and
+      // the files are deleted here
+      await owner().storedFile.deleteMany({
+        where: { id: { in: [pdfA, avatar, ownFile] } },
+      });
+      await owner().workspacePaper.deleteMany({ where: { paperId } });
+      await owner().paper.deleteMany({ where: { id: paperId } });
+    });
+
+    const counts = (workspaceId: string | null, userId: string | null) =>
+      scoped(workspaceId, userId, async (tx) => ({
+        papers: await tx.workspacePaper.count({ where: { paperId } }),
+        sessions: await tx.clubSession.count({
+          where: { title: { startsWith: label('session') } },
+        }),
+        ratings: await tx.clubRating.count({
+          where: { workspaceId: { in: [clubA, clubB] } },
+        }),
+        requests: await tx.joinRequest.count({
+          where: { workspaceId: { in: [clubA, clubB] } },
+        }),
+      }));
+
+    it('shows none of their club rows with no scope', async () => {
+      expect(await counts(null, null)).toEqual({
+        papers: 0,
+        sessions: 0,
+        ratings: 0,
+        requests: 0,
+      });
+    });
+
+    it("shows a member only their club's papers and sessions, and only their own rating", async () => {
+      expect(await counts(clubA, member)).toEqual({
+        papers: 1,
+        sessions: 1,
+        ratings: 1,
+        requests: 0,
+      });
+    });
+
+    it('shows nothing of a club to someone who is not a member, except their own join request', async () => {
+      expect(await counts(clubA, outsider)).toEqual({
+        papers: 0,
+        sessions: 0,
+        ratings: 0,
+        requests: 1,
+      });
+    });
+
+    it('shows an ADMIN the join requests, and a MEMBER none of them', async () => {
+      expect((await counts(clubA, admin)).requests).toBe(1);
+      expect((await counts(clubA, member)).requests).toBe(0);
+    });
+
+    it("refuses writes to another club's tables", async () => {
+      await expect(
+        scoped(clubA, member, (tx) =>
+          tx.clubSession.createMany({
+            data: [
+              {
+                workspaceId: clubB,
+                title: label('x'),
+                startsAt: new Date(Date.now() + 86_400_000),
+                location: 'Room 1',
+              },
+            ],
+          }),
+        ),
+      ).rejects.toThrow(REFUSED);
+      await expect(
+        scoped(clubA, member, (tx) =>
+          tx.workspacePaper.createMany({
+            data: [{ workspaceId: clubB, paperId }],
+          }),
+        ),
+      ).rejects.toThrow(REFUSED);
+      await expect(
+        scoped(clubA, member, (tx) =>
+          tx.clubRating.createMany({
+            data: [{ workspaceId: clubB, userId: member, stars: 5 }],
+          }),
+        ),
+      ).rejects.toThrow(REFUSED);
+    });
+
+    it("refuses a rating or a join request written in someone else's name", async () => {
+      await expect(
+        scoped(clubA, admin, (tx) =>
+          tx.clubRating.updateMany({
+            where: { workspaceId: clubA, userId: member },
+            data: { stars: 1 },
+          }),
+        ),
+      ).resolves.toEqual({ count: 0 });
+      await expect(
+        scoped(clubA, member, (tx) =>
+          tx.joinRequest.createMany({
+            data: [{ workspaceId: clubA, userId: admin, status: 'PENDING' }],
+          }),
+        ),
+      ).rejects.toThrow(REFUSED);
+    });
+
+    it("lists a user's sessions across their clubs in forUser (GET /me/sessions)", async () => {
+      const titles = (userId: string) =>
+        prisma.forUser(userId, async (tx) =>
+          (
+            await tx.clubSession.findMany({
+              where: { title: { startsWith: label('session') } },
+              select: { title: true },
+            })
+          ).map((row) => row.title),
+        );
+      expect(await titles(member)).toEqual([label('session-A')]);
+      expect(await titles(outsider)).toEqual([]);
+    });
+
+    it("shows a club's paper PDF to its members and its uploader only, by id", async () => {
+      const sees = (userId: string | null, id: string) =>
+        scoped(null, userId, async (tx) =>
+          Boolean(await tx.storedFile.findFirst({ where: { id } })),
+        );
+      expect(await sees(member, pdfA)).toBe(true);
+      expect(await sees(admin, pdfA)).toBe(true);
+      expect(await sees(outsider, pdfA)).toBe(false);
+      expect(await sees(null, pdfA)).toBe(false);
+    });
+
+    it('shows an avatar to anyone, and a file with no workspace to its owner only', async () => {
+      const sees = (userId: string | null, id: string) =>
+        scoped(null, userId, async (tx) =>
+          Boolean(await tx.storedFile.findFirst({ where: { id } })),
+        );
+      expect(await sees(null, avatar)).toBe(true);
+      expect(await sees(member, ownFile)).toBe(false);
+      expect(await sees(outsider, ownFile)).toBe(true);
+    });
+
+    it("refuses a file uploaded into a club the owner is not in, or in someone else's name", async () => {
+      const upload = (ownerId: string, workspaceId: string | null) => ({
+        ownerId,
+        purpose: 'PAPER_PDF',
+        workspaceId,
+        objectKey: `rls/${run}/${randomUUID()}`,
+        contentType: 'application/pdf',
+        sizeBytes: 1,
+        originalName: label('refused'),
+      });
+      await expect(
+        prisma.forUser(outsider, (tx) =>
+          tx.storedFile.createMany({ data: [upload(outsider, clubA)] }),
+        ),
+      ).rejects.toThrow(REFUSED);
+      await expect(
+        prisma.forUser(member, (tx) =>
+          tx.storedFile.createMany({ data: [upload(admin, clubA)] }),
+        ),
+      ).rejects.toThrow(REFUSED);
+    });
+
+    it('gives the system jobs totals and file lists through their functions only', async () => {
+      const [totals] = await prisma.$queryRaw<
+        { rating_count: number; rating_sum: number }[]
+      >`SELECT rating_count, rating_sum FROM app.club_rating_totals(ARRAY[${clubA}::uuid])`;
+      expect(totals).toEqual({ rating_count: 2, rating_sum: 6 });
+      await expect(
+        prisma.$queryRaw`SELECT * FROM app.abandoned_files(now(), 1)`,
+      ).resolves.toBeInstanceOf(Array);
+    });
+  });
+
   it('has forced RLS and a policy on every table with a workspace_id column', async () => {
     const tables = await prisma.$queryRaw<
       {

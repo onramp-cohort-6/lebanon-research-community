@@ -13,8 +13,9 @@ export class RankingService {
    * touching them), and gives a club with no ratings C.
    *
    * This is a cross-workspace job, not a request, so it runs outside
-   * forWorkspace on purpose. When row-level security arrives (task-26) it
-   * will call a SECURITY DEFINER function instead.
+   * forWorkspace on purpose. Row-level security (task-26) keeps each rating
+   * to its author, so the totals come from app.club_rating_totals(), a
+   * SECURITY DEFINER function that returns per-club sums and counts only.
    */
   async recompute(): Promise<{ clubs: number; platformAverage: number }> {
     const [row] = await this.prisma.$transaction(async (tx) => {
@@ -31,19 +32,16 @@ export class RankingService {
       return tx.$queryRaw<{ clubs: number; c: number }[]>`
       WITH counted AS (
         SELECT
-          w.id,
-          COUNT(r.user_id)::int AS rating_count,
-          COALESCE(SUM(r.stars), 0)::int AS rating_sum,
-          COUNT(r.clarity)::int AS clarity_count,
-          COALESCE(SUM(r.clarity), 0)::int AS clarity_sum,
-          COUNT(r.activity)::int AS activity_count,
-          COALESCE(SUM(r.activity), 0)::int AS activity_sum,
-          COUNT(r.mentorship)::int AS mentorship_count,
-          COALESCE(SUM(r.mentorship), 0)::int AS mentorship_sum
-        FROM "public"."workspace" w
-        LEFT JOIN "public"."club_rating" r ON r.workspace_id = w.id
-        WHERE w.id = ANY(${ids}::uuid[])
-        GROUP BY w.id
+          t.workspace_id AS id,
+          t.rating_count,
+          t.rating_sum,
+          t.clarity_count,
+          t.clarity_sum,
+          t.activity_count,
+          t.activity_sum,
+          t.mentorship_count,
+          t.mentorship_sum
+        FROM app.club_rating_totals(${ids}::uuid[]) t
       ),
       platform AS (
         SELECT COALESCE(SUM(rating_sum)::float8 / NULLIF(SUM(rating_count), 0), 0) AS c
