@@ -10,7 +10,7 @@ import type {
   ClubRatingCreateRequest,
   JoinRequestCreateRequest,
 } from '@repo/contracts';
-import { apiPost, apiPut, type ApiError } from '@/lib/api';
+import { apiDelete, apiPost, apiPut, type ApiError } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
 export function useClubs(filters: ClubListRequest = {}) {
@@ -64,6 +64,13 @@ export function useClub(slug: string) {
     [slug, mutate, refreshLists],
   );
 
+  const cancelJoin = useCallback(async () => {
+    const updated = await apiDelete<ClubDetailResponse>(`/clubs/${slug}/join`);
+    await mutate(updated, { revalidate: false });
+    refreshLists();
+    return updated;
+  }, [slug, mutate, refreshLists]);
+
   const rate = useCallback(
     async (body: ClubRatingCreateRequest) => {
       const updated = await apiPut<ClubDetailResponse>(
@@ -77,5 +84,5 @@ export function useClub(slug: string) {
     [slug, mutate, refreshLists],
   );
 
-  return { club: data, error, isLoading, join, rate };
+  return { club: data, error, isLoading, join, cancelJoin, rate };
 }
