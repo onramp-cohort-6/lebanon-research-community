@@ -182,6 +182,29 @@ describe('PaperIndexService.index', () => {
     expect(t.writes()[1]).toMatchObject({ indexSource: 'ARXIV_PDF' });
   });
 
+  it('fails at once for an arXiv ID arXiv does not have, with no retries', async () => {
+    const t = setup(doiRow({ doi: null, arxivId: '0000.12345' }));
+
+    const result = t.service.index(job);
+
+    await expect(result).rejects.toThrow(UnrecoverableError);
+    await expect(result).rejects.toThrow(
+      'arXiv has no paper with the ID 0000.12345, so there is no PDF to index.',
+    );
+  });
+
+  it('lets arXiv being down be retried', async () => {
+    const t = setup(doiRow({ doi: null, arxivId: '2401.00001' }));
+    t.arxivPdf.mockRejectedValue(
+      new Error('arXiv did not send the PDF (HTTP 503).'),
+    );
+
+    const error = await t.service.index(job).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(UnrecoverableError);
+  });
+
   it("gives a draft its PDF's title when it has none", async () => {
     const t = setup({
       id: 'wp-1',
