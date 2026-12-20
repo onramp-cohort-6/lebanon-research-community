@@ -45,6 +45,17 @@ describe('paper lookup parsers', () => {
     });
   });
 
+  it('keeps escaped < and > in an arXiv abstract', () => {
+    const atom = `<feed><entry>
+      <title>A trial</title>
+      <summary>Significant at p &lt; 0.05 and n &gt; 100.</summary>
+      <published>2020-01-01T00:00:00Z</published>
+    </entry></feed>`;
+    expect(parseArxiv(atom)?.abstract).toBe(
+      'Significant at p < 0.05 and n > 100.',
+    );
+  });
+
   it('treats an arXiv answer with no entry, or an Error entry, as not found', () => {
     expect(parseArxiv('<feed></feed>')).toBeNull();
     expect(
