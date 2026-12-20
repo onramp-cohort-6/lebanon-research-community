@@ -19,7 +19,7 @@ import {
   PAPER_JOBS,
   PAPER_PDF_SOURCE,
 } from '../papers.constants';
-import type { PaperPdfSource } from './paper-pdf-source';
+import { PdfNotFoundError, type PaperPdfSource } from './paper-pdf-source';
 import {
   chunkSections,
   toSections,
@@ -250,7 +250,15 @@ export class PaperIndexService {
     if (!paper) throw permanent('This draft has no PDF to index.');
     const arxivId = this.arxivIdOf(paper);
     if (arxivId) {
-      return this.fromPdf('ARXIV_PDF', await this.pdfSource.arxivPdf(arxivId));
+      let bytes: Uint8Array;
+      try {
+        bytes = await this.pdfSource.arxivPdf(arxivId);
+      } catch (error) {
+        // A paper arXiv does not have fails now; arXiv being down is retried
+        if (error instanceof PdfNotFoundError) throw permanent(error.message);
+        throw error;
+      }
+      return this.fromPdf('ARXIV_PDF', bytes);
     }
     if (!paper.abstract?.trim()) {
       throw permanent(
