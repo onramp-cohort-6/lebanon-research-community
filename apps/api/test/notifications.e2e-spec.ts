@@ -90,6 +90,7 @@ describe('Notifications (e2e)', () => {
 
   let club: ClubDetailResponse;
 
+  // Creates many people and clubs: more than the default 5 s on a busy runner
   beforeAll(async () => {
     if (!mailpit) {
       throw new Error(
@@ -119,7 +120,7 @@ describe('Notifications (e2e)', () => {
     await prisma.membership.create({
       data: { workspaceId: club.id, userId: ids.admin2!, role: 'ADMIN' },
     });
-  });
+  }, 60_000);
 
   afterAll(async () => {
     const users = Object.values(ids);
