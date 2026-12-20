@@ -5,6 +5,7 @@ import { PrismaService } from '../src/database/prisma.service';
 import { ownerPrisma } from './owner-prisma';
 
 const REFUSED = /row-level security/i;
+const NO_PRIVILEGE = /permission denied/i;
 
 // Row-level security (task-26) against the real Postgres, as the restricted
 // cedar_app role the API connects as: docs/row-level-security.md. Fixtures
@@ -729,10 +730,19 @@ describe('Row-level security (database)', () => {
             data,
           }),
         );
-      await expect(change(outsider, { role: 'ADMIN' })).rejects.toThrow(
+      // Nobody may write what was offered, not even together with the answer
+      for (const data of [
+        { role: 'ADMIN' },
+        { role: 'ADMIN', acceptedAt: new Date() },
+        { expiresAt: inAWeek(), acceptedAt: new Date() },
+      ]) {
+        await expect(change(outsider, data)).rejects.toThrow(NO_PRIVILEGE);
+        await expect(change(admin, data)).rejects.toThrow(NO_PRIVILEGE);
+      }
+      await expect(change(outsider, { acceptedAt: null })).rejects.toThrow(
         REFUSED,
       );
-      await expect(change(admin, { role: 'ADMIN' })).resolves.toEqual({
+      await expect(change(admin, { acceptedAt: new Date() })).resolves.toEqual({
         count: 0,
       });
       await expect(

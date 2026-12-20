@@ -88,8 +88,9 @@ export class MailProcessor extends WorkerHost {
 
   /**
    * Reads the invitation as the admin who sent it. It is not found once it was
-   * withdrawn or replaced, or when that person is no longer an admin of the
-   * club: then there is nothing left to send.
+   * withdrawn, replaced, used or expired: then there is nothing left to send.
+   * Nor when that person is no longer an admin of the club, and then the
+   * invitation is still listed as open, so the log says that no email went out.
    */
   private async handleSendInvitation(
     data: SendInvitationJobData,
@@ -100,7 +101,11 @@ export class MailProcessor extends WorkerHost {
       invitedById,
       (tx) =>
         tx.invitation.findFirst({
-          where: { id: invitationId, acceptedAt: null },
+          where: {
+            id: invitationId,
+            acceptedAt: null,
+            expiresAt: { gt: new Date() },
+          },
           select: {
             email: true,
             role: true,
@@ -113,7 +118,9 @@ export class MailProcessor extends WorkerHost {
     );
     const to = invitation?.user?.email ?? invitation?.email;
     if (!invitation || !to) {
-      this.logger.log(`Invitation ${invitationId} is gone, no email sent`);
+      this.logger.warn(
+        `No email sent for invitation ${invitationId} of workspace ${workspaceId}: it is no longer open, or user ${invitedById} is no longer an admin`,
+      );
       return;
     }
 

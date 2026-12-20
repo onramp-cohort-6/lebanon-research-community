@@ -54,7 +54,7 @@ CREATE UNIQUE INDEX invitation_one_open_per_email_key
   ON invitation (workspace_id, email) WHERE accepted_at IS NULL;
 
 -- Row-level security (docs/row-level-security.md, D12). cedar_app already has
--- its grants (ALTER DEFAULT PRIVILEGES).
+-- its grants (ALTER DEFAULT PRIVILEGES); UPDATE is narrowed below.
 ALTER TABLE invitation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE invitation FORCE ROW LEVEL SECURITY;
 
@@ -87,6 +87,10 @@ CREATE POLICY invitation_update ON invitation FOR UPDATE TO cedar_app
     AND accepted_at IS NULL AND expires_at > now())
   WITH CHECK (workspace_id = (SELECT app.workspace_id())
     AND app.is_invitee(user_id, email) AND accepted_at IS NOT NULL);
+-- A policy cannot compare the old row with the new one, so the columns the app
+-- may write are limited too: nobody changes the role or the rest of an offer.
+REVOKE UPDATE ON invitation FROM cedar_app;
+GRANT UPDATE (accepted_at, updated_at) ON invitation TO cedar_app;
 
 -- membership_insert (20261219192016_row_level_security) with one more way in:
 -- yourself, while an invitation to this club is open for you, with its role.
