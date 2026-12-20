@@ -8,6 +8,7 @@ import { PrismaService } from '../src/database/prisma.service';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import type { AchievementResponse } from '@repo/contracts';
+import { ownerPrisma } from './owner-prisma';
 
 // The world the achievement API tests share (task-12): the real app and
 // Postgres (needs `npm run services:init` and the migrations applied), two
@@ -98,7 +99,9 @@ export async function achievementWorld() {
   });
 
   const close = async () => {
-    await prisma.auditLog.deleteMany({ where: { actorId: { in: ids.users } } });
+    await ownerPrisma().auditLog.deleteMany({
+      where: { actorId: { in: ids.users } },
+    });
     await prisma.achievement.deleteMany({
       where: { userId: { in: ids.users } },
     });
@@ -108,6 +111,7 @@ export async function achievementWorld() {
     });
     await prisma.organization.deleteMany({ where: { id: { in: ids.orgs } } });
     await app.close();
+    await ownerPrisma().$disconnect();
   };
 
   return {

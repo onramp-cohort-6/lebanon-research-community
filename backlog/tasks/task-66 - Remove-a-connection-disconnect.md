@@ -1,19 +1,19 @@
 ---
 id: TASK-66
 title: Remove a connection (disconnect)
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-18T09:19:01Z'
-updated_date: '2026-12-19T08:01:40Z'
-field_updated_at:
-  content: '2026-12-19T08:01:40.445Z'
+updated_date: '2026-12-20T11:33:51Z'
 labels:
   - backend
   - frontend
 milestone: m-1
 dependencies: []
 ordinal: 64000
+field_updated_at:
+  content: '2026-12-19T08:01:40.445Z'
 workflow_history:
   - at: '2026-12-19T08:01:40Z'
     checked: {ac: [4], dod: [1, 7]}

@@ -23,6 +23,10 @@ describe('FilesService', () => {
       update: jest.fn(),
       deleteMany: jest.fn(),
     },
+    // Row-level security wrappers (task-26): run the work on this same mock
+    forUser: jest.fn(),
+    forWorkspace: jest.fn(),
+    $queryRaw: jest.fn(),
   };
   const storage = {
     presignUpload: jest.fn(),
@@ -46,6 +50,13 @@ describe('FilesService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.forUser.mockImplementation(
+      (_userId: string, work: (tx: typeof prisma) => unknown) => work(prisma),
+    );
+    prisma.forWorkspace.mockImplementation(
+      (_w: string, _u: string, work: (tx: typeof prisma) => unknown) =>
+        work(prisma),
+    );
     storage.presignUpload.mockResolvedValue({
       url: 'http://s3/upload',
       headers: { 'Content-Type': 'application/pdf' },
@@ -179,6 +190,13 @@ describe('FilesService', () => {
   });
 
   describe('downloadUrl', () => {
+    const presignedCacheControl = () =>
+      (
+        storage.presignDownload.mock.calls[0] as [
+          string,
+          { cacheControl: string },
+        ]
+      )[1].cacheControl;
     const ready = { ...pending, status: 'READY' };
 
     it('lets anyone signed in see an avatar', async () => {
@@ -188,17 +206,29 @@ describe('FilesService', () => {
       });
       storage.presignDownload.mockResolvedValue('http://s3/signed');
 
-      await expect(service.downloadUrl('someone-else', 'file-1')).resolves.toBe(
-        'http://s3/signed',
-      );
+      await expect(
+        service.downloadUrl('someone-else', 'file-1'),
+      ).resolves.toMatchObject({ url: 'http://s3/signed' });
+      expect(presignedCacheControl()).toBe('private, max-age=3600');
+    });
+
+    it('never lets the browser cache a paper PDF', async () => {
+      prisma.storedFile.findFirst.mockResolvedValue(ready);
+      storage.presignDownload.mockResolvedValue('http://s3/signed');
+
+      await expect(service.downloadUrl('user-1', 'file-1')).resolves.toEqual({
+        url: 'http://s3/signed',
+        cacheControl: 'no-store',
+      });
+      expect(presignedCacheControl()).toBe('no-store');
     });
 
     it('keeps a paper PDF with its owner', async () => {
       prisma.storedFile.findFirst.mockResolvedValue(ready);
       storage.presignDownload.mockResolvedValue('http://s3/signed');
 
-      await expect(service.downloadUrl('user-1', 'file-1')).resolves.toBe(
-        'http://s3/signed',
+      await expect(service.downloadUrl('user-1', 'file-1')).resolves.toEqual(
+        expect.objectContaining({ url: 'http://s3/signed' }),
       );
       await expect(
         service.downloadUrl('someone-else', 'file-1'),
@@ -207,9 +237,9 @@ describe('FilesService', () => {
   });
 
   it('cleanup removes each abandoned file and keeps going after a failure', async () => {
-    prisma.storedFile.findMany.mockResolvedValue([
-      { id: 'a', objectKey: 'k/a' },
-      { id: 'b', objectKey: 'k/b' },
+    prisma.$queryRaw.mockResolvedValue([
+      { id: 'a', objectKey: 'k/a', ownerId: 'owner-a' },
+      { id: 'b', objectKey: 'k/b', ownerId: 'owner-b' },
     ]);
     storage.delete.mockRejectedValueOnce(new Error('timeout'));
 
@@ -218,5 +248,10 @@ describe('FilesService', () => {
     expect(prisma.storedFile.deleteMany).toHaveBeenCalledWith({
       where: { id: 'b' },
     });
+    // Each row is removed by its owner, the case row-level security allows
+    expect(prisma.forUser).toHaveBeenCalledWith(
+      'owner-b',
+      expect.any(Function),
+    );
   });
 });

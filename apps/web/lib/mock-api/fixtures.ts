@@ -7,8 +7,6 @@ import type {
   AchievementResponse,
   ClubSessionResponse,
   InstitutionSummary,
-  MemberListResponse,
-  PaperReaderResponse,
   PaperSummaryResponse,
   ResearcherProfileResponse,
   WorkspacePaperResponse,
@@ -522,6 +520,8 @@ export const papers: WorkspacePaperResponse[] = [
     doi: null,
     arxivId: '1706.03762',
     isDraft: false,
+    lookupStatus: 'FOUND',
+    pdfUrl: null,
     index: indexed(64),
     ratingAverage: 4.9,
     noteCount: 12,
@@ -539,6 +539,8 @@ export const papers: WorkspacePaperResponse[] = [
     doi: null,
     arxivId: '2003.00104',
     isDraft: false,
+    lookupStatus: 'FOUND',
+    pdfUrl: null,
     index: {
       status: 'INDEXING',
       indexedChunks: 38,
@@ -567,6 +569,8 @@ export const papers: WorkspacePaperResponse[] = [
     doi: '10.18653/v1/N19-1423',
     arxivId: '1810.04805',
     isDraft: false,
+    lookupStatus: 'FOUND',
+    pdfUrl: null,
     index: indexed(81),
     ratingAverage: 4.6,
     noteCount: 7,
@@ -584,6 +588,8 @@ export const papers: WorkspacePaperResponse[] = [
     doi: null,
     arxivId: '2006.11239',
     isDraft: false,
+    lookupStatus: 'FOUND',
+    pdfUrl: null,
     index: indexed(58),
     ratingAverage: 4.3,
     noteCount: 3,
@@ -601,6 +607,8 @@ export const papers: WorkspacePaperResponse[] = [
     doi: null,
     arxivId: null,
     isDraft: true,
+    lookupStatus: null,
+    pdfUrl: null,
     index: {
       status: 'FAILED',
       indexedChunks: 0,
@@ -623,6 +631,8 @@ export const papers: WorkspacePaperResponse[] = [
     doi: null,
     arxivId: null,
     isDraft: true,
+    lookupStatus: null,
+    pdfUrl: null,
     index: indexed(47),
     ratingAverage: null,
     noteCount: 9,
@@ -631,140 +641,6 @@ export const papers: WorkspacePaperResponse[] = [
     addedAt: '2026-11-20T15:00:00.000Z',
   },
 ];
-
-// Paraphrased reading text for the demo paper (not the original wording)
-export const attentionText: Omit<PaperReaderResponse, 'paper'> = {
-  abstract:
-    'Sequence transduction models were dominated by recurrent and convolutional networks with an encoder and a decoder linked by attention. The authors propose the Transformer, which drops recurrence and convolution entirely and relies only on attention. On two machine-translation benchmarks it reaches better quality while training far faster and in parallel.',
-  sections: [
-    {
-      number: '1',
-      heading: 'Introduction',
-      paragraphs: [
-        {
-          id: 'p1-1',
-          text: 'Recurrent models process tokens one position at a time, so computation within a training example cannot be parallelised. This becomes a bottleneck for long sequences, where memory limits batching across examples.',
-        },
-        {
-          id: 'p1-2',
-          text: 'Attention lets a model relate positions regardless of their distance. The paper asks whether attention alone, without recurrence, is enough to model sequences well.',
-        },
-      ],
-    },
-    {
-      number: '3.1',
-      heading: 'Encoder and decoder stacks',
-      paragraphs: [
-        {
-          id: 'p3-1-1',
-          text: 'The encoder is a stack of six identical layers. Each layer has a multi-head self-attention sub-layer and a position-wise feed-forward sub-layer, each wrapped in a residual connection followed by layer normalisation.',
-        },
-        {
-          id: 'p3-1-2',
-          text: 'The decoder adds a third sub-layer that attends over the encoder output, and masks its own self-attention so a position cannot look at later positions.',
-        },
-      ],
-    },
-    {
-      number: '3.2',
-      heading: 'Attention',
-      paragraphs: [
-        {
-          id: 'p3-2-1',
-          text: 'Scaled dot-product attention compares a query with every key, divides the scores by the square root of the key dimension, applies a softmax and returns a weighted sum of the values. The scaling keeps the softmax from saturating when dimensions are large.',
-        },
-        {
-          id: 'p3-2-2',
-          text: 'Multi-head attention runs several attention functions in parallel on learned projections of the queries, keys and values, then concatenates the results. The base model uses eight heads, which lets it attend to different kinds of relationships at once.',
-        },
-      ],
-    },
-    {
-      number: '3.5',
-      heading: 'Positional encoding',
-      paragraphs: [
-        {
-          id: 'p3-5-1',
-          text: 'Because the model has no recurrence, it needs another way to know token order. Sine and cosine functions of different frequencies are added to the input embeddings so that relative positions can be learned easily.',
-        },
-      ],
-    },
-    {
-      number: '4',
-      heading: 'Why self-attention',
-      paragraphs: [
-        {
-          id: 'p4-1',
-          text: 'A self-attention layer connects all positions with a constant number of sequential operations, while a recurrent layer needs a number proportional to sequence length. Shorter paths between distant positions make long-range dependencies easier to learn.',
-        },
-      ],
-    },
-    {
-      number: '6',
-      heading: 'Results',
-      paragraphs: [
-        {
-          id: 'p6-1',
-          text: 'On English-to-German translation the large model improves on the best previous results, including ensembles, by more than two BLEU points. On English-to-French it sets a new single-model state of the art after 3.5 days of training on eight GPUs.',
-        },
-        {
-          id: 'p6-2',
-          text: 'The model also transfers to English constituency parsing with little task-specific tuning, which suggests the architecture generalises beyond translation.',
-        },
-      ],
-    },
-    {
-      number: '7',
-      heading: 'Conclusion',
-      paragraphs: [
-        {
-          id: 'p7-1',
-          text: 'The authors plan to apply attention-only models to other modalities such as images, audio and video, and to study local, restricted attention for very large inputs.',
-        },
-      ],
-    },
-  ],
-};
-
-export function genericText(
-  paper: WorkspacePaperResponse,
-): Omit<PaperReaderResponse, 'paper'> {
-  return {
-    abstract: `Extracted text for “${paper.title}”. The demo data only includes full text for “Attention Is All You Need”.`,
-    sections: [
-      {
-        number: '1',
-        heading: 'Introduction',
-        paragraphs: [
-          {
-            id: 'g1',
-            text: 'The introduction states the problem, why existing approaches fall short and what this paper contributes.',
-          },
-        ],
-      },
-      {
-        number: '3',
-        heading: 'Method',
-        paragraphs: [
-          {
-            id: 'g3',
-            text: 'The method section describes the model, the training objective and the data used.',
-          },
-        ],
-      },
-      {
-        number: '5',
-        heading: 'Results',
-        paragraphs: [
-          {
-            id: 'g5',
-            text: 'The results compare the method with strong baselines on standard benchmarks.',
-          },
-        ],
-      },
-    ],
-  };
-}
 
 const c = (sectionNumber: string, paragraphId: string) => ({
   sectionNumber,
@@ -930,7 +806,7 @@ export const sessions: ClubSessionResponse[] = [
     id: id(402),
     title: 'Members’ drafts: dialect robustness',
     startsAt: daysFromNow(6, 17),
-    location: 'Online',
+    location: null,
     meetingUrl: 'https://meet.example.com/arabic-nlp',
     host: { id: id(6), name: 'Omar Itani' },
     focusPaper: null,
@@ -950,75 +826,6 @@ export const sessions: ClubSessionResponse[] = [
     workspace: ws(204),
   },
 ];
-
-// ---------------------------------------------------------------- members
-
-const member = (
-  n: number,
-  role: MemberListResponse['members'][number]['role'],
-  joinedAt: string,
-) => {
-  const r = researchers.find((x) => x.id === id(n));
-  if (!r) throw new Error(`fixture researcher ${n} missing`);
-  return {
-    user: { id: r.id, name: r.name, headline: r.headline },
-    role,
-    joinedAt,
-  };
-};
-
-export const members: Record<string, MemberListResponse> = {
-  [id(201)]: {
-    members: [
-      member(1, 'ADMIN', '2023-02-01T00:00:00.000Z'),
-      member(4, 'MODERATOR', '2023-03-11T00:00:00.000Z'),
-      member(6, 'MEMBER', '2024-01-20T00:00:00.000Z'),
-      member(3, 'MEMBER', '2024-05-02T00:00:00.000Z'),
-      member(8, 'MEMBER', '2025-09-14T00:00:00.000Z'),
-    ],
-    joinRequests: [],
-  },
-  [id(202)]: {
-    members: [
-      member(1, 'ADMIN', '2024-06-01T00:00:00.000Z'),
-      member(6, 'MODERATOR', '2024-06-03T00:00:00.000Z'),
-    ],
-    joinRequests: [
-      {
-        id: id(601),
-        user: {
-          id: id(9),
-          name: 'Tarek Hamdan',
-          headline: 'Hydrologist, water resources',
-        },
-        message:
-          'I am starting a project on Arabic water-policy documents and would like to learn the tooling.',
-        verifiedAchievementCount: 0,
-        mutualConnectionCount: 3,
-        createdAt: daysFromNow(-1, 9),
-      },
-      {
-        id: id(602),
-        user: {
-          id: id(7),
-          name: 'Nour Abi Khalil',
-          headline: 'Associate Professor of Materials Science',
-        },
-        message: null,
-        verifiedAchievementCount: 3,
-        mutualConnectionCount: 8,
-        createdAt: daysFromNow(-3, 9),
-      },
-    ],
-  },
-  [id(204)]: {
-    members: [
-      member(1, 'ADMIN', '2022-09-01T00:00:00.000Z'),
-      member(4, 'MEMBER', '2023-09-01T00:00:00.000Z'),
-    ],
-    joinRequests: [],
-  },
-};
 
 // ---------------------------------------------------------------- achievements
 

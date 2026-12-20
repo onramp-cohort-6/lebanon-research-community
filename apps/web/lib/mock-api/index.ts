@@ -1,20 +1,16 @@
 /**
  * In-browser stand-in for API endpoints that are not built yet. Enabled with
  * NEXT_PUBLIC_API_MOCKS=true. It mirrors the rules the real API must enforce
- * (404 for other workspaces, rating blocks, AI rate limit) so the UI states
+ * (404 for other workspaces, AI rate limit) so the UI states
  * can be exercised before the backend lands.
  */
 import {
   aiModeSchema,
   askPaperRequestSchema,
-  joinRequestReviewRequestSchema,
-  paperAddRequestSchema,
   type AskPaperResponse,
   type ConnectionAnswerRequest,
   type ConnectionStateResponse,
-  type PaperReaderResponse,
   type PaperSummaryResponse,
-  type WorkspacePaperResponse,
 } from '@repo/contracts';
 import { ApiError } from '../api';
 import * as db from './fixtures';
@@ -33,7 +29,6 @@ export type Handler = (ctx: {
 
 const AI_QUESTIONS_PER_HOUR = 20;
 let questionsUsed = 3;
-let nextId = 9000;
 
 /** Applies `change` to a fake person, or leaves a real person to the API. */
 function fakeConnection(
@@ -110,16 +105,6 @@ const routes: [string, string, Handler][] = [
 
   [
     'GET',
-    '/me/sessions',
-    () => ({
-      sessions: db.sessions
-        .filter(isMine)
-        .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt))),
-    }),
-  ],
-
-  [
-    'GET',
     '/researchers/:id',
     ({ params }) => {
       // The fake people that fake posts and AI suggestions still link to;
@@ -173,88 +158,6 @@ const routes: [string, string, Handler][] = [
         }
         r.connectionStatus = 'NONE';
       }),
-  ],
-
-  [
-    'POST',
-    '/clubs/:slug/join',
-    () => {
-      throw new ApiError(501, 'Joining a club arrives with task-13.');
-    },
-  ],
-
-  [
-    'PUT',
-    '/clubs/:slug/rating',
-    () => {
-      throw new ApiError(501, 'Rating a club arrives with task-16.');
-    },
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/papers',
-    ({ params }) => {
-      requireMyWorkspace(params.wid ?? '');
-      const list = db.papers.filter((p) => p.workspace.id === params.wid);
-      return { papers: list, total: list.length };
-    },
-  ],
-
-  [
-    'POST',
-    '/workspaces/:wid/papers',
-    ({ params, body }): WorkspacePaperResponse => {
-      const workspace = requireMyWorkspace(params.wid ?? '');
-      if (workspace.role === 'MEMBER')
-        throw new ApiError(403, 'Only moderators and admins can add papers.');
-      const input = parse(paperAddRequestSchema, body);
-      const paper: WorkspacePaperResponse = {
-        id: db.id(nextId++),
-        workspace: {
-          id: workspace.id,
-          slug: workspace.slug,
-          name: workspace.name,
-        },
-        // A real API reads the title from the PDF while indexing
-        title:
-          input.source === 'PDF'
-            ? 'Uploaded PDF (title is read while indexing)'
-            : input.source === 'ARXIV'
-              ? `arXiv:${input.identifier}`
-              : `DOI ${input.identifier}`,
-        authors: [],
-        venue: null,
-        year: null,
-        doi: input.source === 'DOI' ? input.identifier : null,
-        arxivId: input.source === 'ARXIV' ? input.identifier : null,
-        isDraft: false,
-        index: {
-          status: 'QUEUED',
-          indexedChunks: 0,
-          totalChunks: null,
-          failureReason: null,
-        },
-        ratingAverage: null,
-        noteCount: 0,
-        collections: [],
-        addedBy: { id: db.id(0), name: 'You' },
-        addedAt: new Date().toISOString(),
-      };
-      db.papers.unshift(paper);
-      return paper;
-    },
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/papers/:pid/text',
-    ({ params }): PaperReaderResponse => {
-      const paper = findPaper(params.wid ?? '', params.pid ?? '');
-      const text =
-        paper.id === db.id(301) ? db.attentionText : db.genericText(paper);
-      return { paper, ...text };
-    },
   ],
 
   [
@@ -345,40 +248,6 @@ const routes: [string, string, Handler][] = [
         failureReason: null,
       };
       return paper;
-    },
-  ],
-
-  [
-    'PATCH',
-    '/workspaces/:wid/join-requests/:rid',
-    ({ params, body }) => {
-      const workspace = requireMyWorkspace(params.wid ?? '');
-      if (workspace.role !== 'ADMIN')
-        throw new ApiError(403, 'Only admins can review join requests.');
-      const list = db.members[workspace.id];
-      const request = list?.joinRequests.find((r) => r.id === params.rid);
-      if (!list || !request) throw new ApiError(404, 'Join request not found.');
-      const { decision } = parse(joinRequestReviewRequestSchema, body);
-      list.joinRequests = list.joinRequests.filter((r) => r.id !== request.id);
-      if (decision === 'APPROVE') {
-        list.members.push({
-          user: request.user,
-          role: 'MEMBER',
-          joinedAt: new Date().toISOString(),
-        });
-      }
-      return list;
-    },
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/sessions',
-    ({ params }) => {
-      requireMyWorkspace(params.wid ?? '');
-      return {
-        sessions: db.sessions.filter((s) => s.workspace.id === params.wid),
-      };
     },
   ],
 ];
