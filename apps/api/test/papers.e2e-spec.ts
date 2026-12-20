@@ -16,7 +16,7 @@ import { ownerPrisma } from './owner-prisma';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { PAPER_INDEX_QUEUE } from '../src/papers/papers.constants';
-import type { PaperIndexJob } from '../src/papers/papers.service';
+import type { PaperIndexJob } from '../src/papers/indexing/paper-index.service';
 
 // The club library through the real API and Postgres (task-17). Lookups use
 // the fake (NODE_ENV=test): no call reaches Crossref or arXiv.
@@ -187,9 +187,11 @@ describe('Club library (e2e)', () => {
       'delayed',
     ]);
     const job = jobs.find((j) => j.data.workspacePaperId === ids.doiCopyA);
+    // The job acts for the member who added it (task-20)
     expect(job?.data).toEqual({
       workspaceId: ids.A,
       workspacePaperId: ids.doiCopyA,
+      userId: ids.mona,
     });
   });
 

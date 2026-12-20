@@ -1,12 +1,12 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { Job } from 'bullmq';
+import { Job, UnrecoverableError } from 'bullmq';
 import { PAPER_INDEX_QUEUE, PAPER_LOOKUP_QUEUE } from './papers.constants';
 import {
-  PapersService,
+  PaperIndexService,
   type PaperIndexJob,
-  type PaperLookupJob,
-} from './papers.service';
+} from './indexing/paper-index.service';
+import { PapersService, type PaperLookupJob } from './papers.service';
 
 /** Looks up a catalog entry's details from Crossref or arXiv. */
 @Processor(PAPER_LOOKUP_QUEUE)
@@ -32,18 +32,43 @@ export class PaperLookupProcessor extends WorkerHost {
 }
 
 /**
- * Indexes a workspace's copy of a paper for search and AI. A stub until
- * task-20, which extracts, chunks and embeds inside the job's workspace
- * scope; the copy stays QUEUED until then.
+ * Indexes a workspace's copy of a paper for search and AI (task-20): text,
+ * chunks, embeddings, inside the job's workspace. A failure retrying cannot
+ * fix shows on the paper at once; any other is retried, and after the last
+ * try the paper shows it too and the job goes to the dead-letter queue.
  */
 @Processor(PAPER_INDEX_QUEUE)
 export class PaperIndexProcessor extends WorkerHost {
   private readonly logger = new Logger(PaperIndexProcessor.name);
 
-  process(job: Job<PaperIndexJob>): Promise<void> {
-    this.logger.log(
-      `job ${job.id}: indexing of ${job.data.workspacePaperId} in workspace ${job.data.workspaceId} is not built yet (task-20)`,
-    );
-    return Promise.resolve();
+  constructor(private readonly indexing: PaperIndexService) {
+    super();
+  }
+
+  async process(job: Job<PaperIndexJob>): Promise<string> {
+    const started = Date.now();
+    const attempts = job.opts.attempts ?? 1;
+    const attempt = job.attemptsMade + 1;
+    try {
+      const outcome = await this.indexing.index(job.data);
+      this.logger.log(
+        `job ${job.id} paper ${job.data.workspacePaperId}: ${outcome} in ${Date.now() - started} ms (attempt ${attempt} of ${attempts})`,
+      );
+      return outcome;
+    } catch (error) {
+      const final = error instanceof UnrecoverableError;
+      const lastTry = attempt >= attempts;
+      this.logger.warn(
+        `job ${job.id} paper ${job.data.workspacePaperId}: attempt ${attempt} of ${attempts} failed after ${Date.now() - started} ms${final ? ' for good' : lastTry ? ', no tries left' : ', will retry'}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+      );
+      if (final || lastTry) {
+        // Only a reason written for members is shown; anything else is generic
+        const reason = final
+          ? error.message
+          : `Indexing failed after ${attempts} tries. Try again later.`;
+        await this.indexing.fail(job.data, reason, !final);
+      }
+      throw error;
+    }
   }
 }

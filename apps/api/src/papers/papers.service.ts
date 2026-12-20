@@ -26,6 +26,7 @@ import type {
   PaperIdentifier,
   PaperLookup,
 } from './paper-lookup';
+import type { PaperIndexJob } from './indexing/paper-index.service';
 import {
   MAX_TITLE_LENGTH,
   PAPER_INDEX_QUEUE,
@@ -34,10 +35,6 @@ import {
   PAPER_LOOKUP_QUEUE,
 } from './papers.constants';
 
-export interface PaperIndexJob {
-  workspaceId: string; // the job sets the same scope before it touches data (task-20)
-  workspacePaperId: string;
-}
 export interface PaperLookupJob {
   paperId: string; // a public catalog row, no workspace
 }
@@ -74,9 +71,10 @@ function toResponse(row: PaperRow): WorkspacePaperResponse {
     pdfUrl: row.pdfFileId ? fileContentPath(row.pdfFileId) : null,
     index: {
       status: row.indexStatus as WorkspacePaperResponse['index']['status'], // workspace_paper_index_status_check
-      indexedChunks: 0, // chunks arrive with task-20
-      totalChunks: null,
+      indexedChunks: row.indexedChunks,
+      totalChunks: row.totalChunks,
       failureReason: row.indexFailureReason,
+      source: row.indexSource as WorkspacePaperResponse['index']['source'], // workspace_paper_index_source_check
     },
     ratingAverage: null, // ratings, notes and collections come with later tasks
     noteCount: 0,
@@ -205,6 +203,7 @@ export class PapersService {
     await this.queueIndex({
       workspaceId: scope.workspaceId,
       workspacePaperId: row.id,
+      userId: scope.userId,
     });
     return toResponse(row);
   }

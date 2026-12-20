@@ -246,6 +246,7 @@ const routes: [string, string, Handler][] = [
         indexedChunks: 0,
         totalChunks: null,
         failureReason: null,
+        source: null,
       };
       return paper;
     },
