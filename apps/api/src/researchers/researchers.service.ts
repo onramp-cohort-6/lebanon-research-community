@@ -200,15 +200,10 @@ export class ResearchersService {
         where: { id: { in: ids }, ...visible },
         select: summarySelect,
       }),
-      this.prisma.achievement.groupBy({
-        by: ['userId'],
-        where: { userId: { in: ids }, status: 'VERIFIED' },
-        _count: { _all: true },
-      }),
+      this.verifiedAchievementCounts(ids),
       this.connectionCounts(ids),
     ]);
     const byId = new Map(users.map((u) => [u.id, u]));
-    const verifiedBy = new Map(verified.map((v) => [v.userId, v._count._all]));
     return ids.flatMap((id) => {
       const u = byId.get(id);
       if (!u) return [];
@@ -221,11 +216,22 @@ export class ResearchersService {
           isAbroad: u.profile?.isAbroad ?? false,
           primaryAffiliation: u.affiliations[0]?.organization ?? null,
           fields: [], // research interests arrive with ResearcherInterest (task-10)
-          verifiedAchievementCount: verifiedBy.get(id) ?? 0,
+          verifiedAchievementCount: verified.get(id) ?? 0,
           connectionCount: connections.get(id) ?? 0,
         },
       ];
     });
+  }
+
+  /** Each person's number of verified achievements; people with none are absent. */
+  async verifiedAchievementCounts(ids: string[]): Promise<Map<string, number>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.achievement.groupBy({
+      by: ['userId'],
+      where: { userId: { in: ids }, status: 'VERIFIED' },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.userId, row._count._all]));
   }
 
   /** Each person's number of connections (accepted only). */

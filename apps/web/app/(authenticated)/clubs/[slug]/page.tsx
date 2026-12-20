@@ -13,6 +13,7 @@ import {
   MapPin,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 import type { ClubDetailResponse } from '@repo/contracts';
 import { useClub } from '@/hooks/use-clubs';
@@ -38,9 +39,11 @@ import { ErrorPanel } from '@/components/state-panel';
 function JoinAction({
   club,
   join,
+  cancelJoin,
 }: {
   club: ClubDetailResponse;
   join: (b?: { message?: string }) => Promise<ClubDetailResponse>;
+  cancelJoin: () => Promise<ClubDetailResponse>;
 }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,6 +68,22 @@ function JoinAction({
     }
   };
 
+  const cancel = async () => {
+    setBusy(true);
+    try {
+      await cancelJoin();
+      toast.success('Request cancelled.');
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError
+          ? e.message
+          : 'The request could not be cancelled.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (club.myRole) {
     return (
       <Button asChild className="w-full">
@@ -76,9 +95,24 @@ function JoinAction({
   }
   if (club.hasPendingJoinRequest) {
     return (
-      <Button disabled variant="outline" className="w-full">
-        <Clock3 className="h-4 w-4" /> Request pending
-      </Button>
+      <div className="space-y-2">
+        <Button disabled variant="outline" className="w-full">
+          <Clock3 className="h-4 w-4" /> Request pending
+        </Button>
+        <Button
+          variant="outline"
+          onClick={cancel}
+          disabled={busy}
+          className="w-full"
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <X className="h-4 w-4" />
+          )}{' '}
+          Cancel request
+        </Button>
+      </div>
     );
   }
   if (club.joinPolicy === 'INVITE_ONLY') {
@@ -237,7 +271,7 @@ export default function ClubPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { club, error, isLoading, join, rate } = useClub(slug);
+  const { club, error, isLoading, join, cancelJoin, rate } = useClub(slug);
 
   if (error) return <ErrorPanel error={error} />;
   if (isLoading || !club) return <Skeleton className="h-80 rounded-lg" />;
@@ -351,7 +385,7 @@ export default function ClubPage({
             </div>
           </section>
           <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
-            <JoinAction club={club} join={join} />
+            <JoinAction club={club} join={join} cancelJoin={cancelJoin} />
             <RateAction key={club.myRating ?? 0} club={club} rate={rate} />
           </section>
         </aside>

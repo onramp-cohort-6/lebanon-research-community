@@ -7,7 +7,6 @@ import type {
   AchievementResponse,
   ClubSessionResponse,
   InstitutionSummary,
-  MemberListResponse,
   PaperReaderResponse,
   PaperSummaryResponse,
   ResearcherProfileResponse,
@@ -950,75 +949,6 @@ export const sessions: ClubSessionResponse[] = [
     workspace: ws(204),
   },
 ];
-
-// ---------------------------------------------------------------- members
-
-const member = (
-  n: number,
-  role: MemberListResponse['members'][number]['role'],
-  joinedAt: string,
-) => {
-  const r = researchers.find((x) => x.id === id(n));
-  if (!r) throw new Error(`fixture researcher ${n} missing`);
-  return {
-    user: { id: r.id, name: r.name, headline: r.headline },
-    role,
-    joinedAt,
-  };
-};
-
-export const members: Record<string, MemberListResponse> = {
-  [id(201)]: {
-    members: [
-      member(1, 'ADMIN', '2023-02-01T00:00:00.000Z'),
-      member(4, 'MODERATOR', '2023-03-11T00:00:00.000Z'),
-      member(6, 'MEMBER', '2024-01-20T00:00:00.000Z'),
-      member(3, 'MEMBER', '2024-05-02T00:00:00.000Z'),
-      member(8, 'MEMBER', '2025-09-14T00:00:00.000Z'),
-    ],
-    joinRequests: [],
-  },
-  [id(202)]: {
-    members: [
-      member(1, 'ADMIN', '2024-06-01T00:00:00.000Z'),
-      member(6, 'MODERATOR', '2024-06-03T00:00:00.000Z'),
-    ],
-    joinRequests: [
-      {
-        id: id(601),
-        user: {
-          id: id(9),
-          name: 'Tarek Hamdan',
-          headline: 'Hydrologist, water resources',
-        },
-        message:
-          'I am starting a project on Arabic water-policy documents and would like to learn the tooling.',
-        verifiedAchievementCount: 0,
-        mutualConnectionCount: 3,
-        createdAt: daysFromNow(-1, 9),
-      },
-      {
-        id: id(602),
-        user: {
-          id: id(7),
-          name: 'Nour Abi Khalil',
-          headline: 'Associate Professor of Materials Science',
-        },
-        message: null,
-        verifiedAchievementCount: 3,
-        mutualConnectionCount: 8,
-        createdAt: daysFromNow(-3, 9),
-      },
-    ],
-  },
-  [id(204)]: {
-    members: [
-      member(1, 'ADMIN', '2022-09-01T00:00:00.000Z'),
-      member(4, 'MEMBER', '2023-09-01T00:00:00.000Z'),
-    ],
-    joinRequests: [],
-  },
-};
 
 // ---------------------------------------------------------------- achievements
 
