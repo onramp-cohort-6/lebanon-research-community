@@ -16,6 +16,7 @@ import { FilesModule } from './files/files.module';
 import { PapersModule } from './papers/papers.module';
 import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
+import { RankingModule } from './ranking/ranking.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -39,6 +40,7 @@ import { validateEnv } from './config/env';
     FilesModule,
     PapersModule,
     AiModule,
+    RankingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

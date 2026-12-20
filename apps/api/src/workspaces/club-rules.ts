@@ -24,10 +24,15 @@ export function ratingAverage(count: number, sum: number): number | null {
   return count > 0 ? sum / count : null;
 }
 
-/** Why the caller cannot rate the club, or null when they can (task-16). */
+/**
+ * Why the caller cannot rate the club, or null when they can (task-16). The
+ * founder is blocked even after losing the ADMIN role.
+ */
 export function rateBlockedReason(
   role: MembershipRole | null,
-): 'NOT_MEMBER' | 'IS_ADMIN' | null {
+  isFounder: boolean,
+): 'NOT_MEMBER' | 'IS_ADMIN' | 'IS_FOUNDER' | null {
   if (role === null) return 'NOT_MEMBER';
-  return role === 'ADMIN' ? 'IS_ADMIN' : null;
+  if (role === 'ADMIN') return 'IS_ADMIN';
+  return isFounder ? 'IS_FOUNDER' : null;
 }
