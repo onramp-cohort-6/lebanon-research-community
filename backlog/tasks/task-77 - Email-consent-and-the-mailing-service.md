@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-20T15:57:09Z'
-updated_date: '2026-12-20T15:57:23Z'
+updated_date: '2026-12-20T16:13:34Z'
 labels:
   - backend
   - frontend
@@ -23,23 +23,23 @@ Emails are opt-in by category, asked by a popover at most every 60 days and edit
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every email goes through MailService.enqueue, which only adds a job to the mail queue; the operation that triggered it succeeds even when Redis or SMTP is down (test). Only the sign-in link reports a failure to queue
-- [ ] #2 The mail worker renders the template and sends over SMTP (SMTP_URL; Mailpit locally) with timeouts, retries with backoff and jitter, and an error log when a job fails for good
-- [ ] #3 packages/emails: one branded React Email layout, HTML plus plain text; the sign-in email uses it; a preview script shows every template
-- [ ] #4 Email categories (notifications, club updates, news and offers) start off; each change is recorded with when and where it was made (popover, settings)
-- [ ] #5 A popover asks an onboarded user who never agreed, at most once every 60 days; Not now or saving nothing asks again after 60 days; once they agreed it never shows again (tests)
-- [ ] #6 Settings has an Email section with the same categories
+- [x] #1 Every email goes through MailService.enqueue, which only adds a job to the mail queue; the operation that triggered it succeeds even when Redis or SMTP is down (test). Only the sign-in link reports a failure to queue
+- [x] #2 The mail worker renders the template and sends over SMTP (SMTP_URL; Mailpit locally) with timeouts, retries with backoff and jitter, and an error log when a job fails for good
+- [x] #3 packages/emails: one branded React Email layout, HTML plus plain text; the sign-in email uses it; a preview script shows every template
+- [x] #4 Email categories (notifications, club updates, news and offers) start off; each change is recorded with when and where it was made (popover, settings)
+- [x] #5 A popover asks an onboarded user who never agreed, at most once every 60 days; Not now or saving nothing asks again after 60 days; once they agreed it never shows again (tests)
+- [x] #6 Settings has an Email section with the same categories
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 - [ ] #9 CI green on the PR: lint, types, unit, format, build, e2e
 - [ ] #10 Tests cover the business logic this task adds
