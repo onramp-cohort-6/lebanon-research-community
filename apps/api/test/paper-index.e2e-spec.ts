@@ -1,9 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import { getQueueToken } from '@nestjs/bullmq';
+import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
+  PaperReaderResponse,
   UploadCreateResponse,
   WorkspacePaperListResponse,
   WorkspacePaperResponse,
@@ -15,6 +18,7 @@ import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { PrismaService } from '../src/database/prisma.service';
 import { buildPdf } from '../src/papers/indexing/test-pdf';
+import { PAPER_INDEX_QUEUE } from '../src/papers/papers.constants';
 import { ownerPrisma } from './owner-prisma';
 
 // Indexing a club's paper through the real API, queue, Postgres (pgvector)
@@ -99,6 +103,16 @@ describe('Paper indexing (e2e)', () => {
     });
     ids.nada = nada.id;
     cookies.nada = `${SESSION_COOKIE_NAME}=${await app.get(SessionService).createSession(nada.id)}`;
+    // omar is a plain member of club Capped, and of nothing else
+    const omar = await prisma.user.create({
+      data: {
+        email: `omar-${run}@index-test.example`,
+        name: 'omar',
+        onboardedAt: new Date(),
+      },
+    });
+    ids.omar = omar.id;
+    cookies.omar = `${SESSION_COOKIE_NAME}=${await app.get(SessionService).createSession(omar.id)}`;
     // nada moderates both clubs; club Capped has no AI calls left this month
     for (const [label, limit] of [
       ['A', 1000],
@@ -117,6 +131,11 @@ describe('Paper indexing (e2e)', () => {
       await prisma.membership.create({
         data: { workspaceId: w.id, userId: nada.id, role: 'MODERATOR' },
       });
+      if (label === 'Capped') {
+        await prisma.membership.create({
+          data: { workspaceId: w.id, userId: omar.id, role: 'MEMBER' },
+        });
+      }
     }
   });
 
@@ -132,9 +151,13 @@ describe('Paper indexing (e2e)', () => {
         ],
       },
     });
-    await prisma.aiRun.deleteMany({ where: { userId: ids.nada } });
+    await prisma.aiRun.deleteMany({
+      where: { userId: { in: [ids.nada!, ids.omar!] } },
+    });
     await prisma.storedFile.deleteMany({ where: { ownerId: ids.nada } });
-    await prisma.user.deleteMany({ where: { id: ids.nada } });
+    await prisma.user.deleteMany({
+      where: { id: { in: [ids.nada!, ids.omar!] } },
+    });
     await prisma.$disconnect();
     await app.close();
   });
@@ -193,6 +216,40 @@ describe('Paper indexing (e2e)', () => {
       'Results',
     ]);
     expect(paper.index.totalChunks).toBe(chunks.length);
+    ids.arxivCopy = id;
+  });
+
+  it('serves the extracted sections to the reader, with paragraph ids for citations', async () => {
+    const res = await as('nada')
+      .get(`/workspaces/${ids.A}/papers/${ids.arxivCopy}/text`)
+      .expect(200);
+    const reader = res.body as PaperReaderResponse;
+    // The full text has its own Abstract section, so no separate abstract
+    // card repeats it (review of #50)
+    expect(reader.abstract).toBe('');
+
+    expect(reader.sections.map((s) => [s.number, s.heading])).toEqual([
+      ['', ''],
+      ['', 'Abstract'],
+      ['1', 'Introduction'],
+      ['2', 'Results'],
+    ]);
+    expect(reader.sections[2]!.paragraphs[0]).toEqual({
+      id: 's2p0',
+      // Each line of the fake PDF ends a sentence, so each is a paragraph
+      text: 'Its sections are short, so each one makes a single chunk.',
+    });
+    // Every chunk points at paragraphs the reader serves
+    const served = new Set(
+      reader.sections.flatMap((s) => s.paragraphs.map((p) => p.id)),
+    );
+    const chunks = await prisma.paperChunk.findMany({
+      where: { workspacePaperId: ids.arxivCopy },
+    });
+    for (const c of chunks) {
+      expect(served.has(c.firstParagraphId)).toBe(true);
+      expect(served.has(c.lastParagraphId)).toBe(true);
+    }
   });
 
   it('fails at once for an arXiv ID arXiv does not have', async () => {
@@ -265,6 +322,44 @@ describe('Paper indexing (e2e)', () => {
       /used its 0 AI calls for this month/,
     );
     expect(await chunksOf(id)).toEqual([]);
+    ids.cappedCopy = id;
+  });
+
+  it('lets any member retry a failed paper, once, and only a failed one', async () => {
+    // A non-member does not see the paper at all
+    await as('omar')
+      .post(`/workspaces/${ids.A}/papers/${ids.arxivCopy}/reindex`)
+      .expect(404);
+
+    const res = await as('omar')
+      .post(`/workspaces/${ids.Capped}/papers/${ids.cappedCopy}/reindex`)
+      .expect(202);
+    expect((res.body as WorkspacePaperResponse).index).toMatchObject({
+      status: 'QUEUED',
+      failureReason: null,
+    });
+    // The job runs as omar, still over the limit, so it fails again
+    const again = await settled('Capped', ids.cappedCopy!);
+    expect(again.index.failureReason).toMatch(/used its 0 AI calls/);
+
+    // The queue down: 503, and the paper is FAILED again, so Retry still works
+    const queue = app.get<Queue>(getQueueToken(PAPER_INDEX_QUEUE));
+    const add = jest
+      .spyOn(queue, 'add')
+      .mockRejectedValueOnce(new Error('Redis is down'));
+    await as('omar')
+      .post(`/workspaces/${ids.Capped}/papers/${ids.cappedCopy}/reindex`)
+      .expect(503);
+    add.mockRestore();
+    expect((await paperIn('Capped', ids.cappedCopy!)).index).toMatchObject({
+      status: 'FAILED',
+      failureReason: 'Indexing could not be started. Press Retry.',
+    });
+
+    // An indexed paper cannot be re-run, so nobody spends the AI calls twice
+    await as('nada')
+      .post(`/workspaces/${ids.A}/papers/${ids.arxivCopy}/reindex`)
+      .expect(409);
   });
 
   it("keeps a club's chunks out of another club's scope (row-level security)", async () => {
