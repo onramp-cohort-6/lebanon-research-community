@@ -22,10 +22,14 @@ describe('club rules', () => {
     expect(ratingAverage(4, 18)).toBe(4.5);
   });
 
-  it('blocks rating for non-members and admins only', () => {
-    expect(rateBlockedReason(null)).toBe('NOT_MEMBER');
-    expect(rateBlockedReason('ADMIN')).toBe('IS_ADMIN');
-    expect(rateBlockedReason('MODERATOR')).toBeNull();
-    expect(rateBlockedReason('MEMBER')).toBeNull();
+  it('blocks rating for non-members, admins and the founder', () => {
+    expect(rateBlockedReason(null, false)).toBe('NOT_MEMBER');
+    expect(rateBlockedReason(null, true)).toBe('NOT_MEMBER');
+    expect(rateBlockedReason('ADMIN', false)).toBe('IS_ADMIN');
+    expect(rateBlockedReason('ADMIN', true)).toBe('IS_ADMIN');
+    expect(rateBlockedReason('MODERATOR', false)).toBeNull();
+    expect(rateBlockedReason('MEMBER', false)).toBeNull();
+    expect(rateBlockedReason('MEMBER', true)).toBe('IS_FOUNDER');
+    expect(rateBlockedReason('MODERATOR', true)).toBe('IS_FOUNDER');
   });
 });
