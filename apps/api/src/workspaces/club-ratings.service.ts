@@ -83,16 +83,6 @@ export class ClubRatingsService {
       }
 
       const d = ratingDeltas(previous, next);
-      // C: the mean of every club rating, read under the same snapshot
-      const [platform] = await tx.$queryRaw<{ c: number }[]>`
-        SELECT COALESCE(SUM(rating_sum)::float8 / NULLIF(SUM(rating_count), 0), 0) AS c
-        FROM "public"."workspace"`;
-      // An aggregate always returns one row
-      if (!platform) throw new Error('platform average query returned no row');
-      const c = platform.c;
-      // In SET, the right-hand side reads the row's old values, so rank_score
-      // is computed from the counters before this rating's deltas are added,
-      // plus the deltas. It mirrors bayesianScore: (sum + m·C) / (count + m).
       await tx.$executeRaw`
         UPDATE "public"."workspace" SET
           rating_count = rating_count + ${d.count}::int,
@@ -102,9 +92,23 @@ export class ClubRatingsService {
           activity_count = activity_count + ${d.activityCount}::int,
           activity_sum = activity_sum + ${d.activitySum}::int,
           mentorship_count = mentorship_count + ${d.mentorshipCount}::int,
-          mentorship_sum = mentorship_sum + ${d.mentorshipSum}::int,
-          rank_score = (rating_sum + ${d.sum}::int + ${RANKING_WEIGHT}::int * ${c}::float8)
-                       / (rating_count + ${d.count}::int + ${RANKING_WEIGHT}::int)
+          mentorship_sum = mentorship_sum + ${d.mentorshipSum}::int
+        WHERE id = ${club.id}::uuid`;
+
+      // C: the mean of every club rating, read after this rating is counted,
+      // so the score depends on the totals and not on the order ratings came
+      // in (an identical retry, or the platform's very first rating, gives the
+      // same score). The nightly job rewrites every club with a fresh C.
+      const [platform] = await tx.$queryRaw<{ c: number }[]>`
+        SELECT COALESCE(SUM(rating_sum)::float8 / NULLIF(SUM(rating_count), 0), 0) AS c
+        FROM "public"."workspace"`;
+      // An aggregate always returns one row
+      if (!platform) throw new Error('platform average query returned no row');
+      // It mirrors bayesianScore: (sum + m·C) / (count + m)
+      await tx.$executeRaw`
+        UPDATE "public"."workspace" SET
+          rank_score = (rating_sum + ${RANKING_WEIGHT}::int * ${platform.c}::float8)
+                       / (rating_count + ${RANKING_WEIGHT}::int)
         WHERE id = ${club.id}::uuid`;
     });
     this.logger.log(

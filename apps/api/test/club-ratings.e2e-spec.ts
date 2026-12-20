@@ -104,7 +104,6 @@ describe('Club ratings (e2e)', () => {
   });
 
   it('records a rating, the counters and the score', async () => {
-    const c = await platformAverage();
     const res = await rate('member', main.slug, {
       stars: 4,
       clarity: 5,
@@ -123,6 +122,8 @@ describe('Club ratings (e2e)', () => {
       activity: null,
       mentorship: null,
     });
+    // C counts this rating: it is read after the counters are updated
+    const c = await platformAverage();
     const row = await counters(main.id);
     expect(row.rankScore).toBeCloseTo(bayesianScore(1, 4, c), 6);
     expect(detail.score).toBeCloseTo(row.rankScore, 10);
@@ -218,6 +219,18 @@ describe('Club ratings (e2e)', () => {
       ratingCount: 1,
       ratingSum: 3,
     });
+  });
+
+  it('gives the same score when the same rating is sent again', async () => {
+    const club = await create('admin', 'Retried');
+    await join(club.id, 'member');
+    await rate('member', club.slug, { stars: 5 }).expect(200);
+    const first = (await counters(club.id)).rankScore;
+    // The score counts this rating in C, so it matches the totals now
+    expect(first).toBeCloseTo(bayesianScore(1, 5, await platformAverage()), 6);
+
+    await rate('member', club.slug, { stars: 5 }).expect(200);
+    expect((await counters(club.id)).rankScore).toBeCloseTo(first, 10);
   });
 
   it('recounts every club from the ratings overnight', async () => {
