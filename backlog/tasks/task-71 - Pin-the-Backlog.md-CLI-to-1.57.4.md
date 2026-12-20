@@ -1,11 +1,11 @@
 ---
 id: TASK-71
 title: Pin the Backlog.md CLI to 1.57.4
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-19T11:58:47Z'
-updated_date: '2026-12-19T13:06:21Z'
+updated_date: '2026-12-20T11:33:55Z'
 labels:
   - infra
 milestone: m-3

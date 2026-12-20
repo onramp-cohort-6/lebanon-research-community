@@ -1,11 +1,11 @@
 ---
 id: TASK-16
 title: Club ratings and the Bayesian ranking
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:48Z'
-updated_date: '2026-12-19T21:15:13Z'
+updated_date: '2026-12-20T11:33:33Z'
 labels:
   - backend
   - frontend
