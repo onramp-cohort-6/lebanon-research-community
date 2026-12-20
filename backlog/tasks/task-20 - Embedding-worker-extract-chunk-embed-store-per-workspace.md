@@ -1,10 +1,11 @@
 ---
 id: TASK-20
 title: 'Embedding worker: extract, chunk, embed, store per workspace'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T11:51:54Z'
-updated_date: '2026-12-14T08:32:52Z'
+updated_date: '2026-12-20T11:45:43Z'
 labels:
   - ai
   - infra
