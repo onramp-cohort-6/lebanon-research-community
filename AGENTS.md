@@ -64,10 +64,11 @@ The guard's membership lookup, `AiService` metering (`ai_run`, the monthly quota
 - Database access only through `PrismaService` (extends `PrismaClient`, in `src/database/`). Never `new PrismaClient()` outside `packages/database`.
 - Routes are protected by default (global `AuthGuard`). Use `@Public()` to opt out, `@PlatformAdmin()` to restrict to platform admins, `@CurrentUser()` to get the calling user. Workspace routes: see "Tenancy and permissions" above.
 - Cookie-based sessions (`cedarscholar_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords. A link for an unknown address creates the account when it is used (never when it is requested); new accounts finish the `/welcome` form (`PATCH /me`). Magic-link requests are rate-limited per address and per IP in Redis (`RateLimitService`).
+- Rate limits: every route is limited per IP and per user by global guards. Put `@RateLimit(AI_RATE_LIMIT)` (from `src/auth/rate-limit.constants.ts`) on every route that calls a model, and `@RateLimit({ limit, windowSeconds })` on any other expensive route (one that sends mail, for example). `@SkipRateLimit()` is only for health checks. See ARCHITECTURE.md "Rate limits and errors".
 - AI calls go only through `AiService` (`src/ai/`), which meters each call in `ai_run`. **Batch to save cost:** pass all of a job's texts to one `embed` call (it sends up to 100 per request), never one call per chunk in a loop; and work nobody waits for on screen (indexing a paper, digests, recommendations) should use the Gemini Batch API at half the price once it exists in `AiService` (task-64). Streaming chat is only for answers a user is watching. See ARCHITECTURE.md "AI provider".
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
 - Files: never accept file bytes in the API. Use `FilesService` (presigned upload, `complete` checks size and real type) and point your row at `stored_file`; add a purpose to `fileRules` in contracts for a new kind of file. Only `StorageService` talks to the bucket. See `docs/DATABASE_DESIGN.md` §11.
-- Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
+- Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes and don't catch errors just to rethrow them: the global `ApiExceptionFilter` gives every error the `ApiErrorResponse` shape from contracts, and turns anything else into a generic 500 it logs with the request ID. Put only what the caller may see in an exception's message.
 - Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
 - Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.e2e-spec.ts` for e2e. CI runs both.
 - Logging: every service uses NestJS's `Logger` (`private readonly logger = new Logger(MyService.name)`). **Never `console.log` in `apps/api/src/`.** `console.*` is fine in CLI scripts under `packages/database/prisma/seeders/` because they're one-shot scripts, not the running server.
@@ -134,7 +135,7 @@ npm run build
 npm run test:e2e     # needs npm run services:init
 ```
 
-Run those commands locally before pushing if you want a pre-flight check.
+Run those commands locally before pushing if you want a pre-flight check. Each is its own parallel job. CI also runs the README quick start, checks that the migrations match `schema.prisma`, builds both Docker images and audits dependencies (a warning only). A new CI job must be added to the `needs` of `ci-passed`, or its failure will not block a merge.
 
 `.github/workflows/pr-rules.yml` also checks every PR: the branch contains the latest `main`, the PR title is a Conventional Commit (`feat(api): ...`), the template names the task (`task-6`), and no secret is in the history (gitleaks). The full list, and what needs an admin or the team's agreement: `backlog/docs/doc-1 - How-we-work.md`, "What the repo checks, and what it can't".
 

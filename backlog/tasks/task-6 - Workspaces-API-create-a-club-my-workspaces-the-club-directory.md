@@ -1,11 +1,11 @@
 ---
 id: TASK-6
 title: 'Workspaces API: create a club, my workspaces, the club directory'
-status: In Progress
+status: Done
 assignee:
   - '@RaefKrayem'
 created_date: '2026-12-07T11:51:36Z'
-updated_date: '2026-12-18T18:51:19Z'
+updated_date: '2026-12-18T20:47:10Z'
 labels:
   - backend
   - frontend
@@ -28,19 +28,19 @@ The first real tenant slice, UI to API to database. Contracts exist in packages/
 - [x] #1 Create a club; its creator becomes ADMIN
 - [x] #2 List my workspaces (clubs and labs) with my role in each
 - [x] #3 The club directory returns the card fields only
-- [ ] #4 The clubs pages and the workspace switcher run on the real API
-- [ ] #5 A create-club form (the screens have none yet)
+- [x] #4 The clubs pages and the workspace switcher run on the real API
+- [x] #5 A create-club form (the screens have none yet)
 - [x] #6 A profile lists the person's clubs as directory cards
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->

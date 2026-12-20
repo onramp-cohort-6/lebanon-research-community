@@ -272,10 +272,17 @@ export const aiRoutes: [string, string, Handler][] = [
   [
     'GET',
     '/me/notifications',
-    (): NotificationListResponse => ({
-      notifications,
-      unreadCount: notifications.filter((n) => !n.read).length,
-    }),
+    (): NotificationListResponse => {
+      // A link into a club opens only for its members
+      const mine = notifications.filter((n) => {
+        const slug = /^\/w\/([^/?]+)/.exec(n.href)?.[1];
+        return !slug || db.myWorkspaces.some((w) => w.slug === slug);
+      });
+      return {
+        notifications: mine,
+        unreadCount: mine.filter((n) => !n.read).length,
+      };
+    },
   ],
 
   [

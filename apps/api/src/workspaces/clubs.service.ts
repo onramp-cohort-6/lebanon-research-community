@@ -7,11 +7,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  clubCreateRequestSchema,
   clubListRequestSchema,
   joinPolicySchema,
   workspaceKindSchema,
   type ClubCardResponse,
+  type ClubCreateBody,
   type ClubDetailResponse,
   type ClubListResponse,
 } from '@repo/contracts';
@@ -19,10 +19,10 @@ import type { Prisma } from '@repo/db';
 import type { z } from 'zod';
 import { PrismaService } from '../database/prisma.service';
 import { ResearchersService } from '../researchers/researchers.service';
+import { JoinRequestsService } from './join-requests.service';
 import { ratingAverage, rateBlockedReason, slugFromName } from './club-rules';
 
 export type ClubListQuery = z.output<typeof clubListRequestSchema>;
-export type ClubCreateBody = z.output<typeof clubCreateRequestSchema>;
 
 // The public directory card: workspace columns and a member count, never
 // papers, notes or anything else private (PROJECT_CONTEXT.md §5.5). These
@@ -61,6 +61,7 @@ export class ClubsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly researchers: ResearchersService,
+    private readonly joinRequests: JoinRequestsService,
   ) {}
 
   /** The club directory: public cards, filtered and sorted. */
@@ -111,10 +112,11 @@ export class ClubsService {
       ...toCard(row),
       founder: row.founder,
       institution: row.organization?.name ?? null,
-      // Ratings and their sub-scores are task-16, join requests task-13
+      // Ratings and their sub-scores are task-16
       subScores: { clarity: null, activity: null, mentorship: null },
       myRole,
-      hasPendingJoinRequest: false,
+      hasPendingJoinRequest:
+        myRole === null && (await this.joinRequests.pendingFor(row.id, userId)),
       myRating: null,
       rateBlockedReason: rateBlockedReason(myRole),
     };

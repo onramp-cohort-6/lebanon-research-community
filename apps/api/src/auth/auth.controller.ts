@@ -10,8 +10,9 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
-import { CurrentUser, Public } from './decorators';
+import { CurrentUser, Public, SkipRateLimit } from './decorators';
 import type { AuthenticatedRequest } from './guards/auth.guard';
+import { SIGN_OUT_RATE_LIMIT } from './rate-limit.constants';
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
@@ -66,6 +67,7 @@ export class AuthController {
     return { user };
   }
 
+  @SkipRateLimit({ perIp: SIGN_OUT_RATE_LIMIT })
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(

@@ -3,13 +3,14 @@
 import useSWR, { mutate as globalMutate } from 'swr';
 import { useCallback } from 'react';
 import type {
+  ClubCreateBody,
   ClubDetailResponse,
   ClubListRequest,
   ClubListResponse,
   ClubRatingCreateRequest,
   JoinRequestCreateRequest,
 } from '@repo/contracts';
-import { apiPost, apiPut, type ApiError } from '@/lib/api';
+import { apiDelete, apiPost, apiPut, type ApiError } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
 export function useClubs(filters: ClubListRequest = {}) {
@@ -26,6 +27,20 @@ export function useClubs(filters: ClubListRequest = {}) {
   };
 }
 
+/** Lists that show a club: the directory and the workspace switcher. */
+const isClubList = (key: unknown) =>
+  typeof key === 'string' &&
+  (key.startsWith('/clubs?') || key === '/clubs' || key === '/workspaces/mine');
+
+/** Create a club; its creator becomes ADMIN (task-6). */
+export function useCreateClub() {
+  return useCallback(async (body: ClubCreateBody) => {
+    const created = await apiPost<ClubDetailResponse>('/clubs', body);
+    await globalMutate(isClubList);
+    return created;
+  }, []);
+}
+
 export function useClub(slug: string) {
   const { data, error, isLoading, mutate } = useSWR<
     ClubDetailResponse,
@@ -33,13 +48,7 @@ export function useClub(slug: string) {
   >(`/clubs/${slug}`);
 
   const refreshLists = useCallback(() => {
-    void globalMutate(
-      (key) =>
-        typeof key === 'string' &&
-        (key.startsWith('/clubs?') ||
-          key === '/clubs' ||
-          key === '/workspaces/mine'),
-    );
+    void globalMutate(isClubList);
   }, []);
 
   const join = useCallback(
@@ -55,6 +64,13 @@ export function useClub(slug: string) {
     [slug, mutate, refreshLists],
   );
 
+  const cancelJoin = useCallback(async () => {
+    const updated = await apiDelete<ClubDetailResponse>(`/clubs/${slug}/join`);
+    await mutate(updated, { revalidate: false });
+    refreshLists();
+    return updated;
+  }, [slug, mutate, refreshLists]);
+
   const rate = useCallback(
     async (body: ClubRatingCreateRequest) => {
       const updated = await apiPut<ClubDetailResponse>(
@@ -68,5 +84,5 @@ export function useClub(slug: string) {
     [slug, mutate, refreshLists],
   );
 
-  return { club: data, error, isLoading, join, rate };
+  return { club: data, error, isLoading, join, cancelJoin, rate };
 }
