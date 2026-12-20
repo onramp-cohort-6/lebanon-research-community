@@ -7,13 +7,10 @@
 import {
   aiModeSchema,
   askPaperRequestSchema,
-  paperAddRequestSchema,
   type AskPaperResponse,
   type ConnectionAnswerRequest,
   type ConnectionStateResponse,
-  type PaperReaderResponse,
   type PaperSummaryResponse,
-  type WorkspacePaperResponse,
 } from '@repo/contracts';
 import { ApiError } from '../api';
 import * as db from './fixtures';
@@ -32,7 +29,6 @@ export type Handler = (ctx: {
 
 const AI_QUESTIONS_PER_HOUR = 20;
 let questionsUsed = 3;
-let nextId = 9000;
 
 /** Applies `change` to a fake person, or leaves a real person to the API. */
 function fakeConnection(
@@ -172,72 +168,6 @@ const routes: [string, string, Handler][] = [
         }
         r.connectionStatus = 'NONE';
       }),
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/papers',
-    ({ params }) => {
-      requireMyWorkspace(params.wid ?? '');
-      const list = db.papers.filter((p) => p.workspace.id === params.wid);
-      return { papers: list, total: list.length };
-    },
-  ],
-
-  [
-    'POST',
-    '/workspaces/:wid/papers',
-    ({ params, body }): WorkspacePaperResponse => {
-      const workspace = requireMyWorkspace(params.wid ?? '');
-      if (workspace.role === 'MEMBER')
-        throw new ApiError(403, 'Only moderators and admins can add papers.');
-      const input = parse(paperAddRequestSchema, body);
-      const paper: WorkspacePaperResponse = {
-        id: db.id(nextId++),
-        workspace: {
-          id: workspace.id,
-          slug: workspace.slug,
-          name: workspace.name,
-        },
-        // A real API reads the title from the PDF while indexing
-        title:
-          input.source === 'PDF'
-            ? 'Uploaded PDF (title is read while indexing)'
-            : input.source === 'ARXIV'
-              ? `arXiv:${input.identifier}`
-              : `DOI ${input.identifier}`,
-        authors: [],
-        venue: null,
-        year: null,
-        doi: input.source === 'DOI' ? input.identifier : null,
-        arxivId: input.source === 'ARXIV' ? input.identifier : null,
-        isDraft: false,
-        index: {
-          status: 'QUEUED',
-          indexedChunks: 0,
-          totalChunks: null,
-          failureReason: null,
-        },
-        ratingAverage: null,
-        noteCount: 0,
-        collections: [],
-        addedBy: { id: db.id(0), name: 'You' },
-        addedAt: new Date().toISOString(),
-      };
-      db.papers.unshift(paper);
-      return paper;
-    },
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/papers/:pid/text',
-    ({ params }): PaperReaderResponse => {
-      const paper = findPaper(params.wid ?? '', params.pid ?? '');
-      const text =
-        paper.id === db.id(301) ? db.attentionText : db.genericText(paper);
-      return { paper, ...text };
-    },
   ],
 
   [

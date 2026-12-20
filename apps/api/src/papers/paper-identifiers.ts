@@ -1,0 +1,29 @@
+/**
+ * One DOI or arXiv id is one Paper row (docs/schema-review.md section 10), so
+ * an identifier is normalised before it is looked up or stored: DOIs
+ * lower-cased without a link prefix, arXiv ids without their version.
+ * Returns null when the text is not a valid identifier of that kind.
+ */
+export function normalizeDoi(input: string): string | null {
+  const doi = input
+    .trim()
+    .replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')
+    .replace(/^doi:\s*/i, '')
+    .toLowerCase();
+  return /^10\.\d{4,9}\/\S+$/.test(doi) ? doi : null;
+}
+
+const NEW_ARXIV = /^(\d{4}\.\d{4,5})(v\d+)?$/; // 2401.01234v2
+const OLD_ARXIV = /^([a-z-]+(\.[a-z]{2})?\/\d{7})(v\d+)?$/i; // hep-th/9901001v1
+
+export function normalizeArxivId(input: string): string | null {
+  const id = input
+    .trim()
+    .replace(/^https?:\/\/(www\.)?arxiv\.org\/(abs|pdf)\//i, '')
+    .replace(/\.pdf$/i, '')
+    .replace(/^arxiv:\s*/i, '');
+  const modern = NEW_ARXIV.exec(id);
+  if (modern) return modern[1]!;
+  const old = OLD_ARXIV.exec(id);
+  return old ? old[1]! : null; // case kept: math.GT/0309136
+}
