@@ -19,10 +19,12 @@ export function useInvitations(workspaceId: string) {
     ApiError
   >(path);
 
+  // The answer is the new list, shown at once. It is then read again, because
+  // two changes at the same moment can be answered in the wrong order.
   const invite = useCallback(
     async (body: InvitationCreateRequest) => {
       const updated = await apiPost<InvitationListResponse>(path, body);
-      await mutate(updated, { revalidate: false });
+      await mutate(updated);
     },
     [path, mutate],
   );
@@ -32,7 +34,7 @@ export function useInvitations(workspaceId: string) {
       const updated = await apiDelete<InvitationListResponse>(
         `${path}/${invitationId}`,
       );
-      await mutate(updated, { revalidate: false });
+      await mutate(updated);
     },
     [path, mutate],
   );
@@ -40,14 +42,18 @@ export function useInvitations(workspaceId: string) {
   return { invitations: data?.invitations, error, isLoading, invite, withdraw };
 }
 
-/** The invitation behind an emailed link; pass null to wait for sign-in. */
-export function useInvitation(token: string | null) {
+/**
+ * The invitation behind an emailed link, for the person signed in; pass null
+ * to wait for sign-in. Cached per person, so switching accounts never shows
+ * one person's invitation to the next.
+ */
+export function useInvitation(token: string | null, userId: string | null) {
   const { mutate } = useSWRConfig();
   const { data, error, isLoading } = useSWR<
     InvitationPreviewResponse,
     ApiError
   >(
-    token ? ['/invitations/preview', token] : null,
+    token && userId ? ['/invitations/preview', token, userId] : null,
     () =>
       apiPost<InvitationPreviewResponse>('/invitations/preview', {
         token: token ?? '',
@@ -61,8 +67,10 @@ export function useInvitation(token: string | null) {
       '/invitations/accept',
       { token: token ?? '' } satisfies InvitationTokenRequest,
     );
-    // The club's page looks itself up in this list
-    await mutate('/workspaces/mine');
+    // The club's page looks itself up in this list. Emptied, not only asked
+    // again: with nobody showing the list now, SWR would keep the old one and
+    // the page would say that the club does not exist
+    await mutate('/workspaces/mine', undefined);
     return joined;
   }, [token, mutate]);
 

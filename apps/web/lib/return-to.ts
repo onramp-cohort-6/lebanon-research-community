@@ -5,9 +5,16 @@
 const KEY = 'cedarscholar.return-to';
 const LASTS_MS = 60 * 60 * 1000; // long enough for an email and a short form
 
-/** Remembers a page of this site, for an hour. */
+/**
+ * Remembers a page of this site, for an hour. A browser may refuse to store
+ * anything: signing in must still work, it just does not lead back here.
+ */
 export function rememberReturnTo(path: string): void {
-  localStorage.setItem(KEY, JSON.stringify({ path, at: Date.now() }));
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ path, at: Date.now() }));
+  } catch {
+    // Nothing to do: returnTo() answers null
+  }
 }
 
 /** The remembered page, or null. It stays remembered until that page opens. */
@@ -28,5 +35,9 @@ export function returnTo(): string | null {
 }
 
 export function clearReturnTo(): void {
-  localStorage.removeItem(KEY);
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Nothing was stored either
+  }
 }

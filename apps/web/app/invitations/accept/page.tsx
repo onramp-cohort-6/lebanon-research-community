@@ -24,20 +24,22 @@ function AcceptInvitation() {
   const token = useSearchParams().get('token');
   const { user, isLoading, error: userError } = useUser();
   const { logout } = useAuth();
-  const ready = !!user?.onboarded;
-  const { invitation, error, accept } = useInvitation(ready ? token : null);
+  const { invitation, error, accept } = useInvitation(
+    token,
+    user?.onboarded ? user.id : null,
+  );
   const [accepting, setAccepting] = useState(false);
   const here = `/invitations/accept?token=${encodeURIComponent(token ?? '')}`;
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !token) return; // a broken link is not worth coming back to
     if (user.onboarded) {
       clearReturnTo();
     } else {
       rememberReturnTo(here);
       router.replace('/welcome');
     }
-  }, [user, here, router]);
+  }, [user, token, here, router]);
 
   const signIn = () => {
     rememberReturnTo(here);

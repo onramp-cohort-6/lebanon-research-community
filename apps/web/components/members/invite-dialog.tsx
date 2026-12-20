@@ -34,8 +34,6 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-const SHOWN_PEOPLE = 5;
-
 type Person = { id: string; name: string };
 type Invite = (body: InvitationCreateRequest) => Promise<void>;
 
@@ -220,13 +218,16 @@ function PersonPicker({
 }) {
   const [q, setQ] = useState('');
   const search = useDeferredValue(q.trim());
-  const { researchers, isLoading } = useResearchers(
-    { q: search },
-    search.length > 1 && !person,
-  );
-  const found = (researchers ?? [])
-    .filter((r) => !memberIds.includes(r.id))
-    .slice(0, SHOWN_PEOPLE);
+  const {
+    researchers,
+    isLoading,
+    error: searchError,
+    retry,
+    hasMore,
+    loadingMore,
+    showMore,
+  } = useResearchers({ q: search }, search.length > 1 && !person);
+  const found = (researchers ?? []).filter((r) => !memberIds.includes(r.id));
 
   if (person) {
     return (
@@ -259,31 +260,55 @@ function PersonPicker({
       />
       {error && <p className="text-sm text-error">{error}</p>}
       {search.length > 1 &&
-        (found.length ? (
-          <ul className="divide-y divide-gray-200 rounded-[10px] border border-border">
-            {found.map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  className="w-full px-5 py-2.5 text-left hover:bg-muted"
-                  onClick={() => onPick({ id: r.id, name: r.name })}
-                >
-                  <span className="block truncate text-sm font-medium">
-                    {r.name}
-                  </span>
-                  <span className="block truncate text-xs text-gray-600">
-                    {r.headline}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        (searchError ? (
+          <div role="alert" className="flex items-center justify-between gap-3">
+            <p className="text-sm text-error">The search did not work.</p>
+            <Button type="button" size="sm" variant="outline" onClick={retry}>
+              Try again
+            </Button>
+          </div>
         ) : (
-          !isLoading && (
-            <p className="text-sm text-gray-600">
-              Nobody outside the club has that name. Invite them by email.
-            </p>
-          )
+          <>
+            {found.length > 0 && (
+              <ul className="max-h-60 divide-y divide-gray-200 overflow-y-auto rounded-[10px] border border-border">
+                {found.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      className="w-full px-5 py-2.5 text-left hover:bg-muted"
+                      onClick={() => onPick({ id: r.id, name: r.name })}
+                    >
+                      <span className="block truncate text-sm font-medium">
+                        {r.name}
+                      </span>
+                      <span className="block truncate text-xs text-gray-600">
+                        {r.headline}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!found.length && !isLoading && (
+              <p className="text-sm text-gray-600">
+                {hasMore
+                  ? 'The first people with that name are already members.'
+                  : 'Nobody outside the club has that name. Invite them by email.'}
+              </p>
+            )}
+            {hasMore && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={loadingMore}
+                onClick={showMore}
+              >
+                {loadingMore && <Loader2 className="animate-spin" />}
+                Show more people
+              </Button>
+            )}
+          </>
         ))}
     </div>
   );
