@@ -2,19 +2,21 @@ import { z } from 'zod';
 import { dateSchema } from '../common';
 
 export const notificationKindSchema = z.enum([
-  'COMMENT',
-  'REACTION',
+  'CONNECTION_REQUEST',
+  'CONNECTION_ACCEPTED',
   'JOIN_REQUEST',
+  'JOIN_APPROVED',
+  'JOIN_REFUSED',
+  'ROLE_CHANGED',
   'ACHIEVEMENT_VERIFIED',
-  'SESSION_REMINDER',
-  'CONNECTION',
+  'ACHIEVEMENT_REJECTED',
 ]);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
 
 export const notificationResponseSchema = z.object({
   id: z.uuid(),
   kind: notificationKindSchema,
-  text: z.string(), // plain sentence, e.g. "Layla Haddad commented on your post"
+  text: z.string(), // plain sentence, e.g. "Layla Haddad asked to connect with you"
   href: z.string(), // in-app path
   read: z.boolean(),
   createdAt: dateSchema,

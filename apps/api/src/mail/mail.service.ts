@@ -31,13 +31,17 @@ export class MailService {
 
   async enqueue(
     job: MailJob,
-    opts: { required?: boolean } = {},
+    opts: { required?: boolean; jobId?: string } = {},
   ): Promise<void> {
     try {
       // With Redis down, ioredis would hold the command until it reconnects:
       // give up after a few seconds instead of keeping the caller waiting
       await withTimeout(
-        this.queue.add(MAIL_JOBS.SEND_EMAIL, job),
+        // A jobId makes the add a no-op while a job with that id is queued,
+        // so a retried caller does not queue the same email twice
+        opts.jobId
+          ? this.queue.add(MAIL_JOBS.SEND_EMAIL, job, { jobId: opts.jobId })
+          : this.queue.add(MAIL_JOBS.SEND_EMAIL, job),
         ENQUEUE_TIMEOUT_MS,
       );
     } catch (error) {

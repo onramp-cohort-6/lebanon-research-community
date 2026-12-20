@@ -11,6 +11,7 @@ import type {
 } from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ResearchersService } from '../researchers/researchers.service';
 import { planJoin } from './join-rules';
 import { canUndoApproval } from './member-rules';
@@ -31,6 +32,7 @@ export class JoinRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly researchers: ResearchersService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Joins an open club, or asks to join one that approves its members. */
@@ -47,6 +49,7 @@ export class JoinRequestsService {
     }
     const message = body.message?.trim() || null;
 
+    const notified: (string | null)[] = [];
     const plan = await this.prisma.forWorkspace(club.id, userId, async (tx) => {
       // One statement, so one snapshot under READ COMMITTED: an approval
       // committing between two reads could make a member file a new request.
@@ -73,9 +76,32 @@ export class JoinRequestsService {
             data: { workspaceId: club.id, userId, role: 'MEMBER' },
           });
         } else {
-          await tx.joinRequest.create({
+          const request = await tx.joinRequest.create({
             data: { workspaceId: club.id, userId, message, status: 'PENDING' },
+            select: { id: true },
           });
+          // In the same transaction: the request and its notices stand or fall together
+          const person = await tx.user.findUnique({
+            where: { id: userId },
+            select: { name: true },
+          });
+          const admins = await tx.membership.findMany({
+            where: { role: 'ADMIN' },
+            select: { userId: true },
+          });
+          for (const admin of admins) {
+            notified.push(
+              await this.notifications.create(tx, {
+                userId: admin.userId,
+                workspaceId: club.id,
+                kind: 'JOIN_REQUEST',
+                text: `${person?.name || 'Someone'} asked to join ${club.name}`,
+                href: `/w/${club.slug}?tab=members`,
+                key: `join-request:${request.id}:${admin.userId}`,
+                email: true,
+              }),
+            );
+          }
         }
       } catch (error) {
         if (!isUniqueViolation(error)) throw error;
@@ -87,6 +113,7 @@ export class JoinRequestsService {
       }
       return next;
     });
+    await this.notifications.dispatch(notified, club.id);
     this.logger.log(
       plan === 'JOIN'
         ? `user ${userId} joined workspace ${club.id}`
@@ -117,6 +144,8 @@ export class JoinRequestsService {
     body: JoinRequestReviewRequest,
   ): Promise<void> {
     const approve = body.decision === 'APPROVE';
+    const decidedAt = new Date();
+    let notificationId: string | null = null;
     const personId = await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
@@ -132,7 +161,7 @@ export class JoinRequestsService {
           data: {
             status: approve ? 'APPROVED' : 'REJECTED',
             decidedById: scope.userId,
-            decidedAt: new Date(),
+            decidedAt,
           },
         });
         // Decided by someone else since the read above
@@ -153,9 +182,26 @@ export class JoinRequestsService {
             });
           }
         }
+        const club = await tx.workspace.findFirst({
+          select: { name: true, slug: true },
+        });
+        // The club is in scope, so it exists unless deleted a moment ago
+        if (!club) throw new NotFoundException('Workspace not found.');
+        notificationId = await this.notifications.create(tx, {
+          userId: request.userId,
+          workspaceId: scope.workspaceId,
+          kind: approve ? 'JOIN_APPROVED' : 'JOIN_REFUSED',
+          text: approve
+            ? `Your request to join ${club.name} was approved`
+            : `Your request to join ${club.name} was not accepted`,
+          href: `/clubs/${club.slug}`,
+          key: `join-decision:${requestId}:${decidedAt.toISOString()}`,
+          email: true,
+        });
         return request.userId;
       },
     );
+    await this.notifications.dispatch([notificationId], scope.workspaceId);
     this.logger.log(
       `user ${scope.userId} ${approve ? 'approved' : 'rejected'} request ${requestId} of user ${personId} in workspace ${scope.workspaceId}`,
     );
@@ -233,7 +279,7 @@ export class JoinRequestsService {
   private async club(slug: string) {
     const club = await this.prisma.workspace.findUnique({
       where: { slug },
-      select: { id: true, joinPolicy: true },
+      select: { id: true, slug: true, name: true, joinPolicy: true },
     });
     if (!club) throw new NotFoundException('Club not found.');
     return club;

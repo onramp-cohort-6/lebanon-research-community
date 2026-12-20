@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../database/prisma.service';
+import type { NotificationsService } from '../notifications/notifications.service';
 import type { ResearchersService } from '../researchers/researchers.service';
 import { WorkspacesService } from './workspaces.service';
 
@@ -12,11 +13,17 @@ describe('WorkspacesService', () => {
   const findFirst = jest.fn();
   const findMany = jest.fn();
   const findRequests = jest.fn();
+  const queryRaw = jest.fn();
+  const membershipFindFirst = jest.fn();
+  const updateMany = jest.fn();
+  const notifyCreate = jest.fn();
+  const dispatch = jest.fn();
   const forWorkspace = jest.fn(
     (_workspaceId: string, _userId: string, work: (tx: unknown) => unknown) =>
       work({
+        $queryRaw: queryRaw,
         workspace: { findFirst },
-        membership: { findMany },
+        membership: { findMany, findFirst: membershipFindFirst, updateMany },
         joinRequest: { findMany: findRequests },
       }),
   );
@@ -28,6 +35,7 @@ describe('WorkspacesService', () => {
       verifiedAchievementCounts,
       mutualCounts,
     } as unknown as ResearchersService,
+    { create: notifyCreate, dispatch } as unknown as NotificationsService,
   );
 
   beforeEach(() => {
@@ -135,5 +143,51 @@ describe('WorkspacesService', () => {
     ]);
     expect(mutualCounts).toHaveBeenCalledWith(admin.userId, ['u2', 'u3']);
     expect(verifiedAchievementCounts).toHaveBeenCalledWith(['u2', 'u3']);
+  });
+
+  describe('changeRole', () => {
+    const admin = { ...scope, role: 'ADMIN' as const };
+    const target = '01890a5d-ac96-774b-bcce-b302099a8059';
+
+    beforeEach(() => {
+      queryRaw.mockResolvedValue([{ user_id: admin.userId }, { user_id: 'x' }]);
+      membershipFindFirst.mockResolvedValue({ role: 'MEMBER' });
+      updateMany.mockResolvedValue({ count: 1 });
+      findFirst.mockResolvedValue({ name: 'Readers', slug: 'readers' });
+      notifyCreate.mockResolvedValue('n-1');
+    });
+
+    it('tells the member their new role, in the same transaction', async () => {
+      await service.changeRole(admin, target, 'MODERATOR');
+
+      expect(notifyCreate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          userId: target,
+          workspaceId: admin.workspaceId,
+          kind: 'ROLE_CHANGED',
+          text: 'You are now a moderator of Readers',
+          href: '/clubs/readers',
+          email: true,
+        }),
+      );
+      expect(dispatch).toHaveBeenCalledWith(['n-1'], admin.workspaceId);
+    });
+
+    it('tells nobody of a change the person made to themselves', async () => {
+      await service.changeRole(admin, admin.userId, 'MODERATOR');
+
+      expect(updateMany).toHaveBeenCalled();
+      expect(notifyCreate).not.toHaveBeenCalled();
+    });
+
+    it('tells nobody when the role did not change', async () => {
+      membershipFindFirst.mockResolvedValue({ role: 'MODERATOR' });
+
+      await service.changeRole(admin, target, 'MODERATOR');
+
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(notifyCreate).not.toHaveBeenCalled();
+    });
   });
 });

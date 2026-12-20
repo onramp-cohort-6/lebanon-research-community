@@ -16,6 +16,7 @@ import type {
   ConnectionStateResponse,
 } from '@repo/contracts';
 import { PrismaService } from '../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ResearchersService } from '../researchers/researchers.service';
 import {
   DECLINE_WAIT_DAYS,
@@ -80,6 +81,7 @@ export class ConnectionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly researchers: ResearchersService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Connect: a new request, or accepting the one they already sent. */
@@ -105,11 +107,12 @@ export class ConnectionsService {
         case 'RESEND':
           // A new request is a new row, so no answer given with the old
           // request's id can land on it
-          return this.replace(pair as Pair, {
-            requesterId: me,
-            status: 'PENDING',
-            requestedAt: now,
-          });
+          return this.replace(
+            pair as Pair,
+            { requesterId: me, status: 'PENDING', requestedAt: now },
+            // A real new request: the other person is told
+            other,
+          );
         case 'HOLD':
           // Looks exactly like a real new request to the sender (new id, new
           // sent time), but stays declined: nobody is asked again, and the
@@ -362,9 +365,14 @@ export class ConnectionsService {
   private async create(me: string, other: string, now: Date): Promise<Outcome> {
     const [userLowId, userHighId] = sortedPair(me, other);
     try {
-      await this.prisma.connection.create({
-        data: { userLowId, userHighId, requesterId: me, requestedAt: now },
+      const notificationId = await this.prisma.forUser(me, async (tx) => {
+        const { id } = await tx.connection.create({
+          data: { userLowId, userHighId, requesterId: me, requestedAt: now },
+          select: { id: true },
+        });
+        return this.tellOfRequest(tx, id, me, other, now);
       });
+      await this.notifications.dispatch([notificationId], null);
       this.logger.log(`connection request ${me} -> ${other}`);
       return 'DONE';
     } catch (error) {
@@ -380,41 +388,105 @@ export class ConnectionsService {
     status: 'ACCEPTED' | 'DECLINED',
     now: Date,
   ): Promise<Outcome> {
-    const { count } = await this.prisma.connection.updateMany({
-      where: { id: pair.id, status: 'PENDING', requesterId },
-      data: { status, respondedAt: now },
+    const accepter =
+      pair.userLowId === requesterId ? pair.userHighId : pair.userLowId;
+    const result = await this.prisma.forUser(accepter, async (tx) => {
+      const { count } = await tx.connection.updateMany({
+        where: { id: pair.id, status: 'PENDING', requesterId },
+        data: { status, respondedAt: now },
+      });
+      // Nobody is told of a decline
+      if (count !== 1 || status !== 'ACCEPTED') return { count, id: null };
+      const name = await this.nameOf(tx, accepter);
+      const id = await this.notifications.create(tx, {
+        userId: requesterId,
+        workspaceId: null,
+        kind: 'CONNECTION_ACCEPTED',
+        text: `${name} accepted your connection request`,
+        href: `/community/${accepter}`,
+        key: `connection-accepted:${pair.id}:${now.toISOString()}`,
+        email: true,
+      });
+      return { count, id };
     });
-    if (count === 1) {
+    if (result.count === 1) {
+      await this.notifications.dispatch([result.id], null);
       this.logger.log(`connection ${pair.id} ${status.toLowerCase()}`);
     }
-    return count === 1 ? 'DONE' : 'CHANGED';
+    return result.count === 1 ? 'DONE' : 'CHANGED';
   }
 
   /**
    * Swaps the pair's row for a new one (a new id), only if the old row is
    * still exactly as it was read.
    */
-  private replace(
+  private async replace(
     pair: Pair,
     data: Omit<
       Prisma.ConnectionUncheckedCreateInput,
       'id' | 'userLowId' | 'userHighId'
     >,
+    /** Who to tell about the new request; null when nobody is told. */
+    notify: string | null = null,
   ): Promise<Outcome> {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.forUser(data.requesterId, async (tx) => {
       const { count } = await tx.connection.deleteMany({
         where: unchanged(pair),
       });
-      if (count !== 1) return 'CHANGED';
-      await tx.connection.create({
+      if (count !== 1) return null;
+      const { id } = await tx.connection.create({
         data: {
           ...data,
           userLowId: pair.userLowId,
           userHighId: pair.userHighId,
         },
+        select: { id: true },
       });
-      return 'DONE';
+      const notificationId = notify
+        ? await this.tellOfRequest(
+            tx,
+            id,
+            data.requesterId,
+            notify,
+            data.requestedAt as Date,
+          )
+        : null;
+      return { notificationId };
     });
+    if (!result) return 'CHANGED';
+    await this.notifications.dispatch([result.notificationId], null);
+    return 'DONE';
+  }
+
+  /** Writes "X asked to connect with you" for the other person, in `tx`. */
+  private async tellOfRequest(
+    tx: Prisma.TransactionClient,
+    connectionId: string,
+    requesterId: string,
+    recipientId: string,
+    now: Date,
+  ): Promise<string | null> {
+    const name = await this.nameOf(tx, requesterId);
+    return this.notifications.create(tx, {
+      userId: recipientId,
+      workspaceId: null,
+      kind: 'CONNECTION_REQUEST',
+      text: `${name} asked to connect with you`,
+      href: '/connections',
+      key: `connection-request:${connectionId}:${now.toISOString()}`,
+      email: true,
+    });
+  }
+
+  private async nameOf(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<string> {
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { name: true },
+    });
+    return user?.name || 'Someone';
   }
 
   /** Updates the pair only if it is still exactly as it was read. */

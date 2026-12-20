@@ -28,6 +28,16 @@ describe('MailService', () => {
     expect(queue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_EMAIL, job);
   });
 
+  it('passes a jobId so a repeated enqueue queues one job', async () => {
+    queue.add.mockResolvedValue(undefined);
+
+    await service.enqueue(job, { jobId: 'notification-1' });
+
+    expect(queue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_EMAIL, job, {
+      jobId: 'notification-1',
+    });
+  });
+
   it('logs and carries on when the queue is down', async () => {
     queue.add.mockRejectedValue(new Error('redis down'));
 

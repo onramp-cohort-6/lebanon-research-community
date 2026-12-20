@@ -419,7 +419,7 @@ erDiagram
 > | `GET /achievements/verification-queue`        | institution admins (403 otherwise)                                                            | Pending entries oldest first; decided ones newest first, with who decided and when; counts per status; at most 100 entries, no paging yet                                                                                           |
 > | `PATCH /achievements/:id/review`              | an admin of the named institution, or of the unit asked (403 otherwise; never your own entry) | Verifies, or rejects with a reason, only the version the admin saw (the body names its `submittedAt`; 409 if the owner edited it since); writes one `AuditLog` row (`ACHIEVEMENT_VERIFIED` or `ACHIEVEMENT_REJECTED`, no workspace) |
 >
-> Someone else's entry answers 404 to its owner routes, so nothing leaks. A unit admin sees and decides only entries asked of their own unit; an organization-wide admin, every entry of the organization. The owner is not notified yet: that waits for the `Notification` table. The moves are in `apps/api/src/achievements/achievement-status.ts`.
+> Someone else's entry answers 404 to its owner routes, so nothing leaks. A unit admin sees and decides only entries asked of their own unit; an organization-wide admin, every entry of the organization. The owner is notified in the same transaction (task-52). The moves are in `apps/api/src/achievements/achievement-status.ts`.
 
 ```mermaid
 erDiagram
@@ -824,12 +824,15 @@ erDiagram
   }
   Notification {
     uuid id PK
-    uuid userId FK
-    text kind
-    text href
+    uuid userId FK "cascade"
+    uuid workspaceId FK "nullable: null for connections and achievements; cascade"
+    text kind "CHECK: the eight kinds in packages/contracts"
+    text text "CHECK: at most 300 characters; public facts only"
+    text href "CHECK: starts with /"
     bool read
     text idempotencyKey UK
-    timestamptz createdAt "NEW column"
+    text emailStatus "CHECK: NONE, PENDING, SENT, SKIPPED"
+    timestamptz createdAt
   }
   AuditLog {
     uuid id PK
@@ -1452,3 +1455,13 @@ Locally the same variables point at the `storage` container (see `apps/api/.env.
 | Malware scanning of PDFs                     | Files shared beyond their owner (club posts, workspace PDFs)         |
 | CDN caching of avatars                       | Avatar redirects showing up as a top API route                       |
 | Per-user storage quota                       | Any user above about 1 GB, or storage cost growing faster than users |
+
+### Notification as built (task-52)
+
+Migration `notifications`. A row is written only by `app.notify(...)`, a `SECURITY DEFINER` function the producer calls inside its own transaction (`ON CONFLICT (idempotency_key) DO NOTHING`, so a re-run adds nothing and returns NULL). `cedar_app` has no `INSERT` or `DELETE` policy. `workspace_id` is set for club events and null for connections and achievements, so the table has forced RLS and policies like any tenant table:
+
+- `notification_select`: `user_id = app.user_id()` and (`workspace_id IS NULL`, or `kind = 'JOIN_REFUSED'`, or the person is a member of that club now). A club's notifications disappear for someone who left it; a refusal is meant for a person who never became a member.
+- `notification_update`: the owner only, for "mark as read".
+- Indexes: `(user_id, created_at DESC)`, `(workspace_id)`, partial `(user_id) WHERE NOT read` (the badge) and partial `(created_at) WHERE email_status = 'PENDING'` (the sweeper).
+- `email_status`: `NONE` (no email asked), `PENDING` (to send), `SENT`, `SKIPPED` (no consent at send time, or no longer a member). Three more definer functions serve the email job: `app.notification_email(id)`, `app.set_notification_email(id, status)` and `app.pending_notification_emails(before, max)`.
+- Read notifications are not deleted yet; the 90-day cleanup of §3 is a follow-up.

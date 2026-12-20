@@ -8,8 +8,15 @@ import {
 } from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ResearchersService } from '../researchers/researchers.service';
 import { assertKeepsAnAdmin } from './member-rules';
+
+const ROLE_PHRASE: Record<MembershipRole, string> = {
+  MEMBER: 'a member',
+  MODERATOR: 'a moderator',
+  ADMIN: 'an admin',
+};
 
 // Reads inside one workspace. Every query goes through forWorkspace, so the
 // workspace filter is applied by the scope, not repeated here.
@@ -20,6 +27,7 @@ export class WorkspacesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly researchers: ResearchersService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -153,6 +161,7 @@ export class WorkspacesService {
     userId: string,
     role: MembershipRole,
   ): Promise<void> {
+    let notificationId: string | null = null;
     await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
@@ -178,8 +187,25 @@ export class WorkspacesService {
           data: { role },
         });
         if (count === 0) throw new NotFoundException('Member not found.');
+
+        // Nobody is told of a change they made themselves
+        if (userId === scope.userId) return;
+        const club = await tx.workspace.findFirst({
+          select: { name: true, slug: true },
+        });
+        if (!club) throw new NotFoundException('Workspace not found.');
+        notificationId = await this.notifications.create(tx, {
+          userId,
+          workspaceId: scope.workspaceId,
+          kind: 'ROLE_CHANGED',
+          text: `You are now ${ROLE_PHRASE[role]} of ${club.name}`,
+          href: `/clubs/${club.slug}`,
+          key: `role:${scope.workspaceId}:${userId}:${new Date().toISOString()}`,
+          email: true,
+        });
       },
     );
+    await this.notifications.dispatch([notificationId], scope.workspaceId);
     this.logger.log(
       `user ${scope.userId} made ${userId} ${role} in workspace ${scope.workspaceId}`,
     );
