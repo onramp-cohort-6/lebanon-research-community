@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -123,26 +124,34 @@ export class PapersService {
     scope: WorkspaceScope,
     workspacePaperId: string,
   ): Promise<PaperReaderResponse> {
-    const row = await this.prisma.forWorkspace(
+    const { row, readerText } = await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
-      (tx) => this.find(tx, workspacePaperId),
+      async (tx) => ({
+        row: await this.find(tx, workspacePaperId),
+        // Only the reader loads the text (it can be hundreds of KB)
+        readerText: (
+          await tx.workspacePaper.findFirst({
+            where: { id: workspacePaperId },
+            select: { readerText: true },
+          })
+        )?.readerText,
+      }),
     );
     // The sections indexing read (task-20), with paragraph ids for
     // citations; empty until it has run. An abstract-only paper's one
-    // section is its abstract, which the reader already shows.
+    // section is its abstract, which the abstract card already shows.
     const read =
       row.indexSource === 'ABSTRACT'
         ? []
-        : ((row.readerText as ReaderSection[] | null) ?? []);
-    const abstractSection = read.find((s) => /^abstract$/i.test(s.heading));
+        : ((readerText as ReaderSection[] | null | undefined) ?? []);
+    // When the full text has its own Abstract section, the reader shows that
+    // (its paragraphs keep the ids citations point at) and no separate card,
+    // so the abstract appears once (review of #50)
+    const hasAbstract = read.some((s) => /^abstract$/i.test(s.heading));
     return {
       paper: toResponse(row),
-      // A draft has no catalog abstract: its PDF's Abstract section stands in
-      abstract:
-        row.paper?.abstract ??
-        abstractSection?.paragraphs.map((p) => p.text).join('\n\n') ??
-        '',
+      abstract: hasAbstract ? '' : (row.paper?.abstract ?? ''),
       sections: read.map(({ number, heading, paragraphs }) => ({
         number,
         heading,
@@ -161,6 +170,7 @@ export class PapersService {
     scope: WorkspaceScope,
     workspacePaperId: string,
   ): Promise<WorkspacePaperResponse> {
+    const runId = randomUUID();
     const row = await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
@@ -176,6 +186,7 @@ export class PapersService {
           where: { id: workspacePaperId, indexStatus: 'FAILED' },
           data: {
             indexStatus: 'QUEUED',
+            indexRunId: runId, // a new run: a job of the old one stops
             indexFailureReason: null,
             indexedChunks: 0,
             totalChunks: null,
@@ -189,11 +200,18 @@ export class PapersService {
         return this.find(tx, workspacePaperId);
       },
     );
-    await this.queueIndex({
+    const queued = await this.queueIndex({
       workspaceId: scope.workspaceId,
       workspacePaperId,
       userId: scope.userId,
+      runId,
     });
+    if (!queued) {
+      // queueIndex put the paper back to FAILED, so Retry works again
+      throw new ServiceUnavailableException(
+        'Indexing could not be started. Try again in a moment.',
+      );
+    }
     return toResponse(row);
   }
 

@@ -190,17 +190,26 @@ export default function PaperReaderPage({
             </p>
           )}
           <div className="space-y-5">
-            {reader.sections.map((s) => (
-              <section key={s.number} aria-labelledby={`sec-${s.number}`}>
-                <h2
-                  id={`sec-${s.number}`}
-                  className="mb-3 flex items-baseline gap-3 text-xl"
-                >
-                  <span className="font-mono text-sm font-medium text-gray-500">
-                    §{s.number}
-                  </span>
-                  {s.heading}
-                </h2>
+            {/* Keyed by position: the front matter, Abstract and named
+                headings all have no number (review of #50) */}
+            {reader.sections.map((s, i) => (
+              <section
+                key={i}
+                aria-labelledby={s.heading ? `sec-${i}` : undefined}
+              >
+                {s.heading && (
+                  <h2
+                    id={`sec-${i}`}
+                    className="mb-3 flex items-baseline gap-3 text-xl"
+                  >
+                    {s.number && (
+                      <span className="font-mono text-sm font-medium text-gray-500">
+                        §{s.number}
+                      </span>
+                    )}
+                    {s.heading}
+                  </h2>
+                )}
                 <div className="space-y-4">
                   {s.paragraphs.map((p) => (
                     <p
