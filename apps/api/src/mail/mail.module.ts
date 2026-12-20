@@ -11,7 +11,8 @@ import { MAIL_QUEUE } from './mail.constants';
       defaultJobOptions: {
         attempts: 3,
         backoff: { type: 'exponential', delay: 1000 },
-        // Payloads contain sign-in links, so don't keep them around in Redis
+        // Payloads contain sign-in links and invitation tokens, so don't
+        // keep them around in Redis
         removeOnComplete: true,
         removeOnFail: true,
       },

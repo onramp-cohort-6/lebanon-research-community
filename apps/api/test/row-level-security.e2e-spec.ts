@@ -5,6 +5,7 @@ import { PrismaService } from '../src/database/prisma.service';
 import { ownerPrisma } from './owner-prisma';
 
 const REFUSED = /row-level security/i;
+const NO_PRIVILEGE = /permission denied/i;
 
 // Row-level security (task-26) against the real Postgres, as the restricted
 // cedar_app role the API connects as: docs/row-level-security.md. Fixtures
@@ -625,6 +626,128 @@ describe('Row-level security (database)', () => {
       await expect(
         prisma.$queryRaw`SELECT * FROM app.abandoned_files(now(), 1)`,
       ).resolves.toBeInstanceOf(Array);
+    });
+  });
+
+  describe('invitation (task-14)', () => {
+    const inAWeek = () => new Date(Date.now() + 7 * 86_400_000);
+    const row = (name: string, extra: Record<string, unknown>) => ({
+      workspaceId: clubA,
+      role: 'MEMBER' as const,
+      tokenHash: label(name),
+      expiresAt: inAWeek(),
+      ...extra,
+    });
+    const seen = (workspaceId: string | null, userId: string | null) =>
+      scoped(workspaceId, userId, async (tx) =>
+        (
+          await tx.invitation.findMany({
+            where: { tokenHash: { startsWith: label('') } },
+            select: { tokenHash: true },
+          })
+        )
+          .map((i) => i.tokenHash.replace(label(''), ''))
+          .sort(),
+      );
+    const joinAs = (role: 'MEMBER' | 'MODERATOR' | 'ADMIN') =>
+      scoped(clubA, outsider, (tx) =>
+        tx.membership.createMany({
+          data: [{ workspaceId: clubA, userId: outsider, role }],
+        }),
+      );
+
+    beforeEach(async () => {
+      await ownerPrisma().invitation.createMany({
+        data: [
+          row('to-outsider', { userId: outsider, role: 'MODERATOR' }),
+          row('to-address', { email: `someone-${run}@rls-test.example` }),
+        ],
+      });
+    });
+    afterEach(async () => {
+      await ownerPrisma().invitation.deleteMany({
+        where: { workspaceId: clubA },
+      });
+      await ownerPrisma().membership.deleteMany({
+        where: { workspaceId: clubA, userId: outsider },
+      });
+    });
+
+    it('shows an ADMIN the club’s, the invited person their own, and anyone else none', async () => {
+      expect(await seen(clubA, admin)).toEqual(['to-address', 'to-outsider']);
+      expect(await seen(null, outsider)).toEqual(['to-outsider']);
+      expect(await seen(clubA, member)).toEqual([]);
+      expect(await seen(clubB, admin)).toEqual([]);
+      expect(await seen(null, null)).toEqual([]);
+    });
+
+    it('shows an address its own by the account’s email', async () => {
+      await ownerPrisma().invitation.createMany({
+        data: [row('to-member', { email: `member-${run}@rls-test.example` })],
+      });
+      expect(await seen(null, member)).toEqual(['to-member']);
+    });
+
+    it('lets the invited person join an APPROVAL_REQUIRED club, only with the role offered', async () => {
+      await expect(joinAs('ADMIN')).rejects.toThrow(REFUSED);
+      await expect(joinAs('MEMBER')).rejects.toThrow(REFUSED);
+      await expect(joinAs('MODERATOR')).resolves.toEqual({ count: 1 });
+    });
+
+    it.each([
+      ['expired', { expiresAt: new Date(0) }],
+      ['used', { acceptedAt: new Date() }],
+    ])(
+      'does not let them in with an invitation that is %s',
+      async (_, data) => {
+        await ownerPrisma().invitation.updateMany({
+          where: { tokenHash: label('to-outsider') },
+          data,
+        });
+        await expect(joinAs('MODERATOR')).rejects.toThrow(REFUSED);
+      },
+    );
+
+    it('is sent by an ADMIN only', async () => {
+      const send = (userId: string) =>
+        scoped(clubA, userId, (tx) =>
+          tx.invitation.createMany({
+            data: [
+              row(`by-${userId}`, { email: `x-${userId}@rls-test.example` }),
+            ],
+          }),
+        );
+      await expect(send(member)).rejects.toThrow(REFUSED);
+      await expect(send(outsider)).rejects.toThrow(REFUSED);
+      await expect(send(admin)).resolves.toEqual({ count: 1 });
+    });
+
+    it('is accepted by the invited person only, who cannot change it and keep it open', async () => {
+      const change = (userId: string, data: Record<string, unknown>) =>
+        scoped(clubA, userId, (tx) =>
+          tx.invitation.updateMany({
+            where: { tokenHash: label('to-outsider') },
+            data,
+          }),
+        );
+      // Nobody may write what was offered, not even together with the answer
+      for (const data of [
+        { role: 'ADMIN' },
+        { role: 'ADMIN', acceptedAt: new Date() },
+        { expiresAt: inAWeek(), acceptedAt: new Date() },
+      ]) {
+        await expect(change(outsider, data)).rejects.toThrow(NO_PRIVILEGE);
+        await expect(change(admin, data)).rejects.toThrow(NO_PRIVILEGE);
+      }
+      await expect(change(outsider, { acceptedAt: null })).rejects.toThrow(
+        REFUSED,
+      );
+      await expect(change(admin, { acceptedAt: new Date() })).resolves.toEqual({
+        count: 0,
+      });
+      await expect(
+        change(outsider, { acceptedAt: new Date() }),
+      ).resolves.toEqual({ count: 1 });
     });
   });
 

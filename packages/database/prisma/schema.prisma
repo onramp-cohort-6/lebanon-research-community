@@ -67,6 +67,8 @@ model User {
   connectionsRequested   Connection[]        @relation("ConnectionRequester")
   joinRequests           JoinRequest[]       @relation("JoinRequestUser")
   joinRequestsDecided    JoinRequest[]       @relation("JoinRequestDecidedBy")
+  invitations            Invitation[]        @relation("InvitationUser")
+  invitationsSent        Invitation[]        @relation("InvitationInvitedBy")
   clubRatings            ClubRating[]
 
   @@map("user_account")
@@ -335,6 +337,7 @@ model Workspace {
   memberships  Membership[]
   sessions     ClubSession[]
   joinRequests JoinRequest[]
+  invitations  Invitation[]
   clubRatings  ClubRating[]
   auditLogs    AuditLog[]
   aiRuns       AiRun[]
@@ -412,6 +415,32 @@ model JoinRequest {
   @@index([userId], map: "join_request_user_id_idx")
   @@index([decidedById], map: "join_request_decided_by_id_idx")
   @@map("join_request")
+  @@schema("public")
+}
+
+// An admin's invitation to a club or lab (task-14). Open while acceptedAt is
+// null and expiresAt is ahead; withdrawing it, or inviting again, deletes it.
+model Invitation {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  workspaceId String         @map("workspace_id") @db.Uuid
+  userId      String?        @map("user_id") @db.Uuid // the person invited; null when invited by email
+  email       String? // lowercase; null when invited by account. CHECK invitation_addressee_check: exactly one of the two
+  role        MembershipRole // what accepting makes them
+  tokenHash   String         @unique(map: "invitation_token_hash_key") @map("token_hash") // SHA-256 of the emailed token, which is never stored
+  invitedById String?        @map("invited_by_id") @db.Uuid // null once that account is deleted
+  expiresAt   DateTime       @map("expires_at") @db.Timestamptz(3)
+  acceptedAt  DateTime?      @map("accepted_at") @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation("InvitationUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User?     @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt], map: "invitation_workspace_id_created_at_idx") // the admin's list
+  @@index([userId], map: "invitation_user_id_idx")
+  @@index([invitedById], map: "invitation_invited_by_id_idx")
+  @@map("invitation")
   @@schema("public")
 }
 

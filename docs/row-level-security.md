@@ -17,7 +17,8 @@ therefore about who connects, not only about policies.
 
 `membership`, `ai_run`, `audit_log` (migration `20261219192016_row_level_security`),
 and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
-`club_rating` (migration `20261220120000_rls_club_tables`, D11), and
+`club_rating` (migration `20261220120000_rls_club_tables`, D11),
+`invitation` (its own migration, D12), and
 `paper_chunk` (migration `20261220150000_paper_chunks`, task-20).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
@@ -193,6 +194,24 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
   the hourly file cleanup lists abandoned files through `app.abandoned_files()`
   and removes each as its owner. Both are `SECURITY DEFINER` functions that
   return only what the job needs, never a single rating.
+
+D12. **`invitation`** (task-14). The person invited is not a member yet, so two
+rules reach outside the club's members:
+
+- **Read** by an ADMIN of the club in scope, and by the person it was sent to:
+  by account, or by their account's email (`app.is_invitee()`). They find it by
+  its token in `forUser`, before any club is in scope. A plain member sees none.
+- **Sent and withdrawn** by an ADMIN in scope. **Changed** only by the person
+  invited, and only from open to accepted. A policy cannot compare the old row
+  with the new one, so `cedar_app` may update only `accepted_at` and
+  `updated_at`: the role and the rest of the offer never change.
+- **`membership_insert` has one more way in** (D6): yourself, while an invitation
+  to the club in scope is open for you, and only with the role it offers. So the
+  membership is inserted before the invitation is marked accepted, in one
+  transaction.
+- The invitation email is a job that acts for the admin who sent it: the mail
+  worker reads the row in `forWorkspace(workspaceId, invitedById)`, both from
+  the job.
 
 ## Production
 
