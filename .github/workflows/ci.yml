@@ -61,6 +61,7 @@ jobs:
           cp apps/api/.env.example apps/api/.env
           cp packages/database/.env.example packages/database/.env
           npm run db:deploy
+          npm run db:app-role
           npm run db:seed
 
       - name: API e2e tests

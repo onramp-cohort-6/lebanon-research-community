@@ -69,6 +69,7 @@ run(
 
 step('Preparing the database');
 run('npm run db:deploy');
+run('npm run db:app-role');
 run('npm run db:seed');
 
 console.log(`
