@@ -147,6 +147,10 @@ describe('Invitations (e2e)', () => {
         jobs.push(data as SendInvitationJobData);
         return Promise.resolve({} as Job);
       });
+    // This app is not to deliver mail: e2e files share one Redis, and with the
+    // transport mocked its worker would swallow other files' emails. The
+    // tests call the processor directly instead.
+    await app.get(MailProcessor).worker.close();
     jest.spyOn(app.get(MailTransport), 'send').mockImplementation(sendEmail);
 
     for (const label of [
