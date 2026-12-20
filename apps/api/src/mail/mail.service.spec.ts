@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { DEDUPE_KEEP_SECONDS, MailService } from './mail.service';
+import { JOB_ID_KEEP_SECONDS, MailService } from './mail.service';
 import { MAIL_JOBS } from './mail.constants';
 import type { MailJob } from './mail.types';
 
@@ -31,11 +31,11 @@ describe('MailService', () => {
   it('gives a job with a dedupe id that id, and keeps it once done so a copy is refused', async () => {
     queue.add.mockResolvedValue(undefined);
 
-    await service.enqueue(job, { dedupeId: 'club-updates-mail-u1-2026-12-25' });
+    await service.enqueue(job, { jobId: 'club-updates-mail-u1-2026-12-25' });
 
     expect(queue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_EMAIL, job, {
       jobId: 'club-updates-mail-u1-2026-12-25',
-      removeOnComplete: { age: DEDUPE_KEEP_SECONDS },
+      removeOnComplete: { age: JOB_ID_KEEP_SECONDS },
     });
   });
 

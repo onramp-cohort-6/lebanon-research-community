@@ -113,7 +113,7 @@ export class ClubUpdatesService {
     // Queued after the reads, outside any transaction. If the status update
     // below fails, the retry finds the row still PENDING and queues again,
     // but the mail job's id is the person and the day, so the queue keeps
-    // the first one and drops the copy (for DEDUPE_KEEP_SECONDS, far longer
+    // the first one and drops the copy (for JOB_ID_KEEP_SECONDS, far longer
     // than any retry). A failed enqueue throws first, so it is retried.
     await this.mail.enqueue(
       {
@@ -127,7 +127,7 @@ export class ClubUpdatesService {
         }),
         unsubscribe: { userId, category: 'CLUB_UPDATES' },
       },
-      { required: true, dedupeId: `club-updates-mail-${userId}-${day}` },
+      { required: true, jobId: `club-updates-mail-${userId}-${day}` },
     );
     await this.setStatus(userId, day, 'SENT');
     this.logger.log(`club updates for ${day} queued for one person`);

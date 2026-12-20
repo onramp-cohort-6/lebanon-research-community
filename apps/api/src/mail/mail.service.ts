@@ -7,19 +7,19 @@ import type { MailJob, SendInvitationJobData } from './mail.types';
 const ENQUEUE_TIMEOUT_MS = 5_000;
 
 /**
- * How long a finished job with a dedupe id is kept, so the same id is refused.
- * Far longer than any retry of the job that queued it.
+ * How long a finished job with a jobId is kept, so the same id is refused.
+ * Far longer than any retry or sweep of the caller that queued it.
  */
-export const DEDUPE_KEEP_SECONDS = 2 * 24 * 3600;
+export const JOB_ID_KEEP_SECONDS = 2 * 24 * 3600;
 
 export interface EnqueueOptions {
   /** Throw when the job cannot be queued (the email is the operation). */
   required?: boolean;
   /**
-   * The same id twice queues one email: a sender that may run again after
-   * queueing (a retried job) passes one, such as the person and the day.
+   * The same id twice queues one email: a caller that may run again after
+   * queueing (a retried or swept job) passes one, such as the notification id.
    */
-  dedupeId?: string;
+  jobId?: string;
 }
 
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -75,10 +75,13 @@ export class MailService {
     try {
       // With Redis down, ioredis would hold the command until it reconnects:
       // give up after a few seconds instead of keeping the caller waiting
-      const added = opts.dedupeId
+      // A jobId makes a repeated add a no-op. A finished job with an id is
+      // kept for JOB_ID_KEEP_SECONDS, so a caller retried after its email went
+      // out (a failed status write, a sweep) does not send it twice either
+      const added = opts.jobId
         ? this.queue.add(name, data, {
-            jobId: opts.dedupeId,
-            removeOnComplete: { age: DEDUPE_KEEP_SECONDS },
+            jobId: opts.jobId,
+            removeOnComplete: { age: JOB_ID_KEEP_SECONDS },
           })
         : this.queue.add(name, data);
       await withTimeout(added, ENQUEUE_TIMEOUT_MS);
