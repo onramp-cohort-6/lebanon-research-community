@@ -180,6 +180,22 @@ export class StorageService implements OnModuleInit {
     return object.Body ? object.Body.transformToByteArray() : new Uint8Array();
   }
 
+  /**
+   * A whole object, refused above `maxBytes` (indexing reads a paper's PDF,
+   * task-20; uploads are already capped by fileRules).
+   */
+  async read(key: string, maxBytes: number): Promise<Uint8Array> {
+    const object = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+    );
+    if ((object.ContentLength ?? 0) > maxBytes) {
+      throw new Error(
+        `Object ${key} is ${object.ContentLength} bytes, over the ${maxBytes} limit`,
+      );
+    }
+    return object.Body ? object.Body.transformToByteArray() : new Uint8Array();
+  }
+
   /** Deletes an object; deleting one that is already gone is not an error. */
   async delete(key: string): Promise<void> {
     try {

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:51:54Z'
-updated_date: '2026-12-20T11:45:43Z'
+updated_date: '2026-12-20T12:45:42Z'
 labels:
   - ai
   - infra
@@ -28,14 +28,14 @@ PROJECT_CONTEXT.md 4.6, how indexing works. A BullMQ job extracts the text, spli
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The job carries workspaceId and sets the same scope before it touches data
-- [ ] #2 PaperChunk holds workspaceId, the text, its position in the paper and the vector, with a vector index
+- [x] #1 The job carries workspaceId and sets the same scope before it touches data
+- [x] #2 PaperChunk holds workspaceId, the text, its position in the paper and the vector, with a vector index
 - [ ] #3 The paper shows Indexing n of total, Indexed, or Indexing failed with the reason and a Retry button
-- [ ] #4 Failed jobs retry, then go to a dead-letter queue
-- [ ] #5 Tests run with the fake provider
+- [x] #4 Failed jobs retry, then go to a dead-letter queue
+- [x] #5 Tests run with the fake provider
 - [ ] #6 The reader's text endpoint (GET /workspaces/:wid/papers/:pid/text) serves the extracted text with passage positions, so citations can highlight them
 - [ ] #7 The Retry button calls POST /workspaces/:wid/papers/:pid/reindex, which requeues the job inside the paper's workspace (test)
-- [ ] #8 PaperChunk.embedding is vector(1536) and every chunk records embeddingModel, both from apps/api/src/ai/ai.constants.ts (EMBEDDING_DIMENSIONS, EMBEDDING_MODEL), so a model change re-embeds only stale rows (task-7, docs/schema-review.md section 8)
+- [x] #8 PaperChunk.embedding is vector(1536) and every chunk records embeddingModel, both from apps/api/src/ai/ai.constants.ts (EMBEDDING_DIMENSIONS, EMBEDDING_MODEL), so a model change re-embeds only stale rows (task-7, docs/schema-review.md section 8)
 <!-- AC:END -->
 
 ## Definition of Done
