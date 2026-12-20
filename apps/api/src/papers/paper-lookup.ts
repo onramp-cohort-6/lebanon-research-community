@@ -65,9 +65,10 @@ export function parseCrossref(work: CrossrefWork): PaperDetails | null {
 export function parseArxiv(atom: string): PaperDetails | null {
   const entry = /<entry>([\s\S]*?)<\/entry>/.exec(atom)?.[1];
   if (!entry) return null;
+  // Strip tags first, then decode: "&lt;" in an abstract is text, not a tag
   const tag = (name: string, text = entry) =>
-    clean(
-      decodeXml(
+    decodeXml(
+      clean(
         new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`).exec(text)?.[1] ??
           '',
       ),
