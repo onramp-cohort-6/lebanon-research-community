@@ -5,13 +5,17 @@ import type { PrismaService } from '../../database/prisma.service';
 import type { StorageService } from '../../storage/storage.service';
 import { LOOKUP_WAIT_MS, LOOKUP_WAITS } from '../papers.constants';
 import { PaperIndexService, type PaperIndexJob } from './paper-index.service';
+import * as textModule from './paper-text';
 import { FakePaperPdfSource, type PaperPdfSource } from './paper-pdf-source';
 
 const job: PaperIndexJob = {
   workspaceId: 'ws-1',
   workspacePaperId: 'wp-1',
   userId: 'user-1',
+  runId: 'run-1',
 };
+
+type Member = { userId: string; role: 'ADMIN' | 'MODERATOR' | 'MEMBER' };
 
 type Row = {
   id: string;
@@ -44,16 +48,42 @@ const doiRow = (paper: Partial<NonNullable<Row['paper']>> = {}): Row => ({
   },
 });
 
-function setup(row: Row | null, options: { embed?: jest.Mock } = {}) {
+function setup(
+  row: Row | null,
+  options: {
+    embed?: jest.Mock;
+    members?: Member[];
+    existingChunks?: number;
+  } = {},
+) {
   const tx = {
     workspacePaper: {
       findFirst: jest.fn().mockResolvedValue(row),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    paperChunk: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    paperChunk: {
+      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      count: jest.fn().mockResolvedValue(options.existingChunks ?? 0),
+    },
     $executeRaw: jest.fn().mockResolvedValue(1),
   };
+  // Who is in the club, oldest first; by default the job's member, still in it
+  const members = options.members ?? [{ userId: 'user-1', role: 'MODERATOR' }];
   const prisma = {
+    membership: {
+      findMany: jest.fn(
+        ({ where }: { where: { OR: ({ userId: string } | object)[] } }) => {
+          const asked = where.OR.flatMap((c) =>
+            'userId' in c ? [c.userId] : [],
+          );
+          return Promise.resolve(
+            members.filter(
+              (m) => asked.includes(m.userId) || m.role !== 'MEMBER',
+            ),
+          );
+        },
+      ),
+    },
     forWorkspace: jest.fn(
       (_w: string, _u: string, work: (t: typeof tx) => unknown) => work(tx),
     ),
@@ -149,7 +179,7 @@ describe('PaperIndexService.index', () => {
     expect(t.indexQueue.add).toHaveBeenCalledWith(
       'index',
       { ...job, lookupWaits: 1 },
-      { delay: LOOKUP_WAIT_MS },
+      { delay: LOOKUP_WAIT_MS, jobId: 'index-run-1-wait-1' },
     );
     expect(t.tx.workspacePaper.updateMany).not.toHaveBeenCalled();
     expect(t.embed).not.toHaveBeenCalled();
@@ -251,6 +281,116 @@ describe('PaperIndexService.index', () => {
     expect(error).not.toBeInstanceOf(UnrecoverableError);
   });
 
+  it('reads and writes only through the current run (review of #49)', async () => {
+    const t = setup(doiRow());
+
+    await t.service.index(job);
+
+    expect(t.tx.workspacePaper.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'wp-1', indexRunId: 'run-1' } }),
+    );
+    for (const call of t.tx.workspacePaper.updateMany.mock.calls) {
+      expect((call as [{ where: object }])[0].where).toEqual({
+        id: 'wp-1',
+        indexRunId: 'run-1',
+      });
+    }
+  });
+
+  it('stores nothing once a newer run has replaced this one', async () => {
+    const t = setup(doiRow());
+    // Retry started a new run while this job was embedding
+    t.tx.workspacePaper.updateMany
+      .mockResolvedValueOnce({ count: 1 }) // 1. INDEXING
+      .mockResolvedValueOnce({ count: 1 }) // 4. text and total
+      .mockResolvedValueOnce({ count: 0 }); // 5. progress: the run is gone
+
+    await expect(t.service.index(job)).resolves.toBe('SKIPPED');
+    expect(t.tx.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('acts as the oldest admin when the member who added the paper left (review of #49)', async () => {
+    const t = setup(doiRow(), {
+      members: [
+        { userId: 'mod-1', role: 'MODERATOR' },
+        { userId: 'admin-1', role: 'ADMIN' },
+      ],
+    });
+
+    await expect(t.service.index(job)).resolves.toBe('INDEXED');
+
+    for (const call of t.prisma.forWorkspace.mock.calls) {
+      expect(call.slice(0, 2)).toEqual(['ws-1', 'admin-1']);
+    }
+  });
+
+  it('runs a job queued before jobs named a member, as a moderator', async () => {
+    const t = setup(doiRow(), {
+      members: [{ userId: 'mod-1', role: 'MODERATOR' }],
+    });
+    const { userId: _none, runId: _old, ...oldJob } = job;
+
+    await expect(t.service.index(oldJob)).resolves.toBe('INDEXED');
+
+    expect(t.prisma.forWorkspace.mock.calls[0]!.slice(0, 2)).toEqual([
+      'ws-1',
+      'mod-1',
+    ]);
+    // Its run is the one before runs existed
+    expect(t.tx.workspacePaper.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'wp-1', indexRunId: null } }),
+    );
+  });
+
+  it('resumes a retry from the chunks already stored, without embedding them again (review of #49)', async () => {
+    // 250 one-sentence paragraphs make 3 groups (100, 100, 50) at a 10-token
+    // target; an earlier attempt stored the first 100
+    const sections = [
+      {
+        number: '',
+        heading: 'Body',
+        isReferences: false,
+        paragraphs: Array.from({ length: 250 }, (_, i) => ({
+          id: `s0p${i}`,
+          text: `Sentence number ${i}.`,
+        })),
+      },
+    ];
+    const t = setup(doiRow(), { existingChunks: 100 });
+    jest
+      .spyOn(t.service as never, 'extract')
+      .mockResolvedValue({ source: 'PDF', sections, title: null } as never);
+    jest.spyOn(textModule, 'chunkSections').mockReturnValue(
+      Array.from({ length: 250 }, (_, i) => ({
+        position: i,
+        sectionHeading: 'Body',
+        firstParagraphId: `s0p${i}`,
+        lastParagraphId: `s0p${i}`,
+        text: `Sentence number ${i}.`,
+        tokenCount: 5,
+      })),
+    );
+
+    await expect(t.service.index(job, 2)).resolves.toBe('INDEXED');
+
+    // Groups 2 and 3 only: 150 chunks in 2 calls, none deleted
+    expect(t.embed).toHaveBeenCalledTimes(2);
+    expect(
+      t.embed.mock.calls.map((c: unknown[]) => (c[1] as string[]).length),
+    ).toEqual([100, 50]);
+    expect(t.tx.paperChunk.deleteMany).not.toHaveBeenCalled();
+    expect(t.writes()).toContainEqual({ indexedChunks: 250 });
+  });
+
+  it('starts over when an earlier attempt left a broken group', async () => {
+    const t = setup(doiRow(), { existingChunks: 7 });
+
+    await expect(t.service.index(job, 2)).resolves.toBe('INDEXED');
+
+    expect(t.tx.paperChunk.deleteMany).toHaveBeenCalledTimes(1);
+    expect(t.embed).toHaveBeenCalledTimes(1);
+  });
+
   it('skips a paper removed from the library', async () => {
     const t = setup(null);
     await expect(t.service.index(job)).resolves.toBe('SKIPPED');
@@ -282,3 +422,5 @@ describe('PaperIndexService.fail', () => {
     expect(t.deadQueue.add).not.toHaveBeenCalled();
   });
 });
+
+afterEach(() => jest.restoreAllMocks());

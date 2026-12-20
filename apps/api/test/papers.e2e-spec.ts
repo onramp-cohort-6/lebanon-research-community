@@ -187,11 +187,14 @@ describe('Club library (e2e)', () => {
       'delayed',
     ]);
     const job = jobs.find((j) => j.data.workspacePaperId === ids.doiCopyA);
+    // One job per run, named after it
+    expect(job?.id).toBe(`index-${job?.data.runId}`);
     // The job acts for the member who added it (task-20)
     expect(job?.data).toEqual({
       workspaceId: ids.A,
       workspacePaperId: ids.doiCopyA,
       userId: ids.mona,
+      runId: expect.any(String) as string, // its indexing run
     });
   });
 
