@@ -197,7 +197,9 @@ rules reach outside the club's members:
   by account, or by their account's email (`app.is_invitee()`). They find it by
   its token in `forUser`, before any club is in scope. A plain member sees none.
 - **Sent and withdrawn** by an ADMIN in scope. **Changed** only by the person
-  invited, and only from open to accepted.
+  invited, and only from open to accepted. A policy cannot compare the old row
+  with the new one, so `cedar_app` may update only `accepted_at` and
+  `updated_at`: the role and the rest of the offer never change.
 - **`membership_insert` has one more way in** (D6): yourself, while an invitation
   to the club in scope is open for you, and only with the role it offers. So the
   membership is inserted before the invitation is marked accepted, in one

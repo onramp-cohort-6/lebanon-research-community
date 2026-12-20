@@ -28,12 +28,29 @@ import {
 } from './invitation-rules';
 
 const ALREADY_A_MEMBER = 'You are already a member of this club.';
+const LINK_DOES_NOT_WORK =
+  'This link does not work for your account. The invitation was withdrawn or replaced, or sent to another address.';
 
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string }).code === 'P2002';
 
 /** The signed-in person an invitation must be addressed to. */
 export type Invitee = { id: string; email: string };
+
+const sentTo = (invitee: Invitee) => ({
+  OR: [{ userId: invitee.id }, { email: invitee.email }],
+});
+
+/**
+ * The last invitation a club sent this person, whether to their account or to
+ * their email: the only one that counts. The two are separate rows, and an
+ * admin is not told they are the same person, so an older one can stay open.
+ */
+const newestFor = (invitee: Invitee, workspaceId: string) => ({
+  where: { workspaceId, ...sentTo(invitee) },
+  orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }],
+  select: { id: true },
+});
 
 /**
  * Invitations to a club (task-14). An admin's side runs in forWorkspace like
@@ -81,8 +98,9 @@ export class InvitationsService {
 
   /**
    * Invites a person or an address and queues the email. An invitation still
-   * waiting for the same one is replaced, so only the newest link works; that
-   * is also how an admin sends a lost email again.
+   * waiting for the same one is replaced, which is also how an admin sends a
+   * lost email again. One sent to the same person in the other form (account or
+   * email) stays listed, but its link stops working: see newestFor.
    */
   async create(
     scope: WorkspaceScope,
@@ -207,8 +225,25 @@ export class InvitationsService {
           AND accepted_at IS NULL AND expires_at > now()
         FOR UPDATE`;
       if (open.length === 0) {
+        // Changed since it was read above: used or expired, or else withdrawn
+        const left = await tx.invitation.findFirst({
+          where: { id },
+          select: { id: true },
+        });
+        if (!left) throw new NotFoundException(LINK_DOES_NOT_WORK);
         throw new GoneException('This invitation is no longer open.');
       }
+      const newest = await tx.invitation.findFirst(
+        newestFor(invitee, workspace.id),
+      );
+      if (newest?.id !== id) throw new NotFoundException(LINK_DOES_NOT_WORK);
+
+      // Their own request to join, if one was waiting, is answered by this.
+      // Before the membership, the order an admin's approval writes the two in,
+      // so the two cannot deadlock.
+      await tx.joinRequest.deleteMany({
+        where: { userId: invitee.id, status: 'PENDING' },
+      });
       // Before the invitation is marked used: the membership policy lets a
       // person in only while their invitation is open
       try {
@@ -222,10 +257,6 @@ export class InvitationsService {
       await tx.invitation.updateMany({
         where: { id },
         data: { acceptedAt: new Date() },
-      });
-      // Their own request to join, if one was waiting, is answered by this
-      await tx.joinRequest.deleteMany({
-        where: { userId: invitee.id, status: 'PENDING' },
       });
     });
     this.logger.log(
@@ -242,16 +273,13 @@ export class InvitationsService {
 
   /**
    * The invitation behind a token, if it was sent to this person and is still
-   * open. A wrong token, a withdrawn invitation and someone else's get the
-   * same answer, so a forwarded link reveals nothing about the club.
+   * open. A wrong token, a withdrawn or replaced invitation and someone else's
+   * get the same answer, so a forwarded link reveals nothing about the club.
    */
   private async openInvitation(invitee: Invitee, token: string) {
-    const invitation = await this.prisma.forUser(invitee.id, (tx) =>
-      tx.invitation.findFirst({
-        where: {
-          tokenHash: hashInvitationToken(token),
-          OR: [{ userId: invitee.id }, { email: invitee.email }],
-        },
+    const invitation = await this.prisma.forUser(invitee.id, async (tx) => {
+      const found = await tx.invitation.findFirst({
+        where: { tokenHash: hashInvitationToken(token), ...sentTo(invitee) },
         select: {
           id: true,
           role: true,
@@ -262,13 +290,14 @@ export class InvitationsService {
           },
           invitedBy: { select: { name: true } },
         },
-      }),
-    );
-    if (!invitation) {
-      throw new NotFoundException(
-        'This link does not work for your account. The invitation was withdrawn, or sent to another address.',
+      });
+      if (!found) return null;
+      const newest = await tx.invitation.findFirst(
+        newestFor(invitee, found.workspace.id),
       );
-    }
+      return newest?.id === found.id ? found : null;
+    });
+    if (!invitation) throw new NotFoundException(LINK_DOES_NOT_WORK);
     assertInvitationOpen(invitation, new Date());
     return invitation;
   }

@@ -9,7 +9,7 @@ import type {
   MembershipRole,
   WorkspaceSummaryResponse,
 } from '@repo/contracts';
-import type { PrismaClient } from '@repo/db';
+import type { Prisma, PrismaClient } from '@repo/db';
 import type { Job, Queue } from 'bullmq';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -106,6 +106,25 @@ describe('Invitations (e2e)', () => {
       (await as('admin').get(`/workspaces/${club.id}/members`).expect(200))
         .body as MemberListResponse
     ).members.find((m) => m.user.id === ids[who])?.role;
+  /**
+   * Sends a request while another transaction holds the rows `lock` wrote,
+   * gives it time to reach them, lets that transaction finish, and returns the
+   * answer.
+   */
+  const sendDuring = async (
+    lock: (tx: Prisma.TransactionClient) => Promise<unknown>,
+    send: () => request.Test,
+    finish?: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  ) => {
+    let answer: Promise<request.Response> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await lock(tx);
+      answer = send().then((res) => res);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await finish?.(tx);
+    });
+    return answer as Promise<request.Response>;
+  };
   const work = (data: SendInvitationJobData) =>
     app.get(MailProcessor).process({
       id: '1',
@@ -131,6 +150,10 @@ describe('Invitations (e2e)', () => {
 
     for (const label of [
       'admin',
+      'demoted',
+      'returning',
+      'raced',
+      'approved',
       'admin2',
       'moderator',
       'member',
@@ -281,6 +304,27 @@ describe('Invitations (e2e)', () => {
     expect(await roleOf('again')).toBe('MEMBER');
   });
 
+  it('lets only the newest invitation in, sent to the account or to its email', async () => {
+    const older = await tokenFor({ userId: ids.demoted! }, 'ADMIN');
+    const newer = await tokenFor({ email: emailOf('demoted') }, 'MEMBER');
+    await preview('demoted', older).expect(404);
+    await accept('demoted', older).expect(404);
+    expect(await roleOf('demoted')).toBeUndefined();
+    await accept('demoted', newer).expect(200);
+    expect(await roleOf('demoted')).toBe('MEMBER');
+  });
+
+  it('keeps an older link closed after the newest was used and the member removed', async () => {
+    const older = await tokenFor({ email: emailOf('returning') }, 'ADMIN');
+    const newer = await tokenFor({ userId: ids.returning! }, 'MEMBER');
+    await accept('returning', newer).expect(200);
+    await prisma.membership.deleteMany({
+      where: { workspaceId: club.id, userId: ids.returning! },
+    });
+    await accept('returning', older).expect(404);
+    expect(await roleOf('returning')).toBeUndefined();
+  });
+
   it('stops a withdrawn link, and lets no other club withdraw it', async () => {
     const token = await tokenFor({ userId: ids.withdrawn! });
     const { id } = (await list()).find((i) => i.user?.id === ids.withdrawn)!;
@@ -298,8 +342,22 @@ describe('Invitations (e2e)', () => {
       .expect(404);
   });
 
+  it('answers 404 when the invitation is withdrawn while it is being accepted', async () => {
+    const token = await tokenFor({ userId: ids.raced! });
+    const answer = await sendDuring(
+      (tx) =>
+        tx.invitation.delete({
+          where: { tokenHash: hashInvitationToken(token) },
+        }),
+      () => accept('raced', token),
+    );
+    expect(answer.status).toBe(404);
+    expect(await roleOf('raced')).toBeUndefined();
+  });
+
   it('only lets an admin of the club send, list or withdraw', async () => {
     const path = `/workspaces/${club.id}/invitations`;
+    await invite({ email: emailOf('listed') }).expect(201);
     const { id } = (await list())[0]!;
     for (const [who, status] of [
       ['member', 403],
@@ -348,6 +406,32 @@ describe('Invitations (e2e)', () => {
     ).toBe(0);
   });
 
+  it('does not deadlock with an admin approving their request to join', async () => {
+    const asked = await prisma.joinRequest.create({
+      data: { workspaceId: club.id, userId: ids.approved!, status: 'PENDING' },
+    });
+    const token = await tokenFor({ userId: ids.approved! });
+    // The approval's two writes, in its order, with the accept in between
+    const answer = await sendDuring(
+      (tx) =>
+        tx.joinRequest.update({
+          where: { id: asked.id },
+          data: { status: 'APPROVED', decidedAt: new Date() },
+        }),
+      () => accept('approved', token),
+      (tx) =>
+        tx.membership.create({
+          data: {
+            workspaceId: club.id,
+            userId: ids.approved!,
+            role: 'MEMBER',
+          },
+        }),
+    );
+    expect(answer.status).toBe(409);
+    expect(await roleOf('approved')).toBe('MEMBER');
+  });
+
   describe('the mail job', () => {
     it('carries the workspace and emails the link, and the database keeps only a hash', async () => {
       const email = emailOf('mailed');
@@ -381,6 +465,16 @@ describe('Invitations (e2e)', () => {
       await work({ ...job, invitedById: ids.member! });
       await tokenFor(target);
       await work(job);
+      expect(sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing once the invitation expired', async () => {
+      const token = await tokenFor({ email: emailOf('stale') });
+      await prisma.invitation.update({
+        where: { tokenHash: hashInvitationToken(token) },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      await work(jobs.at(-1)!);
       expect(sendEmail).not.toHaveBeenCalled();
     });
 
