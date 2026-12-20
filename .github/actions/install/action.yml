@@ -1,0 +1,14 @@
+name: Install
+description: Node from .nvmrc and the locked dependencies. Check out the code first.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+
+    - name: Install dependencies
+      run: npm ci
+      shell: bash

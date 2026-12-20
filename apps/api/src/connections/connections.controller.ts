@@ -12,10 +12,12 @@ import {
 import {
   connectionAnswerRequestSchema,
   connectionPageRequestSchema,
+  connectionRemoveRequestSchema,
   connectionRequestListRequestSchema,
   type ConnectionAnswerRequest,
   type ConnectionListResponse,
   type ConnectionPageRequest,
+  type ConnectionRemoveQuery,
   type ConnectionRequestListRequest,
   type ConnectionRequestListResponse,
   type ConnectionStateResponse,
@@ -64,13 +66,18 @@ export class ConnectionsController {
     return this.connections.decline(me, id.toLowerCase(), body.requestId);
   }
 
-  /** Withdraw the request I sent. */
+  /**
+   * Withdraw the request I sent, or with `?target=CONNECTION` end our
+   * connection (task-66): only what the caller names.
+   */
   @Delete('researchers/:id/connection')
-  withdraw(
+  remove(
     @CurrentUser('id') me: string,
     @Param('id', Person()) id: string,
+    @Query(new ZodValidationPipe(connectionRemoveRequestSchema))
+    query: ConnectionRemoveQuery,
   ): Promise<ConnectionStateResponse> {
-    return this.connections.withdraw(me, id.toLowerCase());
+    return this.connections.remove(me, id.toLowerCase(), query.target);
   }
 
   @Get('researchers/:id/connections')

@@ -17,3 +17,5 @@ export const clubCreateRequestSchema = z.object({
   joinPolicy: joinPolicySchema.default('APPROVAL_REQUIRED'),
 });
 export type ClubCreateRequest = z.input<typeof clubCreateRequestSchema>;
+// After parsing: the defaults filled in, a blank city as null
+export type ClubCreateBody = z.output<typeof clubCreateRequestSchema>;
