@@ -13,7 +13,14 @@ export function IndexStatus({
   if (index.status === 'INDEXED') {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-cedar-700">
-        <CheckCircle2 className="h-3.5 w-3.5" /> Indexed
+        <CheckCircle2 className="h-3.5 w-3.5" />
+        {index.source === 'ABSTRACT' ? (
+          <span title="This paper has no PDF here, so only its title and abstract were indexed. The AI answers from those alone.">
+            Indexed (abstract only)
+          </span>
+        ) : (
+          'Indexed'
+        )}
       </span>
     );
   }

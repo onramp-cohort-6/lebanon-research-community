@@ -3,13 +3,20 @@ import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { FilesModule } from '../files/files.module';
 import { FakePaperLookup, HttpPaperLookup } from './paper-lookup';
+import { PaperIndexService } from './indexing/paper-index.service';
+import {
+  FakePaperPdfSource,
+  HttpPaperPdfSource,
+} from './indexing/paper-pdf-source';
 import { PapersController } from './papers.controller';
 import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
 import { PapersService } from './papers.service';
 import {
+  PAPER_INDEX_DEAD_QUEUE,
   PAPER_INDEX_QUEUE,
   PAPER_LOOKUP,
   PAPER_LOOKUP_QUEUE,
+  PAPER_PDF_SOURCE,
 } from './papers.constants';
 
 @Module({
@@ -36,6 +43,12 @@ import {
           removeOnFail: 1000,
         },
       },
+      {
+        // Indexing jobs that used all their tries, kept for a person to look
+        // at; nothing consumes it (Retry on the paper queues a fresh job)
+        name: PAPER_INDEX_DEAD_QUEUE,
+        defaultJobOptions: { removeOnComplete: 1000, removeOnFail: 1000 },
+      },
     ),
   ],
   controllers: [PapersController],
@@ -43,6 +56,16 @@ import {
     PapersService,
     PaperLookupProcessor,
     PaperIndexProcessor,
+    PaperIndexService,
+    {
+      provide: PAPER_PDF_SOURCE,
+      // Tests never download papers (NODE_ENV=test under Jest)
+      useFactory: (config: ConfigService) =>
+        config.get<string>('NODE_ENV') === 'test'
+          ? new FakePaperPdfSource()
+          : new HttpPaperPdfSource(),
+      inject: [ConfigService],
+    },
     {
       provide: PAPER_LOOKUP,
       // Tests never call Crossref or arXiv (NODE_ENV=test under Jest)
