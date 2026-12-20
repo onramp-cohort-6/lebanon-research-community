@@ -22,8 +22,12 @@ export class RankingService {
       // a rating in flight commits before the count below starts, under Read
       // Committed it then sees that rating, and a new one waits for the
       // rewrite. Counting first and updating after could write counters that
-      // miss a rating committed in between.
-      await tx.$queryRaw`SELECT id FROM "public"."workspace" ORDER BY id FOR UPDATE`;
+      // miss a rating committed in between. Only the clubs locked here are
+      // recounted: a club created after this lock is left for the next run.
+      const locked = await tx.$queryRaw<
+        { id: string }[]
+      >`SELECT id::text AS id FROM "public"."workspace" ORDER BY id FOR UPDATE`;
+      const ids = locked.map((club) => club.id);
       return tx.$queryRaw<{ clubs: number; c: number }[]>`
       WITH counted AS (
         SELECT
@@ -38,6 +42,7 @@ export class RankingService {
           COALESCE(SUM(r.mentorship), 0)::int AS mentorship_sum
         FROM "public"."workspace" w
         LEFT JOIN "public"."club_rating" r ON r.workspace_id = w.id
+        WHERE w.id = ANY(${ids}::uuid[])
         GROUP BY w.id
       ),
       platform AS (
