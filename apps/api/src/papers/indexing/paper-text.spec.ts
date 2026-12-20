@@ -60,7 +60,123 @@ describe('toSections', () => {
   });
 });
 
+describe('toSections, review of #48', () => {
+  it('drops page numbers and running headers, so a word split across pages is mended', () => {
+    // The same header on all 3 pages and a page number at each foot
+    const pages = [
+      'Cedar Study 2026\n1 Method\nWe measure to-\n1',
+      'Cedar Study 2026\ntal growth.\n2',
+      'Cedar Study 2026\n2 Results\nCedars grow slowly.\n3',
+    ];
+
+    const sections = toSections(pages);
+
+    expect(
+      sections.map((s) => [s.heading, s.paragraphs.map((p) => p.text)]),
+    ).toEqual([
+      ['Method', ['We measure total growth.']],
+      ['Results', ['Cedars grow slowly.']],
+    ]);
+  });
+
+  it('keeps a wrapped line that starts with a number in its paragraph', () => {
+    const pages = [
+      [
+        '3 Training',
+        'For the large model,',
+        '8 GPUs were used for training with a',
+        'batch size of 32.',
+      ].join('\n'),
+    ];
+
+    const sections = toSections(pages);
+
+    expect(sections.map((s) => s.heading)).toEqual(['Training']);
+    expect(sections[0]!.paragraphs[0]!.text).toBe(
+      'For the large model, 8 GPUs were used for training with a batch size of 32.',
+    );
+  });
+
+  it('finds a heading after a footnote mark, a closing quote or a table row', () => {
+    // The lines before three headings the stricter rule lost in two real papers
+    const pages = [
+      [
+        '1 Introduction',
+        'the models can be updated as the world changes.1',
+        '2 Methods',
+        'We call this procedure “Fast Decoding.”',
+        '3 Experiments',
+        'Self-Attention (restricted) O(r · n · d) O(1) O(n/r)',
+        '3.5 Positional Encoding',
+        'Text.',
+      ].join('\n'),
+    ];
+
+    expect(toSections(pages).map((s) => s.heading)).toEqual([
+      'Introduction',
+      'Methods',
+      'Experiments',
+      'Positional Encoding',
+    ]);
+  });
+
+  it('refuses a number that goes back or jumps far ahead', () => {
+    const pages = [
+      '3 Training\nWe trained it.\n1 Data Sources\nOld text.\n9 Final Notes\nMore text.',
+    ];
+
+    expect(toSections(pages).map((s) => s.heading)).toEqual(['Training']);
+  });
+
+  it('keeps numbered entries inside the references', () => {
+    const pages = [
+      '1 Introduction\nText.\nReferences\n1. Smith A\nA cedar study.\n2. Haddad R\nAnother study.',
+    ];
+
+    const sections = toSections(pages);
+
+    expect(sections.map((s) => [s.heading, s.isReferences])).toEqual([
+      ['Introduction', false],
+      ['References', true],
+    ]);
+    // So none of it is indexed
+    expect(chunkSections(sections).map((c) => c.sectionHeading)).toEqual([
+      'Introduction',
+    ]);
+  });
+});
+
 describe('chunkSections', () => {
+  it('never repeats the last chunk when the overlap leaves no room (review of #48)', () => {
+    // Mohamad's case: units of 3, 3 and 7 tokens, target 8, overlap 4.
+    // A and B are 12 characters (3 tokens) each, C 28 (7 tokens). A+B is
+    // 25 characters (7 tokens); B+C is 41 (11), over 8, so after A+B the
+    // overlap B cannot sit beside C: the old code made a chunk of B alone.
+    const a = 'Aaaaaaaaaaa.';
+    const b = 'Bbbbbbbbbbb.';
+    const c = 'Ccccccccccccccccccccccccccc.';
+    const chunks = chunkSections([section(0, 'Body', [`${a} ${b} ${c}`])], {
+      targetTokens: 8,
+      overlapTokens: 4,
+    });
+
+    expect(chunks.map((ch) => ch.text)).toEqual([`${a} ${b}`, c]);
+  });
+
+  it('cuts a word longer than the target by characters (review of #48)', () => {
+    // 40 characters with no space: 10 tokens, over a target of 8 (32 characters)
+    const word = 'x'.repeat(40);
+    const chunks = chunkSections([section(0, 'Body', [word])], {
+      targetTokens: 8,
+      overlapTokens: 0,
+    });
+
+    expect(chunks.map((ch) => ch.text.length)).toEqual([32, 8]);
+    expect(Math.max(...chunks.map((ch) => ch.tokenCount))).toBeLessThanOrEqual(
+      8,
+    );
+  });
+
   it('ends a sentence only at punctuation followed by a space', () => {
     // Found by the e2e test: "10.5555" was cut in two at its dot
     const chunks = chunkSections(
