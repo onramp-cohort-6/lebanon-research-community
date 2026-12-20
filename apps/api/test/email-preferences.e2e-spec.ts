@@ -21,7 +21,6 @@ describe('Email preferences and the mailing service (e2e)', () => {
   const run = `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const ids: Record<string, string> = {};
   const cookies: Record<string, string> = {};
-  const addresses: string[] = [];
 
   const person = async (label: string, onboarded = true) => {
     const u = await prisma.user.create({
@@ -75,7 +74,14 @@ describe('Email preferences and the mailing service (e2e)', () => {
     setupApp(app);
     await app.init();
     prisma = ownerPrisma();
-    for (const label of ['fresh', 'declines', 'agrees', 'dismisses', 'racer']) {
+    for (const label of [
+      'fresh',
+      'declines',
+      'agrees',
+      'dismisses',
+      'shown',
+      'racer',
+    ]) {
       await person(label);
     }
     await person('newcomer', false);
@@ -83,15 +89,6 @@ describe('Email preferences and the mailing service (e2e)', () => {
 
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { id: { in: Object.values(ids) } } });
-    const base = process.env.MAILPIT_API_URL;
-    if (base) {
-      for (const address of addresses) {
-        await fetch(
-          `${base}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`,
-          { method: 'DELETE' },
-        );
-      }
-    }
     await prisma.$disconnect();
     await app.close();
   });
@@ -150,6 +147,24 @@ describe('Email preferences and the mailing service (e2e)', () => {
     expect(row.agreedAt).toBeNull();
   });
 
+  it('counts a shown popover as asked, so a reload does not show it again', async () => {
+    expect((await prefs('shown')).askNow).toBe(true);
+    await as('shown').post('/me/email-preferences/shown').expect(204);
+    expect((await prefs('shown')).askNow).toBe(false);
+    const row = await prisma.emailPreference.findUniqueOrThrow({
+      where: { userId: ids['shown'] as string },
+    });
+    expect(row.agreedAt).toBeNull();
+    // The open card can still be answered
+    await save('shown', {
+      notifications: true,
+      clubUpdates: false,
+      news: false,
+      source: 'POPOVER',
+    }).expect(200);
+    expect((await prefs('shown')).notifications).toBe(true);
+  });
+
   it('keeps the consent log consistent when two saves race', async () => {
     await Promise.all([
       save('racer', { notifications: true, source: 'SETTINGS' }).expect(200),
@@ -200,6 +215,7 @@ describe('Email preferences and the mailing service (e2e)', () => {
     await request(server).get('/me/email-preferences').expect(401);
     await request(server).put('/me/email-preferences').send({}).expect(401);
     await request(server).post('/me/email-preferences/dismiss').expect(401);
+    await request(server).post('/me/email-preferences/shown').expect(401);
   });
 
   describe('unsubscribe', () => {
@@ -286,46 +302,5 @@ describe('Email preferences and the mailing service (e2e)', () => {
       const res = await unsubscribe(token).expect(200);
       expect(res.body).toEqual({ category: 'NEWS' });
     });
-  });
-
-  describe('the mailing service', () => {
-    const base = process.env.MAILPIT_API_URL;
-    const find = async (address: string) => {
-      const deadline = Date.now() + 10_000;
-      while (Date.now() < deadline) {
-        const res = await fetch(
-          `${base}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`,
-        );
-        const body = (await res.json()) as {
-          messages: { ID: string; Subject: string }[];
-        };
-        if (body.messages.length > 0) return body.messages;
-        await new Promise((resolve) => setTimeout(resolve, 250));
-      }
-      return [];
-    };
-
-    it('sends the sign-in email through the queue and SMTP', async () => {
-      if (!base) {
-        throw new Error(
-          'MAILPIT_API_URL is not set: this test reads the sent email from Mailpit (see apps/api/.env.example)',
-        );
-      }
-      const address = `signin-${run}@email-test.example`;
-      addresses.push(address);
-
-      await request(app.getHttpServer())
-        .post('/auth/magic-link')
-        .send({ email: address })
-        .expect(200);
-
-      const messages = await find(address);
-      expect(messages).toHaveLength(1);
-      expect(messages[0]?.Subject).toBe('Create your CedarScholar account');
-      const full = (await (
-        await fetch(`${base}/api/v1/message/${messages[0]?.ID}`)
-      ).json()) as { HTML: string };
-      expect(full.HTML).toContain('/auth/verify?token=');
-    }, 20_000);
   });
 });

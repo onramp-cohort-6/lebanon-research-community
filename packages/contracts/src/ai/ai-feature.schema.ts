@@ -10,5 +10,6 @@ export const aiFeatureSchema = z.enum([
   'POST_ASSIST',
   'SESSION_PREP',
   'ACHIEVEMENT_EXTRACT',
+  'PAPER_INDEX', // embedding a paper's chunks (task-20)
 ]);
 export type AiFeature = z.infer<typeof aiFeatureSchema>;

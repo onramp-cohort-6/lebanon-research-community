@@ -10,17 +10,23 @@ import {
   NotificationEmail,
   type NotificationEmailProps,
 } from './templates/notification';
+import {
+  InvitationEmail,
+  type InvitationEmailProps,
+} from './templates/invitation';
 
 export { EmailLayout, type EmailLayoutProps } from './layout';
 export { EmailFooterContext, type EmailFooterOptions };
 export { MagicLinkEmail, type MagicLinkEmailProps };
 export { NotificationEmail, type NotificationEmailProps };
+export { InvitationEmail, type InvitationEmailProps };
 
 // One entry per email. A new email adds its props type here and its component
 // to the registry, and the sender's job type picks it up from this map.
 interface TemplateProps {
   'magic-link': MagicLinkEmailProps;
   notification: NotificationEmailProps;
+  invitation: InvitationEmailProps;
 }
 
 export type EmailTemplate = keyof TemplateProps;
@@ -41,6 +47,10 @@ const registry: {
   notification: {
     subject: (p) => p.text,
     component: NotificationEmail,
+  },
+  invitation: {
+    subject: (p) => `You are invited to join ${p.clubName} on CedarScholar`,
+    component: InvitationEmail,
   },
 };
 

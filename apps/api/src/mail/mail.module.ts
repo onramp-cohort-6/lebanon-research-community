@@ -13,7 +13,8 @@ import { MAIL_QUEUE } from './mail.constants';
       defaultJobOptions: {
         attempts: 5,
         backoff: { type: 'exponential', delay: 5_000, jitter: 0.5 },
-        // Payloads contain sign-in links, so completed jobs are not kept
+        // Payloads contain sign-in links and invitation tokens, so completed
+        // jobs are not kept
         removeOnComplete: true,
         // Failed jobs are the dead-letter list. A sign-in link in one has
         // expired after 15 minutes anyway.

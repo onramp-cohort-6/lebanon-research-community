@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { MailService } from './mail.service';
+import { JOB_ID_KEEP_SECONDS, MailService } from './mail.service';
 import { MAIL_JOBS } from './mail.constants';
 import type { MailJob } from './mail.types';
 
@@ -28,13 +28,14 @@ describe('MailService', () => {
     expect(queue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_EMAIL, job);
   });
 
-  it('passes a jobId so a repeated enqueue queues one job', async () => {
+  it('passes a jobId, kept once done, so a repeated enqueue queues one job', async () => {
     queue.add.mockResolvedValue(undefined);
 
     await service.enqueue(job, { jobId: 'notification-1' });
 
     expect(queue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_EMAIL, job, {
       jobId: 'notification-1',
+      removeOnComplete: { age: JOB_ID_KEEP_SECONDS },
     });
   });
 

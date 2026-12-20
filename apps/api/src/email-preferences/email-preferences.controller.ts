@@ -30,6 +30,17 @@ export class EmailPreferencesController {
   @Post('dismiss')
   @HttpCode(204)
   async dismiss(@CurrentUser() user: User): Promise<void> {
-    await this.service.dismiss(user.id);
+    await this.service.markPrompted(user.id);
+  }
+
+  /**
+   * The popover was shown. Recorded at once, so a person who ignores it and
+   * reloads is not asked again for 60 days; the open card still takes an
+   * answer.
+   */
+  @Post('shown')
+  @HttpCode(204)
+  async shown(@CurrentUser() user: User): Promise<void> {
+    await this.service.markPrompted(user.id);
   }
 }

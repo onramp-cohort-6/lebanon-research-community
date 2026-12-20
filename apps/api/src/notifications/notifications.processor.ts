@@ -81,10 +81,9 @@ export class NotificationsProcessor extends WorkerHost {
       },
       { required: true, jobId: `notification-${notificationId}` },
     );
-    // A crash between the two calls leaves the row PENDING, so a retry queues
-    // it again: the jobId stops that while the first job is still known, but
-    // after it completes the person can get the email twice. Rare, and a
-    // duplicate is better than a lost email.
+    // A crash between the two calls leaves the row PENDING, so a retry or the
+    // sweeper queues it again: the jobId stops that, also after the first job
+    // completed (it is kept for JOB_ID_KEEP_SECONDS, far past any retry).
     await this.close(notificationId, 'SENT');
   }
 
