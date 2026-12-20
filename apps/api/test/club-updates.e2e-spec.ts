@@ -32,7 +32,11 @@ describe('Club updates email (e2e)', () => {
   // The plan job uses today's Beirut day, so the tests do too
   const today = beirutDay(new Date());
   const tomorrow = beirutDay(new Date(Date.now() + DAY_MS));
-  const since = () => new Date(Date.now() - DAY_MS).toISOString();
+  // The plan's window: the 24 hours up to now
+  const window = () => ({
+    since: new Date(Date.now() - DAY_MS).toISOString(),
+    until: new Date().toISOString(),
+  });
 
   const person = async (label: string, clubUpdates: boolean) => {
     const email = `${label}-${run}@email-test.example`;
@@ -110,6 +114,15 @@ describe('Club updates email (e2e)', () => {
     }
     return messages;
   };
+  /** Waits for the email to the address with this subject. */
+  const mailWithSubject = async (address: string, subject: string) => {
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      const found = (await search(address)).find((m) => m.Subject === subject);
+      if (found || Date.now() > deadline) return found;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 1500));
   const status = async (who: string, day: string) =>
     (
@@ -133,13 +146,22 @@ describe('Club updates email (e2e)', () => {
     service = app.get(ClubUpdatesService);
     prisma = ownerPrisma();
 
-    for (const who of ['reader', 'quiet', 'off', 'idle']) {
+    for (const who of [
+      'reader',
+      'quiet',
+      'off',
+      'idle',
+      'repeat',
+      'mover',
+      'late',
+    ]) {
       await person(who, who !== 'off');
     }
-    await club('A', ['reader', 'off']);
-    await club('B', ['reader']);
+    await club('A', ['reader', 'off', 'repeat', 'mover']);
+    await club('B', ['reader', 'mover']);
     await club('C', []); // nobody here: reader never joined it
     await club('D', ['idle']);
+    await club('E', ['late']); // its paper comes in a test
 
     // New in A: an upcoming session and a paper; a past session and a draft that must stay out
     await session('A', 'Upcoming in A', 24);
@@ -203,7 +225,7 @@ describe('Club updates email (e2e)', () => {
     const result = await service.send({
       userId: people.reader!.id,
       day: today,
-      since: since(),
+      ...window(),
     });
     expect(result).toBe('SENT');
 
@@ -236,47 +258,81 @@ describe('Club updates email (e2e)', () => {
   }, 30_000);
 
   it('does not send a second email for the same day, however often it runs', async () => {
-    const again = await service.send({
-      userId: people.reader!.id,
+    const first = await service.send({
+      userId: people.repeat!.id,
       day: today,
-      since: since(),
+      ...window(),
+    });
+    expect(first).toBe('SENT');
+    await mailTo(people.repeat!.email);
+
+    const again = await service.send({
+      userId: people.repeat!.id,
+      day: today,
+      ...window(),
     });
     expect(again).toBe('SKIPPED');
     await service.plan(new Date());
     await service.plan(new Date());
     await settle();
 
-    expect(await search(people.reader!.email)).toHaveLength(1);
+    expect(await search(people.repeat!.email)).toHaveLength(1);
   }, 30_000);
 
-  it('lists only the clubs the person is in on the next day', async () => {
+  it('lists only the clubs the person is in when it is sent', async () => {
     await prisma.membership.delete({
       where: {
         workspaceId_userId: {
           workspaceId: clubIds.B!,
-          userId: people.reader!.id,
+          userId: people.mover!.id,
         },
       },
     });
     const result = await service.send({
-      userId: people.reader!.id,
+      userId: people.mover!.id,
       day: tomorrow,
-      since: since(),
+      ...window(),
     });
     expect(result).toBe('SENT');
 
-    const messages = await mailTo(people.reader!.email, 2);
-    expect(messages).toHaveLength(2);
-    expect(messages.map((m) => m.Subject)).toContain(
+    // Only this send names one club; another test's plan run may add others
+    const second = (await mailWithSubject(
+      people.mover!.email,
       `What's new in Club A ${run}`,
-    );
-    const second = messages.find((m) => m.Subject.includes('Club A'))!;
+    ))!;
+    expect(second).toBeDefined();
     const full = (await (
       await fetch(`${base}/api/v1/message/${second.ID}`)
     ).json()) as { Text: string };
     expect(full.Text).toContain('Upcoming in A');
     expect(full.Text).not.toContain('Moved in B');
     expect(full.Text).not.toContain(`Club B ${run}`);
+  }, 30_000);
+
+  it('leaves what came after the planned window to the next email', async () => {
+    // Days of their own: no plan run in another test touches them
+    const cut = new Date();
+    await paper('E', 'Late paper in E', new Date(cut.getTime() + 60_000));
+    const late = (day: string, from: Date) =>
+      service.send({
+        userId: people.late!.id,
+        day,
+        since: from.toISOString(),
+        until: new Date(from.getTime() + DAY_MS).toISOString(),
+      });
+
+    // The run for the window that ends at `cut`, however late it runs
+    expect(await late('2031-01-01', new Date(cut.getTime() - DAY_MS))).toBe(
+      'EMPTY',
+    );
+    // The next window starts where that one ended, so the paper is not lost
+    expect(await late('2031-01-02', cut)).toBe('SENT');
+    const messages = await mailTo(people.late!.email);
+    expect(messages).toHaveLength(1);
+    const full = (await (
+      await fetch(`${base}/api/v1/message/${messages[0]!.ID}`)
+    ).json()) as { Text: string };
+    expect(full.Text).toContain('New paper: Late paper in E');
   }, 30_000);
 
   it('sends nothing to a person with Club updates off, and queues no job for them', async () => {
@@ -292,7 +348,7 @@ describe('Club updates email (e2e)', () => {
     const result = await service.send({
       userId: people.off!.id,
       day: today,
-      since: since(),
+      ...window(),
     });
     expect(result).toBe('SKIPPED');
     expect(await search(people.off!.email)).toHaveLength(0);
@@ -302,7 +358,7 @@ describe('Club updates email (e2e)', () => {
     const result = await service.send({
       userId: people.idle!.id,
       day: tomorrow,
-      since: since(),
+      ...window(),
     });
     expect(result).toBe('EMPTY');
     await settle();
@@ -314,7 +370,7 @@ describe('Club updates email (e2e)', () => {
       await service.send({
         userId: people.quiet!.id,
         day: tomorrow,
-        since: since(),
+        ...window(),
       }),
     ).toBe('EMPTY');
   }, 30_000);

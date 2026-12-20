@@ -17,9 +17,14 @@ export const PLAN_PAGE_SIZE = 500;
 /** The email goes out at 08:00 in Beirut and covers the 24 hours before. */
 export const SUMMARY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-/** `since` and `day` are fixed by the plan job so a retry covers the same window. */
+/**
+ * `day` and the window [since, until) are fixed by the plan job from the
+ * scheduled time, so a late run or a retry covers the same window and later
+ * changes wait for the next day's email.
+ */
 export interface SendJobData {
   userId: string;
   day: string;
   since: string;
+  until: string;
 }

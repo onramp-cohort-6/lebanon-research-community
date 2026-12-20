@@ -19,11 +19,14 @@ ALTER TABLE "club_updates_email" ADD CONSTRAINT "club_updates_email_user_id_fkey
 ALTER TABLE "club_updates_email" ADD CONSTRAINT "club_updates_email_status_check"
   CHECK ("status" IN ('PENDING', 'SENT', 'EMPTY'));
 
--- The daily club updates email (club-updates.service.ts): what is new since
--- p_since in the clubs p_user belongs to right now, at most p_per_club rows per
+-- The daily club updates email (club-updates.service.ts): what is new in
+-- [p_since, p_until) in the clubs p_user belongs to right now, at most p_per_club rows per
 -- club and kind, newest first. It crosses clubs, so it is SECURITY DEFINER and
 -- returns only what the email shows. Drafts (no paper_id) are private and left out.
-CREATE FUNCTION app.club_updates_for(p_user uuid, p_since timestamptz, p_per_club int)
+-- The window is half-open and fixed by the plan, so a late or retried send
+-- leaves later changes to the next day's email instead of showing them twice.
+CREATE FUNCTION app.club_updates_for(
+  p_user uuid, p_since timestamptz, p_until timestamptz, p_per_club int)
   RETURNS TABLE (
     workspace_id uuid, club_name text, club_slug text,
     item text, title text, at timestamptz, starts_at timestamptz)
@@ -35,10 +38,10 @@ CREATE FUNCTION app.club_updates_for(p_user uuid, p_since timestamptz, p_per_clu
         PARTITION BY u.workspace_id, u.item ORDER BY u.at DESC, u.title) AS rn
       FROM (
         SELECT w.id AS workspace_id, w.name AS club_name, w.slug AS club_slug,
-          CASE WHEN s.created_at >= p_since THEN 'SESSION_NEW'
+          CASE WHEN s.created_at >= p_since AND s.created_at < p_until THEN 'SESSION_NEW'
                ELSE 'SESSION_CHANGED' END AS item,
           s.title AS title,
-          CASE WHEN s.created_at >= p_since THEN s.created_at
+          CASE WHEN s.created_at >= p_since AND s.created_at < p_until THEN s.created_at
                ELSE s.updated_at END AS at,
           s.starts_at AS starts_at
         FROM public.membership m
@@ -46,7 +49,8 @@ CREATE FUNCTION app.club_updates_for(p_user uuid, p_since timestamptz, p_per_clu
         JOIN public.club_session s ON s.workspace_id = w.id
         WHERE m.user_id = p_user
           AND s.starts_at > now()
-          AND (s.created_at >= p_since OR s.updated_at >= p_since)
+          AND ((s.created_at >= p_since AND s.created_at < p_until)
+            OR (s.updated_at >= p_since AND s.updated_at < p_until))
         UNION ALL
         SELECT w.id, w.name, w.slug, 'PAPER', p.title, wp.created_at, NULL::timestamptz
         FROM public.membership m
@@ -55,10 +59,10 @@ CREATE FUNCTION app.club_updates_for(p_user uuid, p_since timestamptz, p_per_clu
         JOIN public.paper p ON p.id = wp.paper_id
         WHERE m.user_id = p_user
           AND wp.paper_id IS NOT NULL
-          AND wp.created_at >= p_since
+          AND wp.created_at >= p_since AND wp.created_at < p_until
       ) u
     ) r
     WHERE r.rn <= p_per_club
     ORDER BY r.club_name, r.item, r.at DESC $$;
-REVOKE ALL ON FUNCTION app.club_updates_for(uuid, timestamptz, int) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.club_updates_for(uuid, timestamptz, int) TO cedar_app;
+REVOKE ALL ON FUNCTION app.club_updates_for(uuid, timestamptz, timestamptz, int) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.club_updates_for(uuid, timestamptz, timestamptz, int) TO cedar_app;

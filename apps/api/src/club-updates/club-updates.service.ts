@@ -35,9 +35,12 @@ export class ClubUpdatesService {
    * retries alone. The job id holds the person and the day, so running the
    * plan twice queues each person once. Returns how many people it found.
    */
-  async plan(now: Date): Promise<number> {
-    const day = beirutDay(now);
-    const since = new Date(now.getTime() - SUMMARY_WINDOW_MS).toISOString();
+  async plan(scheduledAt: Date): Promise<number> {
+    const day = beirutDay(scheduledAt);
+    const until = scheduledAt.toISOString();
+    const since = new Date(
+      scheduledAt.getTime() - SUMMARY_WINDOW_MS,
+    ).toISOString();
     let after: string | undefined;
     let total = 0;
     for (;;) {
@@ -54,7 +57,7 @@ export class ClubUpdatesService {
       await this.queue.addBulk(
         page.map(({ userId }) => ({
           name: CLUB_UPDATES_JOBS.SEND,
-          data: { userId, day, since } satisfies SendJobData,
+          data: { userId, day, since, until } satisfies SendJobData,
           opts: { jobId: `club-updates-${userId}-${day}` },
         })),
       );
@@ -71,7 +74,7 @@ export class ClubUpdatesService {
    * on. Errors propagate so BullMQ retries with the same day and window.
    */
   async send(data: SendJobData): Promise<'SENT' | 'EMPTY' | 'SKIPPED'> {
-    const { userId, day, since } = data;
+    const { userId, day, since, until } = data;
 
     await this.prisma.$executeRaw`
       INSERT INTO "public"."club_updates_email" (user_id, day, status, updated_at)
@@ -94,7 +97,8 @@ export class ClubUpdatesService {
 
     const items = await this.prisma.$queryRaw<ClubUpdateRow[]>`
       SELECT * FROM app.club_updates_for(
-        ${userId}::uuid, ${new Date(since)}::timestamptz, ${ITEMS_PER_CLUB}::int)`;
+        ${userId}::uuid, ${new Date(since)}::timestamptz,
+        ${new Date(until)}::timestamptz, ${ITEMS_PER_CLUB}::int)`;
     if (items.length === 0) {
       await this.setStatus(userId, day, 'EMPTY');
       return 'EMPTY';
@@ -106,9 +110,11 @@ export class ClubUpdatesService {
     });
     if (!user) return 'SKIPPED';
 
-    // Queued after the reads, outside any transaction. If the process dies
-    // between this call and the status update below, the retry finds the row
-    // still PENDING and queues the email once more: at most one duplicate.
+    // Queued after the reads, outside any transaction. If the status update
+    // below fails, the retry finds the row still PENDING and queues again,
+    // but the mail job's id is the person and the day, so the queue keeps
+    // the first one and drops the copy (for DEDUPE_KEEP_SECONDS, far longer
+    // than any retry). A failed enqueue throws first, so it is retried.
     await this.mail.enqueue(
       {
         template: 'club-updates',
@@ -121,7 +127,7 @@ export class ClubUpdatesService {
         }),
         unsubscribe: { userId, category: 'CLUB_UPDATES' },
       },
-      { required: true },
+      { required: true, dedupeId: `club-updates-mail-${userId}-${day}` },
     );
     await this.setStatus(userId, day, 'SENT');
     this.logger.log(`club updates for ${day} queued for one person`);
