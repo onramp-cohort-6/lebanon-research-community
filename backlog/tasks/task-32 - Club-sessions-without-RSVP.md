@@ -32,7 +32,7 @@ PROJECT_CONTEXT.md 4.3: a title, a time, a place or online link, a host and an o
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
