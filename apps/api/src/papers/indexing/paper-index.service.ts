@@ -33,6 +33,7 @@ export interface PaperIndexJob {
   workspaceId: string; // the job sets this scope before it touches data
   workspacePaperId: string;
   userId?: string; // the member who added it or pressed Retry
+  runId?: string; // the indexing run (workspace_paper.index_run_id) this job belongs to
   lookupWaits?: number; // times a DOI paper waited for its abstract
 }
 
@@ -70,27 +71,36 @@ export class PaperIndexService {
     @InjectQueue(PAPER_INDEX_DEAD_QUEUE) private readonly deadQueue: Queue,
   ) {}
 
-  /** Runs one indexing job; returns what happened, for the worker's log. */
-  async index(job: PaperIndexJob): Promise<string> {
+  /**
+   * Runs one indexing job; returns what happened, for the worker's log.
+   * `attempt` counts from 1: a later attempt resumes from the chunks the
+   * earlier ones stored instead of embedding them (and paying) again.
+   */
+  async index(job: PaperIndexJob, attempt = 1): Promise<string> {
     const { workspaceId, workspacePaperId } = job;
     const started = Date.now();
-    const userId = job.userId;
+    const runId = job.runId ?? null; // null: a job queued before runs existed
+    const userId = await this.actorFor(job);
     if (!userId) {
-      // Every job names a member since task-20; only an older stub job has none
       this.logger.warn(
-        `index ${workspacePaperId}: the job names no member to act for`,
+        `index ${workspacePaperId}: workspace ${workspaceId} has no member to act for`,
       );
       return 'SKIPPED';
     }
+    const resume = attempt > 1;
+    // Every write names this run: once a Retry starts a new one, an older
+    // job changes nothing (review of #49)
+    const thisRun = { id: workspacePaperId, indexRunId: runId };
 
-    // 1. Load the copy and mark it INDEXING; a reindex starts from nothing
+    // 1. Load the copy and mark it INDEXING; a new run starts from nothing
     const row = await this.prisma.forWorkspace(
       workspaceId,
       userId,
       async (tx) => {
         const found = await tx.workspacePaper.findFirst({
-          where: { id: workspacePaperId },
+          where: thisRun,
           include: { paper: true, pdfFile: true },
+          omit: { readerText: true },
         });
         if (!found) return null;
         const waiting =
@@ -99,15 +109,19 @@ export class PaperIndexService {
           !this.arxivIdOf(found.paper) &&
           (job.lookupWaits ?? 0) < LOOKUP_WAITS;
         if (!waiting) {
-          await tx.paperChunk.deleteMany({ where: { workspacePaperId } });
+          if (!resume) {
+            await tx.paperChunk.deleteMany({ where: { workspacePaperId } });
+          }
           await tx.workspacePaper.updateMany({
-            where: { id: workspacePaperId },
-            data: {
-              indexStatus: 'INDEXING',
-              indexFailureReason: null,
-              indexedChunks: 0,
-              totalChunks: null,
-            },
+            where: thisRun,
+            data: resume
+              ? { indexStatus: 'INDEXING', indexFailureReason: null }
+              : {
+                  indexStatus: 'INDEXING',
+                  indexFailureReason: null,
+                  indexedChunks: 0,
+                  totalChunks: null,
+                },
           });
         }
         return { ...found, waiting };
@@ -115,7 +129,7 @@ export class PaperIndexService {
     );
     if (!row) {
       this.logger.log(
-        `index ${workspacePaperId}: not found in workspace ${workspaceId} for user ${userId} (removed, or they left the club)`,
+        `index ${workspacePaperId}: run ${runId} is not current in workspace ${workspaceId} (removed, or a newer run replaced it)`,
       );
       return 'SKIPPED';
     }
@@ -126,7 +140,7 @@ export class PaperIndexService {
       await this.indexQueue.add(
         PAPER_JOBS.INDEX,
         { ...job, userId, lookupWaits: waits } satisfies PaperIndexJob,
-        { delay: LOOKUP_WAIT_MS },
+        { delay: LOOKUP_WAIT_MS, jobId: `index-${runId}-wait-${waits}` },
       );
       this.logger.log(
         `index ${workspacePaperId}: waiting for the lookup of its abstract (${waits} of ${LOOKUP_WAITS})`,
@@ -141,34 +155,62 @@ export class PaperIndexService {
       throw permanent('This paper has no text to index.');
     }
     this.logger.log(
-      `index ${workspacePaperId}: ${extracted.source}, ${extracted.sections.length} sections, ${chunks.length} chunks${extracted.title ? `, title "${extracted.title}"` : ''}`,
+      `index ${workspacePaperId}: ${extracted.source}, ${extracted.sections.length} sections, ${chunks.length} chunks${extracted.title ? `, title "${extracted.title}"` : ''}${resume ? ` (attempt ${attempt}, resuming)` : ''}`,
     );
 
-    // 4. Store the reader's text, the total and a draft's title
-    const stored = await this.prisma.forWorkspace(workspaceId, userId, (tx) =>
-      tx.workspacePaper.updateMany({
-        where: { id: workspacePaperId },
-        data: {
-          indexSource: extracted.source,
-          readerText: extracted.sections as unknown as Prisma.InputJsonValue,
-          totalChunks: chunks.length,
-          // Only a draft takes its title from the PDF, and only when it has none
-          ...(row.paperId === null && row.title === null && extracted.title
-            ? { title: extracted.title.slice(0, MAX_TITLE_LENGTH) }
-            : {}),
-        },
-      }),
+    // 4. Store the reader's text, the total and a draft's title, and see
+    // which chunks an earlier attempt already stored
+    const done = await this.prisma.forWorkspace(
+      workspaceId,
+      userId,
+      async (tx) => {
+        const stored = await tx.workspacePaper.updateMany({
+          where: thisRun,
+          data: {
+            indexSource: extracted.source,
+            readerText: extracted.sections as unknown as Prisma.InputJsonValue,
+            totalChunks: chunks.length,
+            // Only a draft takes its title from the PDF, and only when it has none
+            ...(row.paperId === null && row.title === null && extracted.title
+              ? { title: extracted.title.slice(0, MAX_TITLE_LENGTH) }
+              : {}),
+          },
+        });
+        if (stored.count === 0) return null; // removed or replaced meanwhile
+        if (!resume) return 0;
+        // Groups are stored whole, so a sound earlier attempt left a
+        // multiple of EMBED_GROUP; anything else starts over
+        const existing = await tx.paperChunk.count({
+          where: { workspacePaperId },
+        });
+        if (existing % EMBED_GROUP === 0 && existing <= chunks.length) {
+          return existing;
+        }
+        await tx.paperChunk.deleteMany({ where: { workspacePaperId } });
+        return 0;
+      },
     );
-    if (stored.count === 0) return 'SKIPPED'; // removed meanwhile
+    if (done === null) return 'SKIPPED';
+    if (done > 0) {
+      this.logger.log(
+        `index ${workspacePaperId}: ${done} of ${chunks.length} chunks already stored, embedding the rest`,
+      );
+    }
 
     // 5. Embed in groups (one ai_run row each) and store each group's chunks
-    for (let start = 0; start < chunks.length; start += EMBED_GROUP) {
+    for (let start = done; start < chunks.length; start += EMBED_GROUP) {
       const group = chunks.slice(start, start + EMBED_GROUP);
       const vectors = await this.embed(workspaceId, userId, group);
-      const written = await this.prisma.forWorkspace(
+      const current = await this.prisma.forWorkspace(
         workspaceId,
         userId,
         async (tx) => {
+          // The progress update checks the run first: a replaced run stores nothing
+          const moved = await tx.workspacePaper.updateMany({
+            where: thisRun,
+            data: { indexedChunks: start + group.length },
+          });
+          if (moved.count === 0) return false;
           // Raw SQL is not scoped by forWorkspace: it names the workspace
           // itself, and row-level security checks it again
           await tx.$executeRaw`
@@ -185,19 +227,16 @@ export class PaperIndexService {
                   ${`[${vectors[i]!.join(',')}]`}::vector, ${EMBEDDING_MODEL})`,
               ),
             )}`;
-          return tx.workspacePaper.updateMany({
-            where: { id: workspacePaperId },
-            data: { indexedChunks: start + group.length },
-          });
+          return true;
         },
       );
-      if (written.count === 0) return 'SKIPPED';
+      if (!current) return 'SKIPPED';
     }
 
     // 6. Done
     await this.prisma.forWorkspace(workspaceId, userId, (tx) =>
       tx.workspacePaper.updateMany({
-        where: { id: workspacePaperId },
+        where: thisRun,
         data: { indexStatus: 'INDEXED' },
       }),
     );
@@ -212,11 +251,11 @@ export class PaperIndexService {
    * reason, and a job that ran out of tries is kept on the dead-letter queue.
    */
   async fail(job: PaperIndexJob, reason: string, outOfTries: boolean) {
-    const userId = job.userId;
+    const userId = await this.actorFor(job);
     if (userId) {
       await this.prisma.forWorkspace(job.workspaceId, userId, (tx) =>
         tx.workspacePaper.updateMany({
-          where: { id: job.workspacePaperId },
+          where: { id: job.workspacePaperId, indexRunId: job.runId ?? null },
           data: { indexStatus: 'FAILED', indexFailureReason: reason },
         }),
       );
@@ -227,6 +266,40 @@ export class PaperIndexService {
     this.logger.warn(
       `index ${job.workspacePaperId} in workspace ${job.workspaceId}: FAILED (${reason})${outOfTries ? ', moved to the dead-letter queue' : ''}`,
     );
+  }
+
+  /**
+   * Who the job acts as: the member who added the paper or pressed Retry,
+   * while they are still in the club; else (they left, or the job predates
+   * jobs naming a member) the club's longest-standing admin, then moderator,
+   * so the paper still finishes or shows its failure (review of #49).
+   * Membership is public directory information, readable outside a scope
+   * like the workspace guard's own lookup (docs/row-level-security.md).
+   */
+  private async actorFor(job: PaperIndexJob): Promise<string | null> {
+    const members = await this.prisma.membership.findMany({
+      where: {
+        workspaceId: job.workspaceId,
+        OR: [
+          ...(job.userId ? [{ userId: job.userId }] : []),
+          { role: { in: ['ADMIN', 'MODERATOR'] } },
+        ],
+      },
+      orderBy: { joinedAt: 'asc' },
+      select: { userId: true, role: true },
+    });
+    if (job.userId && members.some((m) => m.userId === job.userId)) {
+      return job.userId;
+    }
+    const stand =
+      members.find((m) => m.role === 'ADMIN') ??
+      members.find((m) => m.role === 'MODERATOR');
+    if (stand) {
+      this.logger.log(
+        `index ${job.workspacePaperId}: ${job.userId ? `${job.userId} is no longer in the club` : 'the job names no member'}, acting as ${stand.role} ${stand.userId}`,
+      );
+    }
+    return stand?.userId ?? null;
   }
 
   private async extract(row: {
