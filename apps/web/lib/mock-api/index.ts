@@ -235,22 +235,6 @@ const routes: [string, string, Handler][] = [
       };
     },
   ],
-
-  [
-    'POST',
-    '/workspaces/:wid/papers/:pid/reindex',
-    ({ params }) => {
-      const paper = findPaper(params.wid ?? '', params.pid ?? '');
-      paper.index = {
-        status: 'QUEUED',
-        indexedChunks: 0,
-        totalChunks: null,
-        failureReason: null,
-        source: null,
-      };
-      return paper;
-    },
-  ],
 ];
 
 function match(pattern: string, path: string): Record<string, string> | null {

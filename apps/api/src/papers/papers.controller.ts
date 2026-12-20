@@ -15,7 +15,8 @@ import {
   type WorkspacePaperListResponse,
   type WorkspacePaperResponse,
 } from '@repo/contracts';
-import { CurrentWorkspace, WorkspaceRole } from '../auth/decorators';
+import { CurrentWorkspace, RateLimit, WorkspaceRole } from '../auth/decorators';
+import { AI_RATE_LIMIT } from '../auth/rate-limit.constants';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { ZodValidationPipe } from '../common/pipes';
 import { PapersService } from './papers.service';
@@ -48,6 +49,17 @@ export class PapersController {
     @Param('paperId', ParseUUIDPipe) paperId: string,
   ): Promise<PaperReaderResponse> {
     return this.papers.reader(scope, paperId);
+  }
+
+  /** Retry for a paper whose indexing failed: any member (task-20). */
+  @Post(':paperId/reindex')
+  @HttpCode(202)
+  @RateLimit(AI_RATE_LIMIT) // the job calls the embedding model
+  reindex(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Param('paperId', ParseUUIDPipe) paperId: string,
+  ): Promise<WorkspacePaperResponse> {
+    return this.papers.reindex(scope, paperId);
   }
 
   @Delete(':paperId')
