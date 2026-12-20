@@ -67,6 +67,8 @@ model User {
   connectionsRequested   Connection[]        @relation("ConnectionRequester")
   joinRequests           JoinRequest[]       @relation("JoinRequestUser")
   joinRequestsDecided    JoinRequest[]       @relation("JoinRequestDecidedBy")
+  invitations            Invitation[]        @relation("InvitationUser")
+  invitationsSent        Invitation[]        @relation("InvitationInvitedBy")
   clubRatings            ClubRating[]
   emailPreference        EmailPreference?
   emailConsentEvents     EmailConsentEvent[]
@@ -370,6 +372,7 @@ model Workspace {
   memberships  Membership[]
   sessions     ClubSession[]
   joinRequests JoinRequest[]
+  invitations  Invitation[]
   clubRatings  ClubRating[]
   auditLogs    AuditLog[]
   aiRuns       AiRun[]
@@ -447,6 +450,32 @@ model JoinRequest {
   @@index([userId], map: "join_request_user_id_idx")
   @@index([decidedById], map: "join_request_decided_by_id_idx")
   @@map("join_request")
+  @@schema("public")
+}
+
+// An admin's invitation to a club or lab (task-14). Open while acceptedAt is
+// null and expiresAt is ahead; withdrawing it, or inviting again, deletes it.
+model Invitation {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  workspaceId String         @map("workspace_id") @db.Uuid
+  userId      String?        @map("user_id") @db.Uuid // the person invited; null when invited by email
+  email       String? // lowercase; null when invited by account. CHECK invitation_addressee_check: exactly one of the two
+  role        MembershipRole // what accepting makes them
+  tokenHash   String         @unique(map: "invitation_token_hash_key") @map("token_hash") // SHA-256 of the emailed token, which is never stored
+  invitedById String?        @map("invited_by_id") @db.Uuid // null once that account is deleted
+  expiresAt   DateTime       @map("expires_at") @db.Timestamptz(3)
+  acceptedAt  DateTime?      @map("accepted_at") @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation("InvitationUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User?     @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt], map: "invitation_workspace_id_created_at_idx") // the admin's list
+  @@index([userId], map: "invitation_user_id_idx")
+  @@index([invitedById], map: "invitation_invited_by_id_idx")
+  @@map("invitation")
   @@schema("public")
 }
 
@@ -562,18 +591,25 @@ model WorkspacePaper {
   title              String? // a draft's title, read from the PDF by indexing (task-20); null = Untitled
   indexStatus        String   @default("QUEUED") @map("index_status") // CHECK workspace_paper_index_status_check: QUEUED, INDEXING, INDEXED, FAILED
   indexFailureReason String?  @map("index_failure_reason")
+  indexedChunks      Int      @default(0) @map("indexed_chunks") // chunks embedded so far (task-20)
+  totalChunks        Int?     @map("total_chunks") // known once the text is split; null before
+  indexSource        String?  @map("index_source") // CHECK workspace_paper_index_source_check: PDF, ARXIV_PDF, ABSTRACT; what was indexed
+  readerText         Json?    @map("reader_text") // the extracted sections and paragraphs the reader shows (task-20)
+  indexRunId         String?  @map("index_run_id") @db.Uuid // the current indexing run: a job of an older run finds it changed and stops (task-20)
   addedById          String?  @map("added_by_id") @db.Uuid // null once that account is deleted
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  paper     Paper?      @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  paper     Paper?       @relation(fields: [paperId], references: [id], onDelete: Restrict)
   // Composite, so a paper can only use a PDF of its own workspace (AGENTS.md)
-  pdfFile   StoredFile? @relation(fields: [workspaceId, pdfFileId], references: [workspaceId, id], onDelete: NoAction, map: "workspace_paper_pdf_file_fkey")
-  addedBy   User?       @relation("PaperAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  pdfFile   StoredFile?  @relation(fields: [workspaceId, pdfFileId], references: [workspaceId, id], onDelete: NoAction, map: "workspace_paper_pdf_file_fkey")
+  addedBy   User?        @relation("PaperAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  chunks    PaperChunk[]
 
   @@unique([workspaceId, paperId], map: "workspace_paper_workspace_id_paper_id_key") // one copy of a paper per workspace
   @@unique([workspaceId, pdfFileId], map: "workspace_paper_workspace_id_pdf_file_id_key") // one paper per PDF
+  @@unique([workspaceId, id], map: "workspace_paper_workspace_id_id_key") // target of paper_chunk's composite FK
   @@index([workspaceId, createdAt(sort: Desc)], map: "workspace_paper_workspace_id_created_at_idx") // the library, newest first
   @@index([paperId], map: "workspace_paper_paper_id_idx")
   @@index([addedById], map: "workspace_paper_added_by_id_idx")
@@ -639,5 +675,32 @@ model AiRun {
   @@index([userId, createdAt], map: "ai_run_user_id_created_at_idx")
   @@index([feature, createdAt], map: "ai_run_feature_created_at_idx")
   @@map("ai_run")
+  @@schema("public")
+}
+
+// One passage of a workspace's copy of a paper, with its embedding (task-20,
+// PROJECT_CONTEXT.md 4.6). It carries the workspace like every tenant row
+// ("embeddings carry the tenant"), and its paragraphs are the reader's, so a
+// citation can highlight the passage. Written by the paper-index worker only.
+model PaperChunk {
+  id               String                       @id @default(uuid(7)) @db.Uuid
+  workspaceId      String                       @map("workspace_id") @db.Uuid
+  workspacePaperId String                       @map("workspace_paper_id") @db.Uuid
+  position         Int // 0-based order in the paper
+  sectionHeading   String?                      @map("section_heading") // null before the first heading
+  firstParagraphId String                       @map("first_paragraph_id") // reader paragraph ids, e.g. "s2p3"
+  lastParagraphId  String                       @map("last_paragraph_id")
+  text             String
+  tokenCount       Int                          @map("token_count") // estimated, about 4 characters a token
+  embedding        Unsupported("vector(1536)")? // EMBEDDING_DIMENSIONS in apps/api/src/ai/ai.constants.ts
+  embeddingModel   String                       @map("embedding_model") // EMBEDDING_MODEL; a model change re-embeds only stale rows
+  createdAt        DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // Composite, so a chunk can only belong to a paper of its own workspace (AGENTS.md)
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_chunk_workspace_paper_fkey")
+
+  @@unique([workspacePaperId, position], map: "paper_chunk_workspace_paper_id_position_key")
+  @@index([workspaceId], map: "paper_chunk_workspace_id_idx")
+  @@map("paper_chunk")
   @@schema("public")
 }

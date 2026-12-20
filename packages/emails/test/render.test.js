@@ -57,3 +57,25 @@ test('the sign-in email has no unsubscribe line', async () => {
 
   assert.doesNotMatch(html, /Unsubscribe/);
 });
+
+test('the invitation email has the club, the role and the link in both versions', async () => {
+  const acceptUrl = 'http://localhost:3000/invitations/accept?token=inv123';
+  const { subject, html, text } = await renderEmail('invitation', {
+    userName: 'Omar',
+    inviterName: 'Layla',
+    clubName: 'Beirut NLP',
+    role: 'a moderator',
+    acceptUrl,
+    email: 'omar@example.com',
+    until: '3 January 2027',
+  });
+
+  assert.equal(subject, 'You are invited to join Beirut NLP on CedarScholar');
+  for (const version of [html, text]) {
+    assert.ok(version.includes(acceptUrl));
+    assert.ok(version.includes('Layla invited you to join Beirut NLP as a moderator'));
+    assert.ok(version.includes('omar@example.com'));
+    assert.ok(version.includes('3 January 2027'));
+  }
+  assert.doesNotMatch(html, /Unsubscribe/);
+});

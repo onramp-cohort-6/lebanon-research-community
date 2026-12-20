@@ -498,6 +498,7 @@ const indexed = (total: number) => ({
   indexedChunks: total,
   totalChunks: total,
   failureReason: null,
+  source: null,
 });
 
 export const papers: WorkspacePaperResponse[] = [
@@ -546,6 +547,7 @@ export const papers: WorkspacePaperResponse[] = [
       indexedChunks: 38,
       totalChunks: 112,
       failureReason: null,
+      source: null,
     },
     ratingAverage: null,
     noteCount: 0,
@@ -614,6 +616,7 @@ export const papers: WorkspacePaperResponse[] = [
       indexedChunks: 0,
       totalChunks: null,
       failureReason: 'The PDF is a scanned image with no text layer.',
+      source: null,
     },
     ratingAverage: null,
     noteCount: 2,

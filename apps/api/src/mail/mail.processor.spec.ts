@@ -6,6 +6,7 @@ import type { MailTransport } from './mail.transport';
 import type { MailJob } from './mail.types';
 import { renderEmail } from '@repo/emails';
 import { UnsubscribeLinks } from './unsubscribe-links';
+import type { PrismaService } from '../database/prisma.service';
 
 // Rendering is tested in packages/emails; React's server renderer cannot load
 // inside Jest's sandbox
@@ -48,6 +49,7 @@ describe('MailProcessor', () => {
     processor = new MailProcessor(
       transport as unknown as MailTransport,
       new UnsubscribeLinks(),
+      {} as PrismaService,
     );
   });
 
@@ -63,6 +65,33 @@ describe('MailProcessor', () => {
         html: expect.stringContaining('token=abc') as string,
         text: expect.stringContaining('token=abc') as string,
       }),
+    );
+  });
+
+  it('still delivers a sign-in job queued before the upgrade, with its old name and payload', async () => {
+    transport.send.mockResolvedValue(undefined);
+
+    await processor.process({
+      id: '8',
+      name: 'send-magic-link',
+      data: {
+        email: 'old@example.com',
+        magicLink: 'http://x/auth/verify?token=old',
+        isNewAccount: false,
+      },
+    } as unknown as Job<MailJob>);
+
+    expect(renderEmail).toHaveBeenCalledWith(
+      'magic-link',
+      {
+        magicLink: 'http://x/auth/verify?token=old',
+        userName: undefined,
+        isNewAccount: false,
+      },
+      undefined,
+    );
+    expect(transport.send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'old@example.com' }),
     );
   });
 
