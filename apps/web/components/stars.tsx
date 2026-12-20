@@ -37,10 +37,12 @@ export function StarInput({
   value,
   onChange,
   label,
+  size = 'md',
 }: {
   value: number;
   onChange: (v: number) => void;
   label: string;
+  size?: 'sm' | 'md';
 }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex gap-1">
@@ -56,7 +58,7 @@ export function StarInput({
         >
           <Star
             className={cn(
-              'h-7 w-7',
+              size === 'sm' ? 'h-5 w-5' : 'h-7 w-7',
               n <= value
                 ? 'fill-foreground text-foreground'
                 : 'fill-transparent text-gray-400',

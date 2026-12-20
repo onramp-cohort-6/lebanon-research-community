@@ -6,6 +6,7 @@ import {
   achievementWorld,
   type AchievementWorld,
 } from './achievement-fixtures';
+import { ownerPrisma } from './owner-prisma';
 
 // The verification queue and decisions by institution admins (task-12),
 // through the real API
@@ -127,7 +128,7 @@ describe('Achievements: verification by the named institution (e2e)', () => {
       where: { id: toVerify },
     });
     expect(row.reviewedById).toBe(w.people.aubadmin);
-    const audit = await w.prisma.auditLog.findMany({
+    const audit = await ownerPrisma().auditLog.findMany({
       where: { detail: { path: ['achievementId'], equals: toVerify } },
     });
     expect(audit).toHaveLength(1);
@@ -150,7 +151,7 @@ describe('Achievements: verification by the named institution (e2e)', () => {
       rejectionReason: 'No DOI to check',
     });
     await review('csadmin', csEntry, { decision: 'VERIFY' }).expect(200);
-    const audit = await w.prisma.auditLog.count({
+    const audit = await ownerPrisma().auditLog.count({
       where: { action: 'ACHIEVEMENT_REJECTED', actorId: w.people.aubadmin },
     });
     expect(audit).toBe(1);
@@ -224,7 +225,7 @@ describe('Achievements: verification by the named institution (e2e)', () => {
     });
     // The audit log still holds the earlier decision
     expect(
-      await w.prisma.auditLog.count({
+      await ownerPrisma().auditLog.count({
         where: { action: 'ACHIEVEMENT_VERIFIED', actorId: w.people.aubadmin },
       }),
     ).toBe(1);

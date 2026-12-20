@@ -52,7 +52,7 @@ export function PostAttachmentView({
           <span className="eyebrow block">Session · {s.workspace.name}</span>
           <span className="line-clamp-1 block font-semibold">{s.title}</span>
           <span className="block text-sm text-muted-foreground">
-            {t.weekdayTime} · {s.location}
+            {t.weekdayTime} · {s.location ?? 'Online'}
           </span>
         </span>
       </Link>

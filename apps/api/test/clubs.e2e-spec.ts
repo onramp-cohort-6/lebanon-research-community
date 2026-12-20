@@ -15,6 +15,7 @@ import { setupApp } from '../src/app.setup';
 import { PrismaService } from '../src/database/prisma.service';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
+import { ownerPrisma } from './owner-prisma';
 
 const CARD_FIELDS = [
   'cadence',
@@ -93,7 +94,7 @@ describe('Clubs (e2e)', () => {
     });
     theory = await create('bilal', { name: `Theory ${run}` });
     // A second member, so the member sort has something to sort
-    await prisma.membership.create({
+    await ownerPrisma().membership.create({
       data: { workspaceId: theory.id, userId: ids.amal!, role: 'MEMBER' },
     });
   });
@@ -103,6 +104,7 @@ describe('Clubs (e2e)', () => {
     await prisma.workspace.deleteMany({ where: { founderId: { in: users } } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });
     await app.close();
+    await ownerPrisma().$disconnect();
   });
 
   describe('create', () => {

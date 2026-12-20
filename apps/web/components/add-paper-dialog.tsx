@@ -27,8 +27,10 @@ import {
 import { cn } from '@/lib/utils';
 
 export function AddPaperDialog({
+  workspaceId,
   onAdd,
 }: {
+  workspaceId: string;
   onAdd: (b: PaperAddRequest) => Promise<WorkspacePaperResponse>;
 }) {
   const [open, setOpen] = useState(false);
@@ -54,7 +56,7 @@ export function AddPaperDialog({
   const choosePdf = async (file: File) => {
     setUploading(true);
     try {
-      const uploaded = await uploadFile(file, 'PAPER_PDF');
+      const uploaded = await uploadFile(file, 'PAPER_PDF', workspaceId);
       setPdf({ id: uploaded.id, name: uploaded.originalName });
       setValue('fileId', uploaded.id, { shouldValidate: true });
     } catch (e) {

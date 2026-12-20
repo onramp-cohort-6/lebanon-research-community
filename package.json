@@ -1,5 +1,5 @@
 {
-  "name": "bootcamp-starter",
+  "name": "cedarscholar",
   "private": true,
   "scripts": {
     "setup": "node scripts/setup.mjs",
@@ -22,6 +22,7 @@
     "db:deploy": "npm run db:deploy --workspace=@repo/db",
     "db:seed": "npm run db:seed --workspace=@repo/db",
     "db:demo": "npm run db:demo --workspace=@repo/db --",
+    "db:app-role": "npm run db:app-role --workspace=@repo/db",
     "db:reset": "npm run db:reset --workspace=@repo/db --"
   },
   "devDependencies": {

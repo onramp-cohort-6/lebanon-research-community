@@ -28,6 +28,7 @@
       "cache": false,
       "env": [
         "DATABASE_URL",
+        "TEST_OWNER_DATABASE_URL",
         "REDIS_URL",
         "MAILPIT_URL",
         "APP_URL",
