@@ -10,7 +10,7 @@ import { ownerPrisma } from './owner-prisma';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { RankingService } from '../src/ranking/ranking.service';
-import { bayesianScore } from '../src/workspaces/rating-rules';
+import { RANKING_WEIGHT, bayesianScore } from '../src/workspaces/rating-rules';
 
 // Rating a club through the real API and Postgres (task-16): who may rate,
 // the counters and the score kept in the rating's transaction, concurrent
@@ -81,6 +81,31 @@ describe('Club ratings (e2e)', () => {
     return _sum.ratingCount ? (_sum.ratingSum ?? 0) / _sum.ratingCount : 0;
   };
 
+  // The platform average C every score is computed with, as the API read it:
+  // solved back out of the stored score, (sum + m·C) / (count + m)
+  const averageUsed = (row: {
+    rankScore: number;
+    ratingCount: number;
+    ratingSum: number;
+  }) =>
+    (row.rankScore * (row.ratingCount + RANKING_WEIGHT) - row.ratingSum) /
+    RANKING_WEIGHT;
+  // C is shared by every club, and other suites rate clubs in parallel in CI,
+  // so C can move between the API's write and the test's read. A score is
+  // right when the C it used lies between C just before the rating (with
+  // this rating added) and C just after: with nothing in parallel, both are
+  // the same number. The old bug, C read without this rating, fails it.
+  const expectAverageBetween = (used: number, a: number, b: number) => {
+    expect(used).toBeGreaterThanOrEqual(Math.min(a, b) - 1e-9);
+    expect(used).toBeLessThanOrEqual(Math.max(a, b) + 1e-9);
+  };
+  const totals = async () => {
+    const { _sum } = await prisma.workspace.aggregate({
+      _sum: { ratingCount: true, ratingSum: true },
+    });
+    return { count: _sum.ratingCount ?? 0, sum: _sum.ratingSum ?? 0 };
+  };
+
   let main: ClubDetailResponse;
 
   beforeAll(async () => {
@@ -108,6 +133,7 @@ describe('Club ratings (e2e)', () => {
   });
 
   it('records a rating, the counters and the score', async () => {
+    const before = await totals();
     const res = await rate('member', main.slug, {
       stars: 4,
       clarity: 5,
@@ -127,9 +153,17 @@ describe('Club ratings (e2e)', () => {
       mentorship: null,
     });
     // C counts this rating: it is read after the counters are updated
-    const c = await platformAverage();
+    const after = await platformAverage();
     const row = await counters(main.id);
-    expect(row.rankScore).toBeCloseTo(bayesianScore(1, 4, c), 6);
+    expectAverageBetween(
+      averageUsed(row),
+      (before.sum + 4) / (before.count + 1),
+      after,
+    );
+    expect(row.rankScore).toBeCloseTo(
+      bayesianScore(1, 4, averageUsed(row)),
+      10,
+    );
     expect(detail.score).toBeCloseTo(row.rankScore, 10);
   });
 
@@ -228,13 +262,31 @@ describe('Club ratings (e2e)', () => {
   it('gives the same score when the same rating is sent again', async () => {
     const club = await create('admin', 'Retried');
     await join(club.id, 'member');
+    const before = await totals();
     await rate('member', club.slug, { stars: 5 }).expect(200);
-    const first = (await counters(club.id)).rankScore;
-    // The score counts this rating in C, so it matches the totals now
-    expect(first).toBeCloseTo(bayesianScore(1, 5, await platformAverage()), 6);
+    const first = await counters(club.id);
+    // The score counts this rating in C
+    expectAverageBetween(
+      averageUsed(first),
+      (before.sum + 5) / (before.count + 1),
+      await platformAverage(),
+    );
 
+    // The same rating again changes no total, so the score is computed with
+    // the same C, unless another suite rated a club in between
+    const around = await totals();
     await rate('member', club.slug, { stars: 5 }).expect(200);
-    expect((await counters(club.id)).rankScore).toBeCloseTo(first, 10);
+    const again = await counters(club.id);
+    const unchanged = await totals();
+    if (around.count === unchanged.count && around.sum === unchanged.sum) {
+      expect(again.rankScore).toBeCloseTo(first.rankScore, 10);
+    } else {
+      expectAverageBetween(
+        averageUsed(again),
+        around.sum / around.count,
+        unchanged.sum / unchanged.count,
+      );
+    }
   });
 
   it('recounts every club from the ratings overnight', async () => {
