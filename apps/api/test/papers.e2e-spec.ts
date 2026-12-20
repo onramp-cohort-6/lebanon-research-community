@@ -213,6 +213,22 @@ describe('Club library (e2e)', () => {
     ]);
   });
 
+  it('gives two clubs adding the same new paper at once one catalog row', async () => {
+    const raced = `10.5555/run-${run}-race`;
+    const [inA, inB] = await Promise.all([
+      as('mona').post(`/workspaces/${ids.A}/papers`, {
+        source: 'DOI',
+        identifier: raced,
+      }),
+      as('bilal').post(`/workspaces/${ids.B}/papers`, {
+        source: 'DOI',
+        identifier: raced,
+      }),
+    ]);
+    expect([inA.status, inB.status]).toEqual([201, 201]);
+    expect(await prisma.paper.count({ where: { doi: raced } })).toBe(1);
+  });
+
   it('stores an arXiv id without its version', async () => {
     const res = await as('mona')
       .post(`/workspaces/${ids.A}/papers`, {
@@ -290,7 +306,11 @@ describe('Club library (e2e)', () => {
   });
 
   it("serves a paper PDF only to its workspace's members", async () => {
-    await as('mira').get(`/files/${ids.draftFile}/content`).expect(302);
+    const opened = await as('mira')
+      .get(`/files/${ids.draftFile}/content`)
+      .expect(302);
+    // Never cached, so another account on the same browser cannot reuse it
+    expect(opened.headers['cache-control']).toBe('no-store');
     await as('bilal').get(`/files/${ids.draftFile}/content`).expect(404);
   });
 

@@ -156,7 +156,10 @@ export class FilesService {
    * workspace's members. Attachments stay with their owner until posts exist;
    * then the post's visibility decides (docs/DATABASE_DESIGN.md §11).
    */
-  async downloadUrl(viewerId: string, fileId: string): Promise<string> {
+  async downloadUrl(
+    viewerId: string,
+    fileId: string,
+  ): Promise<{ url: string; cacheControl: string }> {
     const file = await this.prisma.storedFile.findFirst({
       where: { id: fileId, status: 'READY' },
     });
@@ -171,11 +174,21 @@ export class FilesService {
     // 404 for both "missing" and "not yours", so ids cannot be probed
     if (!visible) throw new NotFoundException('File not found');
 
-    return this.storage.presignDownload(file.objectKey, {
+    // An avatar is public to anyone signed in, so the browser may keep it.
+    // Anything else is private: never cached, so a second account on a shared
+    // browser cannot open it from the cache without the membership check.
+    const cacheControl =
+      file.purpose === 'AVATAR'
+        ? `private, max-age=${DOWNLOAD_URL_TTL_SECONDS - 60}`
+        : 'no-store';
+    const url = await this.storage.presignDownload(file.objectKey, {
       contentType: file.contentType,
       fileName: file.originalName,
       expiresIn: DOWNLOAD_URL_TTL_SECONDS,
+      cacheControl:
+        file.purpose === 'AVATAR' ? 'private, max-age=3600' : 'no-store',
     });
+    return { url, cacheControl };
   }
 
   // Files are reached by id from any route, so these two membership reads
