@@ -1,0 +1,333 @@
+import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue, UnrecoverableError } from 'bullmq';
+import { Prisma } from '@repo/db';
+import { EMBEDDING_MODEL } from '../../ai/ai.constants';
+import { AiService } from '../../ai/ai.service';
+import { PrismaService } from '../../database/prisma.service';
+import { StorageService } from '../../storage/storage.service';
+import { normalizeArxivId } from '../paper-identifiers';
+import {
+  EMBED_GROUP,
+  INDEX_PROMPT_VERSION,
+  LOOKUP_WAIT_MS,
+  LOOKUP_WAITS,
+  MAX_PAPER_PDF_BYTES,
+  MAX_TITLE_LENGTH,
+  PAPER_INDEX_DEAD_QUEUE,
+  PAPER_INDEX_QUEUE,
+  PAPER_JOBS,
+  PAPER_PDF_SOURCE,
+} from '../papers.constants';
+import type { PaperPdfSource } from './paper-pdf-source';
+import {
+  chunkSections,
+  toSections,
+  type PaperChunkDraft,
+  type ReaderSection,
+} from './paper-text';
+import { MIN_TEXT_CHARS, readPdf, type PdfText } from './pdf-text';
+
+/** One workspace copy of a paper to index, and who the work is done for. */
+export interface PaperIndexJob {
+  workspaceId: string; // the job sets this scope before it touches data
+  workspacePaperId: string;
+  userId?: string; // the member who added it or pressed Retry
+  lookupWaits?: number; // times a DOI paper waited for its abstract
+}
+
+type IndexSource = 'PDF' | 'ARXIV_PDF' | 'ABSTRACT';
+
+interface Extracted {
+  source: IndexSource;
+  sections: ReaderSection[];
+  title: string | null; // a draft's title read from its PDF
+}
+
+/** A failure retrying cannot fix: the paper shows it at once, no retries. */
+const permanent = (reason: string) => new UnrecoverableError(reason);
+
+// "10.48550/arXiv.1706.03762" is arXiv's own DOI for 1706.03762
+const ARXIV_DOI = /^10\.48550\/arxiv\.(.+)$/i;
+
+/**
+ * Indexes a workspace's copy of a paper (task-20, PROJECT_CONTEXT.md 4.6):
+ * reads its text, splits it into chunks, embeds them through AiService and
+ * stores them on paper_chunk with the workspace. Database work runs in short
+ * forWorkspace calls; the download, the PDF and the model call run between
+ * them, never inside one (AGENTS.md).
+ */
+@Injectable()
+export class PaperIndexService {
+  private readonly logger = new Logger(PaperIndexService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ai: AiService,
+    private readonly storage: StorageService,
+    @Inject(PAPER_PDF_SOURCE) private readonly pdfSource: PaperPdfSource,
+    @InjectQueue(PAPER_INDEX_QUEUE) private readonly indexQueue: Queue,
+    @InjectQueue(PAPER_INDEX_DEAD_QUEUE) private readonly deadQueue: Queue,
+  ) {}
+
+  /** Runs one indexing job; returns what happened, for the worker's log. */
+  async index(job: PaperIndexJob): Promise<string> {
+    const { workspaceId, workspacePaperId } = job;
+    const started = Date.now();
+    const userId = job.userId;
+    if (!userId) {
+      // Every job names a member since task-20; only an older stub job has none
+      this.logger.warn(
+        `index ${workspacePaperId}: the job names no member to act for`,
+      );
+      return 'SKIPPED';
+    }
+
+    // 1. Load the copy and mark it INDEXING; a reindex starts from nothing
+    const row = await this.prisma.forWorkspace(
+      workspaceId,
+      userId,
+      async (tx) => {
+        const found = await tx.workspacePaper.findFirst({
+          where: { id: workspacePaperId },
+          include: { paper: true, pdfFile: true },
+        });
+        if (!found) return null;
+        const waiting =
+          found.paper?.lookupStatus === 'PENDING' &&
+          !found.pdfFileId &&
+          !this.arxivIdOf(found.paper) &&
+          (job.lookupWaits ?? 0) < LOOKUP_WAITS;
+        if (!waiting) {
+          await tx.paperChunk.deleteMany({ where: { workspacePaperId } });
+          await tx.workspacePaper.updateMany({
+            where: { id: workspacePaperId },
+            data: {
+              indexStatus: 'INDEXING',
+              indexFailureReason: null,
+              indexedChunks: 0,
+              totalChunks: null,
+            },
+          });
+        }
+        return { ...found, waiting };
+      },
+    );
+    if (!row) {
+      this.logger.log(
+        `index ${workspacePaperId}: not found in workspace ${workspaceId} for user ${userId} (removed, or they left the club)`,
+      );
+      return 'SKIPPED';
+    }
+
+    // 2. A DOI paper's abstract comes from its lookup: wait for it a while
+    if (row.waiting) {
+      const waits = (job.lookupWaits ?? 0) + 1;
+      await this.indexQueue.add(
+        PAPER_JOBS.INDEX,
+        { ...job, userId, lookupWaits: waits } satisfies PaperIndexJob,
+        { delay: LOOKUP_WAIT_MS },
+      );
+      this.logger.log(
+        `index ${workspacePaperId}: waiting for the lookup of its abstract (${waits} of ${LOOKUP_WAITS})`,
+      );
+      return 'WAITING';
+    }
+
+    // 3. Read the text, outside any transaction
+    const extracted = await this.extract(row);
+    const chunks = chunkSections(extracted.sections);
+    if (chunks.length === 0) {
+      throw permanent('This paper has no text to index.');
+    }
+    this.logger.log(
+      `index ${workspacePaperId}: ${extracted.source}, ${extracted.sections.length} sections, ${chunks.length} chunks${extracted.title ? `, title "${extracted.title}"` : ''}`,
+    );
+
+    // 4. Store the reader's text, the total and a draft's title
+    const stored = await this.prisma.forWorkspace(workspaceId, userId, (tx) =>
+      tx.workspacePaper.updateMany({
+        where: { id: workspacePaperId },
+        data: {
+          indexSource: extracted.source,
+          readerText: extracted.sections as unknown as Prisma.InputJsonValue,
+          totalChunks: chunks.length,
+          // Only a draft takes its title from the PDF, and only when it has none
+          ...(row.paperId === null && row.title === null && extracted.title
+            ? { title: extracted.title.slice(0, MAX_TITLE_LENGTH) }
+            : {}),
+        },
+      }),
+    );
+    if (stored.count === 0) return 'SKIPPED'; // removed meanwhile
+
+    // 5. Embed in groups (one ai_run row each) and store each group's chunks
+    for (let start = 0; start < chunks.length; start += EMBED_GROUP) {
+      const group = chunks.slice(start, start + EMBED_GROUP);
+      const vectors = await this.embed(workspaceId, userId, group);
+      const written = await this.prisma.forWorkspace(
+        workspaceId,
+        userId,
+        async (tx) => {
+          // Raw SQL is not scoped by forWorkspace: it names the workspace
+          // itself, and row-level security checks it again
+          await tx.$executeRaw`
+            INSERT INTO "public"."paper_chunk"
+              ("id", "workspace_id", "workspace_paper_id", "position",
+               "section_heading", "first_paragraph_id", "last_paragraph_id",
+               "text", "token_count", "embedding", "embedding_model")
+            VALUES ${Prisma.join(
+              group.map(
+                (c, i) => Prisma.sql`(
+                  uuidv7(), ${workspaceId}::uuid, ${workspacePaperId}::uuid,
+                  ${c.position}, ${c.sectionHeading}, ${c.firstParagraphId},
+                  ${c.lastParagraphId}, ${c.text}, ${c.tokenCount},
+                  ${`[${vectors[i]!.join(',')}]`}::vector, ${EMBEDDING_MODEL})`,
+              ),
+            )}`;
+          return tx.workspacePaper.updateMany({
+            where: { id: workspacePaperId },
+            data: { indexedChunks: start + group.length },
+          });
+        },
+      );
+      if (written.count === 0) return 'SKIPPED';
+    }
+
+    // 6. Done
+    await this.prisma.forWorkspace(workspaceId, userId, (tx) =>
+      tx.workspacePaper.updateMany({
+        where: { id: workspacePaperId },
+        data: { indexStatus: 'INDEXED' },
+      }),
+    );
+    this.logger.log(
+      `index ${workspacePaperId}: INDEXED, ${chunks.length} chunks in ${Date.now() - started} ms`,
+    );
+    return 'INDEXED';
+  }
+
+  /**
+   * The job's last try failed, or it failed for good: the paper shows the
+   * reason, and a job that ran out of tries is kept on the dead-letter queue.
+   */
+  async fail(job: PaperIndexJob, reason: string, outOfTries: boolean) {
+    const userId = job.userId;
+    if (userId) {
+      await this.prisma.forWorkspace(job.workspaceId, userId, (tx) =>
+        tx.workspacePaper.updateMany({
+          where: { id: job.workspacePaperId },
+          data: { indexStatus: 'FAILED', indexFailureReason: reason },
+        }),
+      );
+    }
+    if (outOfTries) {
+      await this.deadQueue.add(PAPER_JOBS.DEAD, { ...job, reason });
+    }
+    this.logger.warn(
+      `index ${job.workspacePaperId} in workspace ${job.workspaceId}: FAILED (${reason})${outOfTries ? ', moved to the dead-letter queue' : ''}`,
+    );
+  }
+
+  private async extract(row: {
+    pdfFile: { objectKey: string } | null;
+    paper: {
+      title: string;
+      abstract: string | null;
+      doi: string | null;
+      arxivId: string | null;
+    } | null;
+  }): Promise<Extracted> {
+    // A PDF uploaded to the club comes first, then arXiv's, then the abstract
+    if (row.pdfFile) {
+      const bytes = await this.storage.read(
+        row.pdfFile.objectKey,
+        MAX_PAPER_PDF_BYTES,
+      );
+      return this.fromPdf('PDF', bytes);
+    }
+    const paper = row.paper;
+    if (!paper) throw permanent('This draft has no PDF to index.');
+    const arxivId = this.arxivIdOf(paper);
+    if (arxivId) {
+      return this.fromPdf('ARXIV_PDF', await this.pdfSource.arxivPdf(arxivId));
+    }
+    if (!paper.abstract?.trim()) {
+      throw permanent(
+        'This paper has no abstract and no PDF here, so there is no text to index.',
+      );
+    }
+    return {
+      source: 'ABSTRACT',
+      title: null,
+      sections: [
+        {
+          number: '',
+          heading: 'Abstract',
+          isReferences: false,
+          // The title goes with the abstract, so a question can match either
+          paragraphs: [
+            { id: 's0p0', text: `${paper.title}. ${paper.abstract.trim()}` },
+          ],
+        },
+      ],
+    };
+  }
+
+  private async fromPdf(
+    source: IndexSource,
+    bytes: Uint8Array,
+  ): Promise<Extracted> {
+    let pdf: PdfText;
+    try {
+      pdf = await readPdf(bytes);
+    } catch (error) {
+      // A broken file stays broken: no retry
+      throw permanent(
+        error instanceof Error ? error.message : 'Could not read the PDF.',
+      );
+    }
+    const chars = pdf.pages.join('').replace(/\s/g, '').length;
+    if (chars < MIN_TEXT_CHARS) {
+      throw permanent(
+        'No text found in the PDF. A scanned PDF needs text recognition, which CedarScholar does not do yet.',
+      );
+    }
+    return { source, title: pdf.title, sections: toSections(pdf.pages) };
+  }
+
+  private async embed(
+    workspaceId: string,
+    userId: string,
+    group: PaperChunkDraft[],
+  ): Promise<number[][]> {
+    try {
+      return await this.ai.embed(
+        {
+          feature: 'PAPER_INDEX',
+          promptVersion: INDEX_PROMPT_VERSION,
+          userId,
+          workspaceId,
+        },
+        group.map((c) => c.text),
+        'document',
+      );
+    } catch (error) {
+      // The club's monthly AI calls are used up: waiting minutes won't help
+      // (decision Q2 B, Dec 20); its message says when they renew
+      if (error instanceof HttpException && error.getStatus() === 429) {
+        throw permanent(error.message);
+      }
+      throw error;
+    }
+  }
+
+  private arxivIdOf(paper: {
+    arxivId: string | null;
+    doi: string | null;
+  }): string | null {
+    if (paper.arxivId) return paper.arxivId;
+    const fromDoi = paper.doi ? ARXIV_DOI.exec(paper.doi) : null;
+    return fromDoi ? normalizeArxivId(fromDoi[1]!) : null;
+  }
+}
