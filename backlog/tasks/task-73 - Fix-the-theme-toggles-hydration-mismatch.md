@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-19T20:19:04Z'
-updated_date: '2026-12-20T15:23:10Z'
+updated_date: '2026-12-20T15:27:08Z'
 field_updated_at:
-  content: '2026-12-20T15:23:10.972Z'
   status: '2026-12-20T15:23:10.972Z'
+  content: '2026-12-20T15:27:08.061Z'
 labels:
   - frontend
 milestone: m-3
@@ -25,6 +25,8 @@ workflow_history:
     from: In Progress
     status: Done
     checked: {ac: [2], dod: [1, 7]}
+  - at: '2026-12-20T15:27:08Z'
+    checked: {dod: [8]}
 ---
 
 ## Description
@@ -49,7 +51,7 @@ The theme button's aria-label depended on resolvedTheme, which next-themes only 
 - [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [x] #7 PR template filled, this task linked, under about 1,500 changed lines
-- [ ] #8 Approved by a teammate before merge
+- [x] #8 Approved by a teammate before merge
 <!-- DOD:END -->
 
 ## Final Summary
