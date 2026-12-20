@@ -60,6 +60,7 @@ model User {
   reviewedAchievements   Achievement[]       @relation("AchievementReviewer")
   auditLogs              AuditLog[]
   aiRuns                 AiRun[]
+  addedPapers            WorkspacePaper[]    @relation("PaperAddedBy")
   connectionsAsLow       Connection[]        @relation("ConnectionLow")
   connectionsAsHigh      Connection[]        @relation("ConnectionHigh")
   connectionsRequested   Connection[]        @relation("ConnectionRequester")
@@ -273,12 +274,18 @@ model StoredFile {
   originalName String    @map("original_name")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   uploadedAt   DateTime? @map("uploaded_at") @db.Timestamptz(3) // set when READY
+  // The workspace a PAPER_PDF belongs to; null for every other purpose (CHECK
+  // stored_file_workspace_check). Only that workspace's members read it (task-17)
+  workspaceId  String?   @map("workspace_id") @db.Uuid
 
-  owner    User  @relation("FileOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  avatarOf User? @relation("UserAvatar")
+  owner          User            @relation("FileOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  avatarOf       User?           @relation("UserAvatar")
+  workspace      Workspace?      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspacePaper WorkspacePaper?
 
   // Partial index on (created_at) WHERE status = 'PENDING' for the cleanup job
   // is appended in the migration
+  @@unique([workspaceId, id], map: "stored_file_workspace_id_id_key") // target of workspace_paper's composite FK
   @@index([ownerId], map: "stored_file_owner_id_idx")
   @@map("stored_file")
   @@schema("public")
@@ -319,6 +326,8 @@ model Workspace {
   joinRequests JoinRequest[]
   auditLogs    AuditLog[]
   aiRuns       AiRun[]
+  papers       WorkspacePaper[]
+  files        StoredFile[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
   @@index([founderId], map: "workspace_founder_id_idx")
@@ -411,6 +420,72 @@ model Achievement {
 }
 
 // ---------------------------------------------------------------- audit
+
+// ---------------------------------------------------------------- library
+
+// The public catalog entry of a published paper, shared by every workspace
+// that adds it: one row per DOI or arXiv id (docs/schema-review.md section 10).
+// Added by identifier, it starts with the identifier as its title and a
+// background job looks up the rest (lookupStatus).
+model Paper {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  title        String // CHECK paper_title_check: 1 to 500 characters
+  abstract     String   @default("")
+  venue        String?
+  year         Int?
+  doi          String?  @unique(map: "paper_doi_key") // lower-cased (CHECK paper_doi_check)
+  arxivId      String?  @unique(map: "paper_arxiv_id_key") @map("arxiv_id") // no version suffix (CHECK paper_arxiv_id_check)
+  lookupStatus String   @default("PENDING") @map("lookup_status") // CHECK paper_lookup_status_check: PENDING, FOUND, NOT_FOUND, FAILED
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  authors         PaperAuthor[]
+  workspacePapers WorkspacePaper[]
+
+  @@map("paper")
+  @@schema("public")
+}
+
+model PaperAuthor {
+  paperId  String @map("paper_id") @db.Uuid
+  position Int // 0-based order on the paper
+  name     String
+
+  paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@id([paperId, position], map: "paper_author_pkey")
+  @@map("paper_author")
+  @@schema("public")
+}
+
+// A paper in one workspace's private library: a published paper (paperId) or
+// a private draft, a PDF with no catalog entry (paperId null, isDraft).
+model WorkspacePaper {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  workspaceId        String   @map("workspace_id") @db.Uuid
+  paperId            String?  @map("paper_id") @db.Uuid // null = a private draft
+  pdfFileId          String?  @map("pdf_file_id") @db.Uuid
+  title              String? // a draft's title, read from the PDF by indexing (task-20); null = Untitled
+  indexStatus        String   @default("QUEUED") @map("index_status") // CHECK workspace_paper_index_status_check: QUEUED, INDEXING, INDEXED, FAILED
+  indexFailureReason String?  @map("index_failure_reason")
+  addedById          String?  @map("added_by_id") @db.Uuid // null once that account is deleted
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  paper     Paper?      @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  // Composite, so a paper can only use a PDF of its own workspace (AGENTS.md)
+  pdfFile   StoredFile? @relation(fields: [workspaceId, pdfFileId], references: [workspaceId, id], onDelete: NoAction, map: "workspace_paper_pdf_file_fkey")
+  addedBy   User?       @relation("PaperAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, paperId], map: "workspace_paper_workspace_id_paper_id_key") // one copy of a paper per workspace
+  @@unique([workspaceId, pdfFileId], map: "workspace_paper_workspace_id_pdf_file_id_key") // one paper per PDF
+  @@index([workspaceId, createdAt(sort: Desc)], map: "workspace_paper_workspace_id_created_at_idx") // the library, newest first
+  @@index([paperId], map: "workspace_paper_paper_id_idx")
+  @@index([addedById], map: "workspace_paper_added_by_id_idx")
+  @@map("workspace_paper")
+  @@schema("public")
+}
 
 // Every admin decision, e.g. ACHIEVEMENT_VERIFIED. workspaceId is null for
 // decisions that belong to an institution, not a workspace. detail holds ids

@@ -5,6 +5,14 @@ import { DraftMark } from '@/components/provenance';
 import { IndexStatus } from '@/components/index-status';
 import { StarDisplay } from '@/components/stars';
 
+// A paper added by DOI or arXiv id shows its details once the background
+// lookup finds them (task-17)
+const LOOKUP_LABEL = {
+  PENDING: 'Looking up details…',
+  NOT_FOUND: 'Not found: check the DOI or arXiv ID',
+  FAILED: 'Details could not be fetched yet',
+} as const;
+
 /** One paper in a list. Links into the reader inside its own workspace. */
 export function PaperRow({
   paper,
@@ -22,6 +30,17 @@ export function PaperRow({
         )}
         {paper.isDraft && <DraftMark />}
         <IndexStatus index={paper.index} compact />
+        {paper.lookupStatus && paper.lookupStatus !== 'FOUND' && (
+          <span
+            className={
+              paper.lookupStatus === 'PENDING'
+                ? 'text-xs text-gray-500'
+                : 'text-xs text-red-700'
+            }
+          >
+            {LOOKUP_LABEL[paper.lookupStatus]}
+          </span>
+        )}
       </div>
       <Link
         href={href}

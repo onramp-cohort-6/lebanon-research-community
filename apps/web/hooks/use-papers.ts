@@ -17,11 +17,15 @@ export function useWorkspacePapers(workspaceId: string | undefined) {
     ApiError
   >(
     workspaceId ? `/workspaces/${workspaceId}/papers` : null,
-    // Poll while anything is still indexing, so progress moves on screen
+    // Poll while anything is still indexing or being looked up, so progress
+    // moves on screen
     {
       refreshInterval: (latest) =>
         latest?.papers.some(
-          (p) => p.index.status === 'INDEXING' || p.index.status === 'QUEUED',
+          (p) =>
+            p.index.status === 'INDEXING' ||
+            p.index.status === 'QUEUED' ||
+            p.lookupStatus === 'PENDING',
         )
           ? 5000
           : 0,

@@ -13,6 +13,7 @@ import { ConnectionsModule } from './connections/connections.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 import { StorageModule } from './storage/storage.module';
 import { FilesModule } from './files/files.module';
+import { PapersModule } from './papers/papers.module';
 import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
 import { validateEnv } from './config/env';
@@ -36,6 +37,7 @@ import { validateEnv } from './config/env';
     WorkspacesModule,
     StorageModule,
     FilesModule,
+    PapersModule,
     AiModule,
   ],
   controllers: [AppController],
