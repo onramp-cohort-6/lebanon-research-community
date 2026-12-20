@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -74,6 +75,7 @@ export class FilesService {
         `The file is too large. The limit is ${rules.maxBytes / (1024 * 1024)} MB.`,
       );
     }
+    if (body.workspaceId) await this.requireEditor(ownerId, body.workspaceId);
     await this.rateLimit.consume(
       `uploads:user:${ownerId}`,
       UPLOADS_PER_HOUR,
@@ -90,6 +92,7 @@ export class FilesService {
         contentType: body.contentType,
         sizeBytes: body.sizeBytes,
         originalName: cleanFileName(body.fileName),
+        workspaceId: body.workspaceId ?? null, // set only for PAPER_PDF (contract)
       },
     });
 
@@ -149,24 +152,68 @@ export class FilesService {
 
   /**
    * A short-lived signed link to a READY file, after checking who may read it.
-   * Avatars are visible to every signed-in user. Attachments and paper PDFs
-   * stay with their owner until posts and workspaces exist; then the post's
-   * visibility or workspace membership decides (docs/DATABASE_DESIGN.md §11).
+   * Avatars are visible to every signed-in user, paper PDFs to their
+   * workspace's members. Attachments stay with their owner until posts exist;
+   * then the post's visibility decides (docs/DATABASE_DESIGN.md §11).
    */
-  async downloadUrl(viewerId: string, fileId: string): Promise<string> {
+  async downloadUrl(
+    viewerId: string,
+    fileId: string,
+  ): Promise<{ url: string; cacheControl: string }> {
     const file = await this.prisma.storedFile.findFirst({
       where: { id: fileId, status: 'READY' },
     });
+    // A paper PDF opens only for its workspace's members, its uploader
+    // included only while a member (ARCHITECTURE.md, Dec 18, task-17)
     const visible =
-      file && (file.purpose === 'AVATAR' || file.ownerId === viewerId);
+      file &&
+      (file.purpose === 'AVATAR' ||
+        (file.workspaceId
+          ? await this.isMember(viewerId, file.workspaceId)
+          : file.ownerId === viewerId));
     // 404 for both "missing" and "not yours", so ids cannot be probed
     if (!visible) throw new NotFoundException('File not found');
 
-    return this.storage.presignDownload(file.objectKey, {
+    // An avatar is public to anyone signed in, so the browser may keep it.
+    // Anything else is private: never cached, so a second account on a shared
+    // browser cannot open it from the cache without the membership check.
+    const cacheControl =
+      file.purpose === 'AVATAR'
+        ? `private, max-age=${DOWNLOAD_URL_TTL_SECONDS - 60}`
+        : 'no-store';
+    const url = await this.storage.presignDownload(file.objectKey, {
       contentType: file.contentType,
       fileName: file.originalName,
       expiresIn: DOWNLOAD_URL_TTL_SECONDS,
+      cacheControl:
+        file.purpose === 'AVATAR' ? 'private, max-age=3600' : 'no-store',
     });
+    return { url, cacheControl };
+  }
+
+  // Files are reached by id from any route, so these two membership reads
+  // run outside forWorkspace (an exception listed in AGENTS.md)
+  private async isMember(userId: string, workspaceId: string) {
+    const membership = await this.prisma.membership.findUnique({
+      where: { workspaceId_userId: { workspaceId, userId } },
+      select: { role: true },
+    });
+    return membership !== null;
+  }
+
+  /** Only a workspace's MODERATOR or ADMIN uploads a PDF to its library. */
+  private async requireEditor(userId: string, workspaceId: string) {
+    const membership = await this.prisma.membership.findUnique({
+      where: { workspaceId_userId: { workspaceId, userId } },
+      select: { role: true },
+    });
+    // 404 for a non-member, as WorkspaceGuard answers
+    if (!membership) throw new NotFoundException('Workspace not found.');
+    if (membership.role === 'MEMBER') {
+      throw new ForbiddenException(
+        'Only moderators and admins can add papers.',
+      );
+    }
   }
 
   /** A READY file of this owner and purpose, for attaching it somewhere. */

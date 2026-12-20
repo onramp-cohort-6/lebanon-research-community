@@ -21,6 +21,8 @@ ordinal: 20000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 PROJECT_CONTEXT.md 4.6, how indexing works. A BullMQ job extracts the text, splits it into chunks, embeds them and stores PaperChunk rows with workspaceId and the vector. The guide: embeddings carry the tenant, and jobs carry the tenant context.
+
+**Review first (decided in task-17, Dec 18):** an uploaded PDF with no DOI shows "Untitled" until this job reads its title from the PDF. Decide here how the title is read (the PDF's own metadata, its first page, or AI through AiService), or go back to asking for the title in the add dialog. See the Decision Log in ARCHITECTURE.md.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
