@@ -1,11 +1,11 @@
 ---
 id: TASK-10
 title: Researcher directory and profiles on the real API
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:40Z'
-updated_date: '2026-12-18T19:02:44Z'
+updated_date: '2026-12-20T11:33:20Z'
 labels:
   - backend
   - frontend
