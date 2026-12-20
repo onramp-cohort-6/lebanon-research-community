@@ -1,60 +1,35 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DEFAULT_MAIL_FROM } from './mail.constants';
-import { MailpitClient } from 'mailpit-api';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { MAIL_JOBS, MAIL_QUEUE } from './mail.constants';
+import type { MailJob } from './mail.types';
 
+/**
+ * The only way to send an email. It queues the job and returns: nothing waits
+ * for SMTP. Call it after your transaction commits, never inside one. An email
+ * never decides whether the operation succeeded, so a queue failure is logged
+ * and swallowed unless the email is the operation (the sign-in link).
+ */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
-  private mailpit: MailpitClient | null = null;
-  private readonly isProduction = process.env.NODE_ENV === 'production';
 
-  constructor() {
-    // Only initialize Mailpit in non-production environments
-    if (!this.isProduction && process.env.MAILPIT_URL) {
-      this.mailpit = new MailpitClient(process.env.MAILPIT_URL);
-      this.logger.log(
-        `Mailpit client initialized with URL: ${process.env.MAILPIT_URL}`,
-      );
-    } else if (this.isProduction) {
-      // TODO: Integrate with a real email service provider in production
-      this.logger.warn('No production email service configured.');
-    } else {
-      this.logger.warn(
-        'MAILPIT_URL environment variable not set. Email functionality disabled.',
-      );
-    }
-  }
+  constructor(@InjectQueue(MAIL_QUEUE) private readonly queue: Queue) {}
 
-  async sendEmail(params: {
-    to: string;
-    from: string;
-    subject: string;
-    text?: string;
-    html?: string;
-  }): Promise<boolean> {
+  async enqueue(
+    job: MailJob,
+    opts: { required?: boolean } = {},
+  ): Promise<void> {
     try {
-      if (!this.mailpit) {
-        this.logger.error(
-          `No email transport configured, cannot send to ${params.to}`,
-        );
-        return false;
-      }
-
-      await this.mailpit.sendMessage({
-        To: [{ Email: params.to }],
-        From: {
-          Email: params.from || process.env.MAIL_FROM || DEFAULT_MAIL_FROM,
-        },
-        Subject: params.subject,
-        Text: params.text || '',
-        HTML: params.html || '',
-      });
-
-      this.logger.log(`Email sent to ${params.to}: ${params.subject}`);
-      return true;
+      await this.queue.add(MAIL_JOBS.SEND_EMAIL, job);
     } catch (error) {
-      this.logger.error(`Failed to send email to ${params.to}:`, error);
-      return false;
+      // Never log the props: they may hold a sign-in link
+      this.logger.error(
+        `Could not queue a "${job.template}" email: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      if (opts.required) throw error;
     }
   }
 }

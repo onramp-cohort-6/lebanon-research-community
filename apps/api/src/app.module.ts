@@ -8,6 +8,7 @@ import { MailModule } from './mail/mail.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { AchievementsModule } from './achievements/achievements.module';
 import { UsersModule } from './users/users.module';
+import { EmailPreferencesModule } from './email-preferences/email-preferences.module';
 import { ResearchersModule } from './researchers/researchers.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
@@ -34,6 +35,7 @@ import { validateEnv } from './config/env';
     OrganizationsModule,
     AchievementsModule,
     UsersModule,
+    EmailPreferencesModule,
     ResearchersModule,
     ConnectionsModule,
     WorkspacesModule,

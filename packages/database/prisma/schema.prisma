@@ -68,6 +68,8 @@ model User {
   joinRequests           JoinRequest[]       @relation("JoinRequestUser")
   joinRequestsDecided    JoinRequest[]       @relation("JoinRequestDecidedBy")
   clubRatings            ClubRating[]
+  emailPreference        EmailPreference?
+  emailConsentEvents     EmailConsentEvent[]
 
   @@map("user_account")
   @@schema("public")
@@ -88,6 +90,39 @@ model ResearcherProfile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("researcher_profile")
+  @@schema("public")
+}
+
+/// A user's email choices (task-77). Every category starts off: emails are opt-in.
+model EmailPreference {
+  userId        String    @id @map("user_id") @db.Uuid
+  notifications Boolean   @default(false) // connection requests, join decisions, role changes, verification results
+  clubUpdates   Boolean   @default(false) @map("club_updates") // the daily club summary (task-78)
+  news          Boolean   @default(false) // CedarScholar news and offers (commercial)
+  agreedAt      DateTime? @map("agreed_at") @db.Timestamptz(3) // first time any category was turned on; the popover never shows after it
+  promptedAt    DateTime? @map("prompted_at") @db.Timestamptz(3) // last time the popover was answered or dismissed
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_preference")
+  @@schema("public")
+}
+
+/// Proof of consent (task-77): one row per category change, never updated.
+model EmailConsentEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  category  String // CHECK: NOTIFICATIONS, CLUB_UPDATES, NEWS
+  granted   Boolean
+  source    String // CHECK: POPOVER, SETTINGS, UNSUBSCRIBE (arrives with task-52)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt], map: "email_consent_event_user_id_created_at_idx")
+  @@map("email_consent_event")
   @@schema("public")
 }
 

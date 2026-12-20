@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/page-header';
 import { Mark } from '@/components/provenance';
 import { AvatarEditor } from '@/components/avatar-editor';
+import { EmailSettings } from '@/components/email-settings';
 
 function Row({
   label,
@@ -28,7 +29,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Account"
-        description="Your photo and sign-in details. Editing the rest of your profile and connecting AI tools arrive in later milestones."
+        description="Your photo, sign-in details and email choices. Editing the rest of your profile and connecting AI tools arrive in later milestones."
       />
       <section className="space-y-3">
         <h2 className="text-lg">Profile</h2>
@@ -51,6 +52,10 @@ export default function SettingsPage() {
             <Row label="Sign-in method">Email link (no password)</Row>
           </dl>
         )}
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-lg">Email</h2>
+        <EmailSettings />
       </section>
       <section className="space-y-3">
         <h2 className="text-lg">AI tools</h2>

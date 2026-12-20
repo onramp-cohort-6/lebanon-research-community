@@ -8,7 +8,11 @@ const envSchema = z
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().min(1),
     APP_URL: z.url(),
-    MAILPIT_URL: z.url().optional(),
+    // SMTP server for every email: Mailpit locally, your provider in production
+    SMTP_URL: z
+      .string()
+      .regex(/^smtps?:\/\//)
+      .optional(),
     MAIL_FROM: z.email().optional(),
     // S3-compatible object storage: RustFS locally, Cloudflare R2 in production
     S3_BUCKET: z.string().min(3),
@@ -35,7 +39,11 @@ const envSchema = z
       path: ['GEMINI_API_KEY'],
       message: 'GEMINI_API_KEY is required in production',
     },
-  );
+  )
+  .refine((env) => env.NODE_ENV !== 'production' || Boolean(env.SMTP_URL), {
+    path: ['SMTP_URL'],
+    message: 'SMTP_URL is required in production',
+  });
 
 /**
  * Fails fast at startup when the environment is misconfigured, instead of

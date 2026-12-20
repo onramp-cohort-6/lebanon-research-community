@@ -1,62 +1,47 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
-import { MailService } from './mail.service';
+import { renderEmail } from '@repo/emails';
+import { MailTransport } from './mail.transport';
 import { MAIL_QUEUE, MAIL_JOBS, DEFAULT_MAIL_FROM } from './mail.constants';
-
-interface SendMagicLinkJobData {
-  email: string;
-  magicLink: string;
-  userName?: string;
-  isNewAccount?: boolean;
-}
-
-// Add more job payloads to this union as you add jobs
-type MailJobData = SendMagicLinkJobData;
+import type { MailJob } from './mail.types';
 
 @Processor(MAIL_QUEUE)
 export class MailProcessor extends WorkerHost {
   private readonly logger = new Logger(MailProcessor.name);
 
-  constructor(private readonly mailService: MailService) {
+  constructor(private readonly transport: MailTransport) {
     super();
   }
 
-  async process(job: Job<MailJobData>): Promise<void> {
-    this.logger.log(`Processing job ${job.id} of type ${job.name}`);
-
-    switch (job.name) {
-      case MAIL_JOBS.SEND_MAGIC_LINK:
-        await this.handleSendMagicLink(job.data);
-        break;
-      default:
-        this.logger.warn(`Unknown job type: ${job.name}`);
+  /** Errors propagate on purpose: BullMQ retries the job with backoff. */
+  async process(job: Job<MailJob>): Promise<void> {
+    if (job.name !== MAIL_JOBS.SEND_EMAIL) {
+      this.logger.warn(`Unknown job type: ${job.name}`);
+      return;
     }
-  }
-
-  private async handleSendMagicLink(data: SendMagicLinkJobData): Promise<void> {
-    const { email, magicLink, userName, isNewAccount } = data;
-
-    const greeting = userName ? `Hello ${userName},` : 'Hello,';
-    const intro = isNewAccount
-      ? 'Welcome to CedarScholar, the research community of Lebanon and its diaspora. Open this link to create your account:'
-      : 'Open this link to sign in to CedarScholar:';
-    const text = `${greeting}\n\n${intro}\n\n${magicLink}\n\nThe link works once and expires in 15 minutes.\n\nIf you did not ask for it, ignore this email and nothing will happen.`;
-
-    const success = await this.mailService.sendEmail({
-      to: email,
+    const { template, to, props } = job.data;
+    const { subject, html, text } = await renderEmail(template, props);
+    await this.transport.send({
+      to,
       from: process.env.MAIL_FROM || DEFAULT_MAIL_FROM,
-      subject: isNewAccount
-        ? 'Create your CedarScholar account'
-        : 'Sign in to CedarScholar',
+      subject,
+      html,
       text,
     });
+    this.logger.log(`Job ${job.id} (${template}) sent`);
+  }
 
-    if (success) {
-      this.logger.log(`Magic link email sent successfully to ${email}`);
-    } else {
-      this.logger.error(`Failed to send magic link email to ${email}`);
-      throw new Error(`Failed to send email to ${email}`);
-    }
+  /**
+   * Failed jobs stay in Redis for a week as the dead-letter list. This line,
+   * logged once when the retries run out, is what an alert watches for.
+   */
+  @OnWorkerEvent('failed')
+  onFailed(job: Job<MailJob> | undefined, error: Error): void {
+    if (!job) return;
+    if (job.attemptsMade < (job.opts.attempts ?? 1)) return;
+    this.logger.error(
+      `mail job ${job.id} (${job.data.template}) failed for good: ${error.message}`,
+    );
   }
 }

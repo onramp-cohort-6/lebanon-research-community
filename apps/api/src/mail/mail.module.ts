@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { MailService } from './mail.service';
 import { MailProcessor } from './mail.processor';
+import { MailTransport } from './mail.transport';
 import { MAIL_QUEUE } from './mail.constants';
 
 @Module({
@@ -9,15 +10,17 @@ import { MAIL_QUEUE } from './mail.constants';
     BullModule.registerQueue({
       name: MAIL_QUEUE,
       defaultJobOptions: {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 1000 },
-        // Payloads contain sign-in links, so don't keep them around in Redis
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 5_000, jitter: 0.5 },
+        // Payloads contain sign-in links, so completed jobs are not kept
         removeOnComplete: true,
-        removeOnFail: true,
+        // Failed jobs are the dead-letter list. A sign-in link in one has
+        // expired after 15 minutes anyway.
+        removeOnFail: { age: 7 * 24 * 3600 },
       },
     }),
   ],
-  providers: [MailService, MailProcessor],
-  exports: [MailService, BullModule],
+  providers: [MailService, MailProcessor, MailTransport],
+  exports: [MailService],
 })
 export class MailModule {}

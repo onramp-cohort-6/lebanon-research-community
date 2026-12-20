@@ -305,6 +305,8 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `JoinRequest`            | Core    | task-13      |
 | `Invitation`             | Core    | task-14      |
 | `ClubRating`             | Core    | task-16      |
+| `EmailPreference`        | Core    | task-77      |
+| `EmailConsentEvent`      | Core    | task-77      |
 | `WorkspaceSubtopic`      | Core    | task-25      |
 | `ClubSession`            | Core    | task-32      |
 | `Paper`                  | Core    | task-17      |
@@ -344,11 +346,13 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 
 ### 7.0 Core tables
 
-The 32 Core tables and how they connect. Columns are in the views below.
+The 34 Core tables and how they connect. Columns are in the views below.
 
 ```mermaid
 erDiagram
   User ||--o| ResearcherProfile : "has"
+  User ||--o| EmailPreference : "chooses emails"
+  User ||--o{ EmailConsentEvent : "consents"
   User ||--o{ Affiliation : "holds"
   Organization ||--o{ Affiliation : "employs"
   Organization |o--o{ Organization : "parent of"
@@ -420,6 +424,8 @@ erDiagram
 ```mermaid
 erDiagram
   User ||--o| ResearcherProfile : "has"
+  User ||--o| EmailPreference : "chooses emails"
+  User ||--o{ EmailConsentEvent : "consents"
   User ||--o{ Affiliation : "holds"
   Organization ||--o{ Affiliation : "employs"
   Organization |o--o{ Organization : "parent of"
@@ -463,6 +469,22 @@ erDiagram
     int sizeBytes
     text originalName
     timestamptz uploadedAt "set when READY"
+  }
+  EmailPreference {
+    uuid userId PK "FK User, task-77"
+    bool notifications "default false"
+    bool clubUpdates "default false"
+    bool news "default false"
+    timestamptz agreedAt "first time any category was turned on"
+    timestamptz promptedAt "last popover answer or dismissal"
+  }
+  EmailConsentEvent {
+    uuid id PK
+    uuid userId FK
+    text category "NOTIFICATIONS, CLUB_UPDATES or NEWS"
+    bool granted
+    text source "POPOVER, SETTINGS or UNSUBSCRIBE"
+    timestamptz createdAt
   }
   ResearcherProfile {
     uuid userId PK "FK User"
@@ -1244,6 +1266,7 @@ These rules apply to every table in this document and in the spec. They come fro
 | `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_kind_check` (CLUB or LAB; the personal checks were dropped in task-63)                                            |
 | `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check` |
 | `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`                                                                                           |
+| `email_consent_event`     | `email_consent_event_category_check`, `email_consent_event_source_check`: allowed values (task-77)                                                                                                                |
 
 ### Indexes
 
