@@ -13,6 +13,7 @@ import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import { ResearchersService } from '../researchers/researchers.service';
 import { planJoin } from './join-rules';
+import { canUndoApproval } from './member-rules';
 
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string }).code === 'P2002';
@@ -157,6 +158,64 @@ export class JoinRequestsService {
     );
     this.logger.log(
       `user ${scope.userId} ${approve ? 'approved' : 'rejected'} request ${requestId} of user ${personId} in workspace ${scope.workspaceId}`,
+    );
+  }
+
+  /**
+   * An admin puts an approval made in the last 15 minutes back in the queue.
+   * It is for a misclick: it only works while the person is still a plain
+   * member, so a role someone was given since is never taken away here.
+   */
+  async undoApproval(scope: WorkspaceScope, requestId: string): Promise<void> {
+    const now = new Date();
+    const personId = await this.prisma.forWorkspace(
+      scope.workspaceId,
+      scope.userId,
+      async (tx) => {
+        const request = await tx.joinRequest.findFirst({
+          where: { id: requestId, status: 'APPROVED' },
+          select: { userId: true, decidedAt: true },
+        });
+        if (!request?.decidedAt) {
+          throw new NotFoundException('Join request not found.');
+        }
+        if (!canUndoApproval(request.decidedAt, now)) {
+          throw new ConflictException(
+            'An approval can only be undone within 15 minutes.',
+          );
+        }
+
+        const { count } = await tx.membership.deleteMany({
+          where: { userId: request.userId, role: 'MEMBER' },
+        });
+        if (count === 0) {
+          throw new ConflictException(
+            'Only someone who is still a plain member can be put back in the queue.',
+          );
+        }
+
+        // Throwing below rolls the delete back. P2002: the person asked again
+        // since, and one waiting request per club is the database's rule.
+        try {
+          const back = await tx.joinRequest.updateMany({
+            where: { id: requestId, status: 'APPROVED' },
+            data: { status: 'PENDING', decidedById: null, decidedAt: null },
+          });
+          // Undone by someone else since the read above
+          if (back.count === 0) {
+            throw new NotFoundException('Join request not found.');
+          }
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          throw new ConflictException(
+            'This person has already asked to join again.',
+          );
+        }
+        return request.userId;
+      },
+    );
+    this.logger.log(
+      `user ${scope.userId} undid the approval of request ${requestId} (user ${personId}) in workspace ${scope.workspaceId}`,
     );
   }
 
