@@ -1,6 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import { getQueueToken } from '@nestjs/bullmq';
+import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
@@ -16,6 +18,7 @@ import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { PrismaService } from '../src/database/prisma.service';
 import { buildPdf } from '../src/papers/indexing/test-pdf';
+import { PAPER_INDEX_QUEUE } from '../src/papers/papers.constants';
 import { ownerPrisma } from './owner-prisma';
 
 // Indexing a club's paper through the real API, queue, Postgres (pgvector)
@@ -221,6 +224,9 @@ describe('Paper indexing (e2e)', () => {
       .get(`/workspaces/${ids.A}/papers/${ids.arxivCopy}/text`)
       .expect(200);
     const reader = res.body as PaperReaderResponse;
+    // The full text has its own Abstract section, so no separate abstract
+    // card repeats it (review of #50)
+    expect(reader.abstract).toBe('');
 
     expect(reader.sections.map((s) => [s.number, s.heading])).toEqual([
       ['', ''],
@@ -335,6 +341,20 @@ describe('Paper indexing (e2e)', () => {
     // The job runs as omar, still over the limit, so it fails again
     const again = await settled('Capped', ids.cappedCopy!);
     expect(again.index.failureReason).toMatch(/used its 0 AI calls/);
+
+    // The queue down: 503, and the paper is FAILED again, so Retry still works
+    const queue = app.get<Queue>(getQueueToken(PAPER_INDEX_QUEUE));
+    const add = jest
+      .spyOn(queue, 'add')
+      .mockRejectedValueOnce(new Error('Redis is down'));
+    await as('omar')
+      .post(`/workspaces/${ids.Capped}/papers/${ids.cappedCopy}/reindex`)
+      .expect(503);
+    add.mockRestore();
+    expect((await paperIn('Capped', ids.cappedCopy!)).index).toMatchObject({
+      status: 'FAILED',
+      failureReason: 'Indexing could not be started. Press Retry.',
+    });
 
     // An indexed paper cannot be re-run, so nobody spends the AI calls twice
     await as('nada')
