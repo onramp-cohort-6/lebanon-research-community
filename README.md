@@ -91,6 +91,8 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 | `npm run lint:fix`              | Auto-fix API lint issues                                                                        |
 | `npm test` / `npm run test:e2e` | Unit tests / API e2e tests (e2e needs the services)                                             |
 
+With `make` installed (Linux, macOS, WSL), the same commands have short names: run `make` to list them, for example `make dev`, `make services` or `make check` to run what CI runs. The `Makefile` only calls the npm scripts above, so both always do the same thing.
+
 ## Monorepo layout
 
 | Path                         | Description                                |
@@ -105,6 +107,8 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 ## Working with AI assistants
 
 If you use Claude Code, Cursor, Codex, or another AI coding assistant: read [`AGENTS.md`](AGENTS.md) — it documents the conventions and rules every contributor (human or AI) should follow when working in this repo.
+
+Project skills in `.agents/skills/` (linked into `.claude/skills/`) turn the course handbooks into CedarScholar rules, and assistants load them when the work matches: `cedarscholar-database`, `cedarscholar-docker`, `cedarscholar-frontend`, `cedarscholar-testing`, `cedarscholar-llm` and `cedarscholar-rag`. `postgres` is a third-party skill, pinned in `skills-lock.json`.
 
 The shadcn MCP server is pre-configured in `.mcp.json` if you want your AI assistant to add UI components directly.
 
