@@ -203,6 +203,21 @@ function RateAction({
   const [review, setReview] = useState(mine?.review ?? '');
   const [busy, setBusy] = useState(false);
 
+  // Opening the editor starts from the saved rating, which may have changed
+  // since this component mounted (another device); edits stay while it is open
+  const openEditor = (next: boolean) => {
+    if (next) {
+      setStars(mine?.stars ?? 0);
+      setSubs({
+        clarity: mine?.clarity ?? 0,
+        activity: mine?.activity ?? 0,
+        mentorship: mine?.mentorship ?? 0,
+      });
+      setReview(mine?.review ?? '');
+    }
+    setOpen(next);
+  };
+
   if (club.rateBlockedReason) {
     return (
       <p className="text-sm text-gray-600">
@@ -233,7 +248,7 @@ function RateAction({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={openEditor}>
       <DialogTrigger asChild>
         <Button variant="outline" className="w-full bg-card">
           {mine
@@ -272,6 +287,7 @@ function RateAction({
                 className="w-16 px-2"
                 disabled={subs[key] === 0}
                 onClick={() => setSubs((prev) => ({ ...prev, [key]: 0 }))}
+                aria-label={`Clear ${label.toLowerCase()}`}
               >
                 <X className="h-3.5 w-3.5" /> Clear
               </Button>
