@@ -17,7 +17,9 @@ therefore about who connects, not only about policies.
 
 `membership`, `ai_run`, `audit_log` (migration `20261219192016_row_level_security`),
 and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
-`club_rating` (migration `20261220120000_rls_club_tables`, D11).
+`club_rating` (migration `20261220120000_rls_club_tables`, D11),
+`invitation` (its own migration, D12), and
+`paper_chunk` (migration `20261220150000_paper_chunks`, task-20).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
@@ -168,6 +170,10 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
   request; the person asking (not a member yet) reads, files and withdraws only
   their own PENDING request. A plain member sees none.
 - `workspace_paper`: the plain D5 rule. Who may add or remove stays in the app.
+- `paper_chunk` (task-20): the plain D5 rule. The indexing job writes it in
+  scope as the member who added the paper, with raw SQL for the vector, so
+  the policy is what stops a chunk landing in another club; a composite
+  foreign key ties each chunk to a paper of the same workspace.
 - `club_session`: written by a member in scope (the app checks the moderator
   role). Read in scope by a member, or with no scope across the clubs the user
   belongs to: `GET /me/sessions` runs in `forUser`.
@@ -189,6 +195,24 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
   and removes each as its owner, and the daily club updates email reads what is
   new in a person's current clubs through `app.club_updates_for()` (task-78). All are `SECURITY DEFINER` functions that
   return only what the job needs, never a single rating.
+
+D12. **`invitation`** (task-14). The person invited is not a member yet, so two
+rules reach outside the club's members:
+
+- **Read** by an ADMIN of the club in scope, and by the person it was sent to:
+  by account, or by their account's email (`app.is_invitee()`). They find it by
+  its token in `forUser`, before any club is in scope. A plain member sees none.
+- **Sent and withdrawn** by an ADMIN in scope. **Changed** only by the person
+  invited, and only from open to accepted. A policy cannot compare the old row
+  with the new one, so `cedar_app` may update only `accepted_at` and
+  `updated_at`: the role and the rest of the offer never change.
+- **`membership_insert` has one more way in** (D6): yourself, while an invitation
+  to the club in scope is open for you, and only with the role it offers. So the
+  membership is inserted before the invitation is marked accepted, in one
+  transaction.
+- The invitation email is a job that acts for the admin who sent it: the mail
+  worker reads the row in `forWorkspace(workspaceId, invitedById)`, both from
+  the job.
 
 ## Production
 

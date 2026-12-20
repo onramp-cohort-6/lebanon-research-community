@@ -13,6 +13,7 @@ import { ResearchersModule } from './researchers/researchers.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 import { ClubSessionsModule } from './club-sessions/club-sessions.module';
+import { InvitationsModule } from './invitations/invitations.module';
 import { StorageModule } from './storage/storage.module';
 import { FilesModule } from './files/files.module';
 import { PapersModule } from './papers/papers.module';
@@ -41,6 +42,7 @@ import { validateEnv } from './config/env';
     ConnectionsModule,
     WorkspacesModule,
     ClubSessionsModule,
+    InvitationsModule,
     StorageModule,
     FilesModule,
     PapersModule,

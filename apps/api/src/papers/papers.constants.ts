@@ -1,11 +1,14 @@
-// Two queues: looking up a paper's details from its DOI or arXiv id, and
-// indexing a workspace's copy for search and AI (a stub until task-20)
+// Looking up a paper's details from its DOI or arXiv id, and indexing a
+// workspace's copy for search and AI (task-20); an indexing job that fails
+// all its tries is copied to the dead-letter queue
 export const PAPER_LOOKUP_QUEUE = 'paper-lookup';
 export const PAPER_INDEX_QUEUE = 'paper-index';
+export const PAPER_INDEX_DEAD_QUEUE = 'paper-index-dead';
 
 export const PAPER_JOBS = {
   LOOKUP: 'lookup',
   INDEX: 'index',
+  DEAD: 'dead',
 };
 
 /** The public catalog is filled from Crossref (DOIs) and arXiv. */
@@ -19,3 +22,21 @@ export const LOOKUP_USER_AGENT =
   'CedarScholar/1.0 (https://github.com/onramp-cohort-6/lebanon-research-community)';
 
 export const MAX_TITLE_LENGTH = 500; // paper_title_check
+
+// Indexing (task-20)
+/** arXiv's PDFs are free and open; tests use a fake (PAPER_PDF_SOURCE). */
+export const PAPER_PDF_SOURCE = Symbol('PAPER_PDF_SOURCE');
+export const ARXIV_PDF_URL = 'https://arxiv.org/pdf/';
+export const ARXIV_PDF_TIMEOUT_MS = 60_000;
+/** The largest PDF indexing reads, from the bucket or from arXiv. */
+export const MAX_PAPER_PDF_BYTES = 50 * 1024 * 1024;
+/** Chunks embedded in one AiService call: one ai_run row each. */
+export const EMBED_GROUP = 100;
+/**
+ * A DOI paper waits for its abstract up to this many times, this long apart:
+ * 90 s, past a lookup's worst case (3 tries of 10 s with 5 s and 10 s
+ * between them, about 45 s); most lookups take about a second.
+ */
+export const LOOKUP_WAITS = 30;
+export const LOOKUP_WAIT_MS = 3_000;
+export const INDEX_PROMPT_VERSION = 'paper-index-v1';

@@ -6,13 +6,31 @@ import { useEmailPreferences } from '@/hooks/use-email-preferences';
 import { EMAIL_CATEGORIES, type EmailChoices } from '@/lib/email-categories';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /** The three email choices in Settings. Each change saves at once. */
 export function EmailSettings() {
-  const { preferences, isLoading, save } = useEmailPreferences();
+  const { preferences, error, isLoading, save, retry } = useEmailPreferences();
   // The value shown while a save is in flight, so the box answers the click
   const [pending, setPending] = useState<Partial<EmailChoices>>({});
+
+  // A failed load is not a slow one: say so and offer to try again
+  if (error && !preferences) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card px-4 py-4"
+      >
+        <p className="text-sm text-gray-600">
+          Your email choices could not be loaded.
+        </p>
+        <Button variant="outline" size="sm" onClick={() => void retry()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   if (isLoading || !preferences)
     return <Skeleton className="h-40 rounded-lg" />;
@@ -20,13 +38,8 @@ export function EmailSettings() {
   const change = async (key: keyof EmailChoices, value: boolean) => {
     setPending((p) => ({ ...p, [key]: value }));
     try {
-      await save({
-        notifications: preferences.notifications,
-        clubUpdates: preferences.clubUpdates,
-        news: preferences.news,
-        [key]: value,
-        source: 'SETTINGS',
-      });
+      // Only this box: the others keep what the server last saved
+      await save({ [key]: value, source: 'SETTINGS' });
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : 'Could not save your choice.',

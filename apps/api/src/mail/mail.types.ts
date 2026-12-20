@@ -1,5 +1,9 @@
 import type { EmailCategory } from '@repo/contracts';
-import type { ClubUpdatesEmailProps, MagicLinkEmailProps } from '@repo/emails';
+import type {
+  ClubUpdatesEmailProps,
+  InvitationEmailProps,
+  MagicLinkEmailProps,
+} from '@repo/emails';
 
 /**
  * One member per email, keyed by `template`. A new email adds its member here
@@ -8,6 +12,7 @@ import type { ClubUpdatesEmailProps, MagicLinkEmailProps } from '@repo/emails';
 export type MailJob = (
   | { template: 'magic-link'; props: MagicLinkEmailProps }
   | { template: 'club-updates'; props: ClubUpdatesEmailProps }
+  | { template: 'invitation'; props: InvitationEmailProps }
 ) & {
   to: string;
   /**
@@ -16,3 +21,23 @@ export type MailJob = (
    */
   unsubscribe?: { userId: string; category: EmailCategory };
 };
+
+/**
+ * The invitation job (task-14). A job about a club carries its workspaceId,
+ * and the worker reads the rest inside that club's scope. Only the token
+ * travels here: the database keeps just its hash.
+ */
+export interface SendInvitationJobData {
+  workspaceId: string;
+  invitedById: string;
+  invitationId: string;
+  token: string;
+}
+
+/** The sign-in job's payload before task-77 (see LEGACY_SEND_MAGIC_LINK). */
+export interface LegacyMagicLinkJobData {
+  email: string;
+  magicLink: string;
+  userName?: string;
+  isNewAccount?: boolean;
+}
