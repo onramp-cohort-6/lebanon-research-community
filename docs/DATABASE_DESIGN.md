@@ -624,8 +624,15 @@ erDiagram
   Invitation {
     uuid id PK
     uuid workspaceId FK
-    text email
-    timestamptz expiresAt
+    uuid userId FK "nullable: the person invited"
+    text email "nullable: the address invited; exactly one of the two"
+    enum role "what accepting makes them"
+    text tokenHash UK "SHA-256, the token is only in the email"
+    uuid invitedById FK "nullable"
+    timestamptz expiresAt "7 days"
+    timestamptz acceptedAt "nullable; one open per person or address and workspace"
+    timestamptz createdAt
+    timestamptz updatedAt
   }
   ClubRating {
     uuid workspaceId PK "FK Workspace"
