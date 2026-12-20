@@ -133,6 +133,7 @@ describe('Invitations (e2e)', () => {
       data,
     } as Job<SendInvitationJobData>);
 
+  // Creates many people and clubs: more than the default 5 s on a busy runner
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
@@ -184,7 +185,7 @@ describe('Invitations (e2e)', () => {
         { workspaceId: club.id, userId: ids.member!, role: 'MEMBER' },
       ],
     });
-  });
+  }, 60_000);
 
   beforeEach(() => {
     sendEmail.mockReset().mockResolvedValue(undefined);
