@@ -246,6 +246,20 @@ describe('Paper indexing (e2e)', () => {
     }
   });
 
+  it('fails at once for an arXiv ID arXiv does not have', async () => {
+    const arxivId = `0000.${randomInt(10000, 99999)}`;
+    arxivIds.push(arxivId);
+    const id = await add('A', { source: 'ARXIV', identifier: arxivId });
+
+    const paper = await settled('A', id);
+
+    // At once: three tries would take 15 s and more
+    expect(paper.index).toMatchObject({
+      status: 'FAILED',
+      failureReason: `arXiv has no paper with the ID ${arxivId}, so there is no PDF to index.`,
+    });
+  });
+
   it("indexes an uploaded PDF draft and gives it the PDF's title", async () => {
     const pdf = buildPdf([
       [

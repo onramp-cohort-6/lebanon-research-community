@@ -7,6 +7,12 @@ import {
 } from '../papers.constants';
 import { buildPdf } from './test-pdf';
 
+/**
+ * arXiv has no such paper (404 or 410): asking again cannot help, so the
+ * paper fails at once instead of after three tries.
+ */
+export class PdfNotFoundError extends Error {}
+
 /** Where an arXiv paper's full text comes from (task-20, decision Q1 A). */
 export interface PaperPdfSource {
   /** The paper's PDF; throws with a reason a member may read. */
@@ -29,6 +35,11 @@ export class HttpPaperPdfSource implements PaperPdfSource {
     this.logger.log(
       `GET ${url}: ${res.status}, ${declared || '?'} bytes declared, ${Date.now() - started} ms`,
     );
+    if (res.status === 404 || res.status === 410) {
+      throw new PdfNotFoundError(
+        `arXiv has no paper with the ID ${arxivId}, so there is no PDF to index.`,
+      );
+    }
     if (!res.ok) {
       throw new Error(`arXiv did not send the PDF (HTTP ${res.status}).`);
     }
@@ -55,7 +66,9 @@ export class FakePaperPdfSource implements PaperPdfSource {
   arxivPdf(arxivId: string): Promise<Uint8Array> {
     if (arxivId.startsWith('0000.')) {
       return Promise.reject(
-        new Error('arXiv did not send the PDF (HTTP 404).'),
+        new PdfNotFoundError(
+          `arXiv has no paper with the ID ${arxivId}, so there is no PDF to index.`,
+        ),
       );
     }
     return Promise.resolve(
