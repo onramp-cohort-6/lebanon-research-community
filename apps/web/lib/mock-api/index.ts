@@ -7,7 +7,6 @@
 import {
   aiModeSchema,
   askPaperRequestSchema,
-  joinRequestReviewRequestSchema,
   paperAddRequestSchema,
   type AskPaperResponse,
   type ConnectionAnswerRequest,
@@ -176,14 +175,6 @@ const routes: [string, string, Handler][] = [
   ],
 
   [
-    'POST',
-    '/clubs/:slug/join',
-    () => {
-      throw new ApiError(501, 'Joining a club arrives with task-13.');
-    },
-  ],
-
-  [
     'PUT',
     '/clubs/:slug/rating',
     () => {
@@ -345,29 +336,6 @@ const routes: [string, string, Handler][] = [
         failureReason: null,
       };
       return paper;
-    },
-  ],
-
-  [
-    'PATCH',
-    '/workspaces/:wid/join-requests/:rid',
-    ({ params, body }) => {
-      const workspace = requireMyWorkspace(params.wid ?? '');
-      if (workspace.role !== 'ADMIN')
-        throw new ApiError(403, 'Only admins can review join requests.');
-      const list = db.members[workspace.id];
-      const request = list?.joinRequests.find((r) => r.id === params.rid);
-      if (!list || !request) throw new ApiError(404, 'Join request not found.');
-      const { decision } = parse(joinRequestReviewRequestSchema, body);
-      list.joinRequests = list.joinRequests.filter((r) => r.id !== request.id);
-      if (decision === 'APPROVE') {
-        list.members.push({
-          user: request.user,
-          role: 'MEMBER',
-          joinedAt: new Date().toISOString(),
-        });
-      }
-      return list;
     },
   ],
 
