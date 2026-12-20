@@ -1,7 +1,7 @@
 /**
  * In-browser stand-in for API endpoints that are not built yet. Enabled with
  * NEXT_PUBLIC_API_MOCKS=true. It mirrors the rules the real API must enforce
- * (404 for other workspaces, rating blocks, AI rate limit) so the UI states
+ * (404 for other workspaces, AI rate limit) so the UI states
  * can be exercised before the backend lands.
  */
 import {
@@ -168,14 +168,6 @@ const routes: [string, string, Handler][] = [
         }
         r.connectionStatus = 'NONE';
       }),
-  ],
-
-  [
-    'PUT',
-    '/clubs/:slug/rating',
-    () => {
-      throw new ApiError(501, 'Rating a club arrives with task-16.');
-    },
   ],
 
   [
