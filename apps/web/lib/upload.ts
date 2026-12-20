@@ -25,6 +25,7 @@ export const acceptFor = (purpose: FilePurpose) =>
 export async function uploadFile(
   file: File,
   purpose: FilePurpose,
+  workspaceId?: string, // required for PAPER_PDF: the library it is for
 ): Promise<FileResponse> {
   const rules = fileRules[purpose];
   if (!rules.contentTypes.includes(file.type)) {
@@ -42,6 +43,7 @@ export async function uploadFile(
     contentType: file.type,
     sizeBytes: file.size,
     fileName: file.name,
+    workspaceId,
   });
 
   const put = await fetch(upload.uploadUrl, {

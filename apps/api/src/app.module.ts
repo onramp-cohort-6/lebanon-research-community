@@ -11,10 +11,13 @@ import { UsersModule } from './users/users.module';
 import { ResearchersModule } from './researchers/researchers.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
+import { ClubSessionsModule } from './club-sessions/club-sessions.module';
 import { StorageModule } from './storage/storage.module';
 import { FilesModule } from './files/files.module';
+import { PapersModule } from './papers/papers.module';
 import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
+import { RankingModule } from './ranking/ranking.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -34,9 +37,12 @@ import { validateEnv } from './config/env';
     ResearchersModule,
     ConnectionsModule,
     WorkspacesModule,
+    ClubSessionsModule,
     StorageModule,
     FilesModule,
+    PapersModule,
     AiModule,
+    RankingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -19,6 +19,7 @@ import type { Prisma } from '@repo/db';
 import type { z } from 'zod';
 import { PrismaService } from '../database/prisma.service';
 import { ResearchersService } from '../researchers/researchers.service';
+import { JoinRequestsService } from './join-requests.service';
 import { ratingAverage, rateBlockedReason, slugFromName } from './club-rules';
 
 export type ClubListQuery = z.output<typeof clubListRequestSchema>;
@@ -60,6 +61,7 @@ export class ClubsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly researchers: ResearchersService,
+    private readonly joinRequests: JoinRequestsService,
   ) {}
 
   /** The club directory: public cards, filtered and sorted. */
@@ -95,6 +97,12 @@ export class ClubsService {
       where: { slug },
       select: {
         ...cardSelect,
+        claritySum: true,
+        clarityCount: true,
+        activitySum: true,
+        activityCount: true,
+        mentorshipSum: true,
+        mentorshipCount: true,
         founder: { select: { id: true, name: true } },
         organization: { select: { name: true } },
       },
@@ -106,16 +114,36 @@ export class ClubsService {
       select: { role: true },
     });
     const myRole = membership?.role ?? null;
+    // The caller's own rating, for the edit form: a member can read their row
+    const myRating =
+      myRole === null
+        ? null
+        : await this.prisma.forWorkspace(row.id, userId, (tx) =>
+            tx.clubRating.findFirst({
+              where: { userId },
+              select: {
+                stars: true,
+                clarity: true,
+                activity: true,
+                mentorship: true,
+                review: true,
+              },
+            }),
+          );
     return {
       ...toCard(row),
       founder: row.founder,
       institution: row.organization?.name ?? null,
-      // Ratings and their sub-scores are task-16, join requests task-13
-      subScores: { clarity: null, activity: null, mentorship: null },
+      subScores: {
+        clarity: ratingAverage(row.clarityCount, row.claritySum),
+        activity: ratingAverage(row.activityCount, row.activitySum),
+        mentorship: ratingAverage(row.mentorshipCount, row.mentorshipSum),
+      },
       myRole,
-      hasPendingJoinRequest: false,
-      myRating: null,
-      rateBlockedReason: rateBlockedReason(myRole),
+      hasPendingJoinRequest:
+        myRole === null && (await this.joinRequests.pendingFor(row.id, userId)),
+      myRating,
+      rateBlockedReason: rateBlockedReason(myRole, row.founder?.id === userId),
     };
   }
 

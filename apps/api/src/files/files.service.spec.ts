@@ -179,6 +179,13 @@ describe('FilesService', () => {
   });
 
   describe('downloadUrl', () => {
+    const presignedCacheControl = () =>
+      (
+        storage.presignDownload.mock.calls[0] as [
+          string,
+          { cacheControl: string },
+        ]
+      )[1].cacheControl;
     const ready = { ...pending, status: 'READY' };
 
     it('lets anyone signed in see an avatar', async () => {
@@ -188,17 +195,29 @@ describe('FilesService', () => {
       });
       storage.presignDownload.mockResolvedValue('http://s3/signed');
 
-      await expect(service.downloadUrl('someone-else', 'file-1')).resolves.toBe(
-        'http://s3/signed',
-      );
+      await expect(
+        service.downloadUrl('someone-else', 'file-1'),
+      ).resolves.toMatchObject({ url: 'http://s3/signed' });
+      expect(presignedCacheControl()).toBe('private, max-age=3600');
+    });
+
+    it('never lets the browser cache a paper PDF', async () => {
+      prisma.storedFile.findFirst.mockResolvedValue(ready);
+      storage.presignDownload.mockResolvedValue('http://s3/signed');
+
+      await expect(service.downloadUrl('user-1', 'file-1')).resolves.toEqual({
+        url: 'http://s3/signed',
+        cacheControl: 'no-store',
+      });
+      expect(presignedCacheControl()).toBe('no-store');
     });
 
     it('keeps a paper PDF with its owner', async () => {
       prisma.storedFile.findFirst.mockResolvedValue(ready);
       storage.presignDownload.mockResolvedValue('http://s3/signed');
 
-      await expect(service.downloadUrl('user-1', 'file-1')).resolves.toBe(
-        'http://s3/signed',
+      await expect(service.downloadUrl('user-1', 'file-1')).resolves.toEqual(
+        expect.objectContaining({ url: 'http://s3/signed' }),
       );
       await expect(
         service.downloadUrl('someone-else', 'file-1'),

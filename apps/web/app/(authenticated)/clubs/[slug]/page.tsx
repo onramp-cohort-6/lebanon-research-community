@@ -13,8 +13,12 @@ import {
   MapPin,
   Users,
   Video,
+  X,
 } from 'lucide-react';
-import type { ClubDetailResponse } from '@repo/contracts';
+import type {
+  ClubDetailResponse,
+  ClubRatingCreateRequest,
+} from '@repo/contracts';
 import { useClub } from '@/hooks/use-clubs';
 import { ApiError } from '@/lib/api';
 import { joinPolicyLabel, kindLabel, roleLabel } from '@/lib/format';
@@ -38,9 +42,11 @@ import { ErrorPanel } from '@/components/state-panel';
 function JoinAction({
   club,
   join,
+  cancelJoin,
 }: {
   club: ClubDetailResponse;
   join: (b?: { message?: string }) => Promise<ClubDetailResponse>;
+  cancelJoin: () => Promise<ClubDetailResponse>;
 }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,6 +71,22 @@ function JoinAction({
     }
   };
 
+  const cancel = async () => {
+    setBusy(true);
+    try {
+      await cancelJoin();
+      toast.success('Request cancelled.');
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError
+          ? e.message
+          : 'The request could not be cancelled.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (club.myRole) {
     return (
       <Button asChild className="w-full">
@@ -76,9 +98,24 @@ function JoinAction({
   }
   if (club.hasPendingJoinRequest) {
     return (
-      <Button disabled variant="outline" className="w-full">
-        <Clock3 className="h-4 w-4" /> Request pending
-      </Button>
+      <div className="space-y-2">
+        <Button disabled variant="outline" className="w-full">
+          <Clock3 className="h-4 w-4" /> Request pending
+        </Button>
+        <Button
+          variant="outline"
+          onClick={cancel}
+          disabled={busy}
+          className="w-full"
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <X className="h-4 w-4" />
+          )}{' '}
+          Cancel request
+        </Button>
+      </div>
     );
   }
   if (club.joinPolicy === 'INVITE_ONLY') {
@@ -134,24 +171,57 @@ function JoinAction({
   );
 }
 
+const BLOCKED_TEXT = {
+  NOT_MEMBER: 'Only members can rate this club. Join it first.',
+  IS_ADMIN: 'Admins cannot rate their own club, which keeps rankings fair.',
+  IS_FOUNDER: 'Founders cannot rate their own club, which keeps rankings fair.',
+} as const;
+
+type SubScoreKey = 'clarity' | 'activity' | 'mentorship';
+const SUB_SCORES: { key: SubScoreKey; label: string }[] = [
+  { key: 'clarity', label: 'Clarity' },
+  { key: 'activity', label: 'Activity' },
+  { key: 'mentorship', label: 'Mentorship' },
+];
+
 function RateAction({
   club,
   rate,
 }: {
   club: ClubDetailResponse;
-  rate: (b: { stars: number; review?: string }) => Promise<ClubDetailResponse>;
+  rate: (b: ClubRatingCreateRequest) => Promise<ClubDetailResponse>;
 }) {
+  const mine = club.myRating;
   const [open, setOpen] = useState(false);
-  const [stars, setStars] = useState(club.myRating ?? 0);
-  const [review, setReview] = useState('');
+  const [stars, setStars] = useState(mine?.stars ?? 0);
+  // 0 means not given; the request sends null for it
+  const [subs, setSubs] = useState<Record<SubScoreKey, number>>({
+    clarity: mine?.clarity ?? 0,
+    activity: mine?.activity ?? 0,
+    mentorship: mine?.mentorship ?? 0,
+  });
+  const [review, setReview] = useState(mine?.review ?? '');
   const [busy, setBusy] = useState(false);
+
+  // Opening the editor starts from the saved rating, which may have changed
+  // since this component mounted (another device); edits stay while it is open
+  const openEditor = (next: boolean) => {
+    if (next) {
+      setStars(mine?.stars ?? 0);
+      setSubs({
+        clarity: mine?.clarity ?? 0,
+        activity: mine?.activity ?? 0,
+        mentorship: mine?.mentorship ?? 0,
+      });
+      setReview(mine?.review ?? '');
+    }
+    setOpen(next);
+  };
 
   if (club.rateBlockedReason) {
     return (
       <p className="text-sm text-gray-600">
-        {club.rateBlockedReason === 'IS_ADMIN'
-          ? 'Admins cannot rate their own club, which keeps rankings fair.'
-          : 'Only active members can rate this club. Join it first.'}
+        {BLOCKED_TEXT[club.rateBlockedReason]}
       </p>
     );
   }
@@ -159,7 +229,13 @@ function RateAction({
   const submit = async () => {
     setBusy(true);
     try {
-      await rate({ stars, review: review || undefined });
+      await rate({
+        stars,
+        clarity: subs.clarity || null,
+        activity: subs.activity || null,
+        mentorship: subs.mentorship || null,
+        review: review.trim() || null,
+      });
       toast.success('Rating saved.');
       setOpen(false);
     } catch (e) {
@@ -172,11 +248,11 @@ function RateAction({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={openEditor}>
       <DialogTrigger asChild>
         <Button variant="outline" className="w-full bg-card">
-          {club.myRating
-            ? `Your rating: ${club.myRating}★ · Edit`
+          {mine
+            ? `Your rating: ${mine.stars} star${mine.stars === 1 ? '' : 's'} · Edit`
             : 'Rate this club'}
         </Button>
       </DialogTrigger>
@@ -190,6 +266,34 @@ function RateAction({
           </DialogDescription>
         </DialogHeader>
         <StarInput value={stars} onChange={setStars} label="Overall rating" />
+        <div className="space-y-3">
+          <p className="text-sm font-medium text-ink">
+            Details{' '}
+            <span className="font-normal text-gray-600">(optional)</span>
+          </p>
+          {SUB_SCORES.map(({ key, label }) => (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <span className="w-24 text-sm text-gray-700">{label}</span>
+              <StarInput
+                value={subs[key]}
+                onChange={(v) => setSubs((prev) => ({ ...prev, [key]: v }))}
+                label={label}
+                size="sm"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-16 px-2"
+                disabled={subs[key] === 0}
+                onClick={() => setSubs((prev) => ({ ...prev, [key]: 0 }))}
+                aria-label={`Clear ${label.toLowerCase()}`}
+              >
+                <X className="h-3.5 w-3.5" /> Clear
+              </Button>
+            </div>
+          ))}
+        </div>
         <div className="space-y-2">
           <Label htmlFor="review">Review (optional)</Label>
           <Textarea
@@ -237,7 +341,7 @@ export default function ClubPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { club, error, isLoading, join, rate } = useClub(slug);
+  const { club, error, isLoading, join, cancelJoin, rate } = useClub(slug);
 
   if (error) return <ErrorPanel error={error} />;
   if (isLoading || !club) return <Skeleton className="h-80 rounded-lg" />;
@@ -351,8 +455,12 @@ export default function ClubPage({
             </div>
           </section>
           <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
-            <JoinAction club={club} join={join} />
-            <RateAction key={club.myRating ?? 0} club={club} rate={rate} />
+            <JoinAction club={club} join={join} cancelJoin={cancelJoin} />
+            <RateAction
+              key={club.myRating?.stars ?? 0}
+              club={club}
+              rate={rate}
+            />
           </section>
         </aside>
       </div>
