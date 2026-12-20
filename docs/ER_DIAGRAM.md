@@ -52,6 +52,7 @@ erDiagram
   User ||--o{ ClubRating : "rates"
   Workspace ||--o{ WorkspaceSubtopic : "tagged"
   Workspace ||--o{ ClubSession : "schedules"
+  User |o--o{ ClubSession : "hosts"
   ClubSession ||--o{ SessionAttendee : "has"
   User ||--o{ SessionAttendee : "attends"
   ClubSession ||--o| SessionPrep : "prepared by AI"
@@ -254,10 +255,12 @@ erDiagram
   ClubSession {
     uuid id PK
     uuid workspaceId FK
+    uuid hostId FK "User, nullable"
     uuid focusPaperId FK "WorkspacePaper, nullable"
     text title
     timestamptz startsAt
-    text location
+    text location "nullable"
+    text meetingUrl "nullable"
   }
   SessionAttendee {
     uuid sessionId PK "FK ClubSession"

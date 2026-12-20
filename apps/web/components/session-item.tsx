@@ -13,7 +13,6 @@ export function SessionItem({
   action?: React.ReactNode;
 }) {
   const t = formatSessionTime(session.startsAt);
-  const online = session.location === 'Online';
   return (
     <li className="flex gap-4 py-3.5">
       <div className="flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-md border border-border bg-card">
@@ -28,15 +27,20 @@ export function SessionItem({
         <p className="font-medium leading-snug text-ink">{session.title}</p>
         <p className="flex items-center gap-1 text-xs text-gray-600">
           <Clock className="h-3.5 w-3.5 shrink-0" />
-          {t.weekdayTime} · hosted by {session.host.name}
+          {t.weekdayTime}
+          {session.host && ` · hosted by ${session.host.name}`}
         </p>
         <p className="flex items-center gap-1 text-xs text-gray-500">
-          {online ? (
-            <Video className="h-3.5 w-3.5 shrink-0" />
-          ) : (
+          {session.location ? (
             <MapPin className="h-3.5 w-3.5 shrink-0" />
+          ) : (
+            <Video className="h-3.5 w-3.5 shrink-0" />
           )}
-          {online && session.meetingUrl ? (
+          {session.location}
+          {session.location && session.meetingUrl && (
+            <span aria-hidden="true">·</span>
+          )}
+          {session.meetingUrl && (
             <a
               href={session.meetingUrl}
               className="text-cedar-700 hover:underline"
@@ -45,8 +49,6 @@ export function SessionItem({
             >
               Join online
             </a>
-          ) : (
-            session.location
           )}
           {showWorkspace && (
             <>

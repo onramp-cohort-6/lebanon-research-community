@@ -33,7 +33,7 @@ export const postAttachmentSchema = z.discriminatedUnion('type', [
       id: z.uuid(),
       title: z.string(),
       startsAt: dateSchema,
-      location: z.string(),
+      location: z.string().nullable(), // null = online only
       workspace: z.object({ slug: z.string(), name: z.string() }),
     }),
   }),

@@ -381,6 +381,7 @@ erDiagram
   User ||--o{ ClubRating : "rates"
   Workspace ||--o{ WorkspaceSubtopic : "tagged"
   Workspace ||--o{ ClubSession : "schedules"
+  User |o--o{ ClubSession : "hosts"
   WorkspacePaper |o--o{ ClubSession : "focus paper"
   Workspace ||--o{ WorkspacePaper : "holds"
   Paper ||--o{ WorkspacePaper : "copied into"
@@ -571,6 +572,7 @@ erDiagram
   User ||--o{ ClubRating : "rates"
   Workspace ||--o{ WorkspaceSubtopic : "tagged"
   Workspace ||--o{ ClubSession : "schedules"
+  User |o--o{ ClubSession : "hosts"
   ClubSession ||--o{ SessionAttendee : "has"
   User ||--o{ SessionAttendee : "attends"
   ClubSession ||--o| SessionPrep : "prepared by AI"
@@ -643,10 +645,12 @@ erDiagram
   ClubSession {
     uuid id PK
     uuid workspaceId FK
+    uuid hostId FK "User, nullable"
     uuid focusPaperId FK "WorkspacePaper, nullable"
     text title
     timestamptz startsAt
-    text location
+    text location "nullable"
+    text meetingUrl "nullable"
   }
   SessionAttendee {
     uuid sessionId PK "FK ClubSession"
@@ -1260,6 +1264,7 @@ Postgres does not index foreign keys by itself. Every foreign key is covered by 
 | `affiliation`         | `(user_id)`; `(unit_id, organization_id)`; partial unique `(user_id) WHERE is_primary`                                  | Profiles; foreign keys; one primary per user            |
 | `workspace`           | `(organization_id)`; `(unit_id, organization_id)`; `(founder_id)`; `(kind, rank_score DESC)`                            | Labs of an organization or unit; the club directory     |
 | `membership`          | Primary key `(workspace_id, user_id)`; `(user_id)`                                                                      | Members of a workspace; "my workspaces"                 |
+| `club_session`        | `(workspace_id, starts_at)`; `(host_id)`                                                                                | A club's upcoming sessions; the host foreign key        |
 | `chat_citation`       | `(workspace_id, workspace_paper_id)`                                                                                    | Library-chat citations; the foreign key                 |
 | `mcp_client`          | `(user_id)`                                                                                                             | The AI tools settings page                              |
 | `mcp_workspace_grant` | Primary key `(client_id, workspace_id)`; `(workspace_id)`                                                               | Grants for a workspace; the foreign key                 |

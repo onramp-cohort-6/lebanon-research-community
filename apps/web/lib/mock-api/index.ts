@@ -105,16 +105,6 @@ const routes: [string, string, Handler][] = [
 
   [
     'GET',
-    '/me/sessions',
-    () => ({
-      sessions: db.sessions
-        .filter(isMine)
-        .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt))),
-    }),
-  ],
-
-  [
-    'GET',
     '/researchers/:id',
     ({ params }) => {
       // The fake people that fake posts and AI suggestions still link to;
@@ -258,17 +248,6 @@ const routes: [string, string, Handler][] = [
         failureReason: null,
       };
       return paper;
-    },
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/sessions',
-    ({ params }) => {
-      requireMyWorkspace(params.wid ?? '');
-      return {
-        sessions: db.sessions.filter((s) => s.workspace.id === params.wid),
-      };
     },
   ],
 ];

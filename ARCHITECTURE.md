@@ -49,6 +49,10 @@ Each workspace keeps its own library (task-17, PROJECT_CONTEXT.md 4.5). `Paper` 
 
 A paper PDF is uploaded with `purpose: PAPER_PDF` and its `workspaceId` (`POST /files/uploads`, moderators and admins only) and opens only for that workspace's members.
 
+### Club sessions
+
+A session is a club's meeting (task-32): a title, a time, a place, an online link or both, and a host. `GET /workspaces/:workspaceId/sessions` lists a club's upcoming sessions for its members, soonest first, and `GET /me/sessions` the caller's across all their clubs and labs (the home page); both return `ClubSessionListResponse`. Moderators and admins schedule with `POST /workspaces/:workspaceId/sessions` and edit with `PATCH /workspaces/:workspaceId/sessions/:sessionId`, which sends the whole session again; both return `ClubSessionResponse`. The host must be a moderator or admin of the club, and a new time must be in the future. The rules are in `apps/api/src/club-sessions/session-rules.ts`. `focusPaper` is always null until the club library (task-17); RSVP is task-44.
+
 ## Files
 
 Avatars, post attachments and paper PDFs live in one private S3-compatible bucket (RustFS locally, Cloudflare R2 in production), with one `stored_file` row per object. Browsers upload straight to a signed PUT URL and the API never handles the bytes; the API then checks the object's size and first bytes before marking it READY. Reads go through `GET /files/:id/content`, which checks access and redirects to a signed link. An hourly BullMQ job deletes abandoned uploads. Full flow and rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §11.
@@ -181,6 +185,7 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-19 — Joining needs a finished profile, like creating a club — admins decide on a name and a headline, and members appear in the member list.
 - 2026-12-19 — Changing a role locks the club's admin rows (`SELECT ... FOR UPDATE`) before counting them — two admins demoting each other at once could otherwise leave a club with none.
 - 2026-12-19 — An approval can be undone for 15 minutes, and only while the person is still a plain member — it is for a misclick; taking someone out later is removing a member, a separate feature.
+- 2026-12-19 — A club session stays in the upcoming lists for two hours after it starts — it has no end time, and someone arriving late still needs the room or the link.
 - 2026-12-19 — A rating locks its club's row, then writes the rating, the counters and `rankScore` in one transaction — counters stay exact under concurrent ratings and double clicks, and only ratings of the same club wait for each other.
 - 2026-12-19 — Sub-score sums and counts live on `workspace` next to `ratingCount` — the club page is public, so its averages must not need a read of members' private ratings.
 - 2026-12-19 — A nightly job recounts every club from `club_rating` and rewrites all scores with a fresh C — it repairs counters a deleted account leaves behind, and new clubs get C instead of 0.
