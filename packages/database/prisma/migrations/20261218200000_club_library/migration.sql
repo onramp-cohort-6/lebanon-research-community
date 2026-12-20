@@ -1,3 +1,5 @@
+SET lock_timeout = '5s';
+
 -- AlterTable
 ALTER TABLE "stored_file" ADD COLUMN     "workspace_id" UUID;
 
@@ -112,6 +114,9 @@ ALTER TABLE "workspace_paper"
   -- Only a draft keeps its own title; a published one shows the catalog's
   ADD CONSTRAINT "workspace_paper_title_check"
     CHECK ("paper_id" IS NULL OR "title" IS NULL);
+
+-- PDFs uploaded before a paper PDF belonged to a workspace (dev data only)
+DELETE FROM "stored_file" WHERE "purpose" = 'PAPER_PDF' AND "workspace_id" IS NULL;
 
 -- A paper PDF belongs to one workspace; no other file belongs to any
 ALTER TABLE "stored_file"
