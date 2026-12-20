@@ -15,8 +15,10 @@ therefore about who connects, not only about policies.
 
 ## What is a tenant table
 
-On `main`: `membership`, `ai_run`, `audit_log`. Arriving: `join_request` (#39),
-`workspace_paper` and `stored_file` (#31). `workspace` itself stays public:
+`membership`, `ai_run`, `audit_log` (migration `20261219192016_row_level_security`),
+and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
+`club_rating` (migration `20261220120000_rls_club_tables`, D11).
+`workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
 
@@ -160,6 +162,33 @@ the generated migration. That migration is empty on the Prisma side, so it is
 created with `--create-only`, which needs a reviewer's approval. Prisma does
 not see any of it, so `migrate diff` stays empty (AC 3).
 
+D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
+
+- `join_request`: in the club in scope, an ADMIN reads and decides every
+  request; the person asking (not a member yet) reads, files and withdraws only
+  their own PENDING request. A plain member sees none.
+- `workspace_paper`: the plain D5 rule. Who may add or remove stays in the app.
+- `club_session`: written by a member in scope (the app checks the moderator
+  role). Read in scope by a member, or with no scope across the clubs the user
+  belongs to: `GET /me/sessions` runs in `forUser`.
+- `club_rating`: private to its author. A member reads and writes only their
+  own rating in the club in scope; the club page reads the counters on
+  `workspace`.
+- `stored_file` (D7): an avatar is readable by anyone; a file with no
+  workspace by its owner; a paper PDF by its club's members (opened by id, so
+  keyed on the row's workspace) and its uploader. Written by its owner only,
+  into no workspace or a club they belong to; removed by its owner, or by a
+  member of its club in scope (a draft's PDF goes with the paper).
+  `FilesService` runs its reads and writes in `forUser`.
+- `app.is_member_of(workspace)`: the per-row membership check behind the two
+  reads outside a scope (a paper PDF, my sessions), `SECURITY DEFINER` like
+  `app.is_member()`.
+- **System jobs across clubs** (the "Not in this task" trigger below): the
+  nightly ranking reads per-club totals through `app.club_rating_totals()`, and
+  the hourly file cleanup lists abandoned files through `app.abandoned_files()`
+  and removes each as its owner. Both are `SECURITY DEFINER` functions that
+  return only what the job needs, never a single rating.
+
 ## Production
 
 - The owner (`postgres`, or the managed database's admin user) runs the
@@ -171,6 +200,12 @@ not see any of it, so `migrate diff` stays empty (AC 3).
 - The API and workers' `DATABASE_URL` uses `cedar_app`. The migration and seed
   jobs keep the owner's URL. `TEST_OWNER_DATABASE_URL` exists only for e2e
   fixtures: the server never has it.
+- The `SECURITY DEFINER` functions in `app` (`is_member`, `is_admin`,
+  `is_member_of`, `club_rating_totals`, `abandoned_files`) run as the owner.
+  Locally and in CI the owner is a superuser, which RLS does not bind. On a
+  managed database whose owner is not a superuser, `FORCE` binds it too, so
+  those functions would see no rows: give the function owner `BYPASSRLS` (or
+  move the functions to a role that has it) before going live.
 - `FORCE ROW LEVEL SECURITY` binds the owner too unless it is a superuser (D3).
   On a managed database whose owner is not a superuser, a data migration that
   touches tenant rows must set the scope first (`set_config('app.workspace_id',
