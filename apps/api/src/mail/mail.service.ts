@@ -43,9 +43,14 @@ export class MailService {
    * sends it again (that replaces the invitation).
    */
   async enqueueInvitation(job: SendInvitationJobData): Promise<void> {
-    await this.add(MAIL_JOBS.SEND_INVITATION, job, `invitation ${job.invitationId}`, {
-      required: true,
-    });
+    await this.add(
+      MAIL_JOBS.SEND_INVITATION,
+      job,
+      `invitation ${job.invitationId}`,
+      {
+        required: true,
+      },
+    );
   }
 
   private async add(

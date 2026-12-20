@@ -73,7 +73,9 @@ test('the invitation email has the club, the role and the link in both versions'
   assert.equal(subject, 'You are invited to join Beirut NLP on CedarScholar');
   for (const version of [html, text]) {
     assert.ok(version.includes(acceptUrl));
-    assert.ok(version.includes('Layla invited you to join Beirut NLP as a moderator'));
+    assert.ok(
+      version.includes('Layla invited you to join Beirut NLP as a moderator'),
+    );
     assert.ok(version.includes('omar@example.com'));
     assert.ok(version.includes('3 January 2027'));
   }

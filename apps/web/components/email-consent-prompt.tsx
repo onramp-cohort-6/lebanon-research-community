@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { useUser } from '@/hooks/use-auth';
@@ -22,11 +22,23 @@ const NONE: EmailChoices = {
  */
 export function EmailConsentPrompt() {
   const { user } = useUser();
-  const { preferences, save, dismiss } = useEmailPreferences();
+  const { preferences, save, dismiss, markShown } = useEmailPreferences();
   const [choices, setChoices] = useState<EmailChoices>(NONE);
   const [busy, setBusy] = useState(false);
+  const showing = Boolean(user?.onboarded && preferences?.askNow);
+  const recorded = useRef(false);
 
-  if (!user?.onboarded || !preferences?.askNow) return null;
+  // Showing it counts as asking: ignored and reloaded, it waits 60 days
+  useEffect(() => {
+    if (!showing || recorded.current) return;
+    recorded.current = true;
+    markShown().catch(() => {
+      // Not critical: the card still works, and the next visit records it
+      recorded.current = false;
+    });
+  }, [showing, markShown]);
+
+  if (!showing) return null;
 
   const run = async (action: () => Promise<unknown>, onDone?: () => void) => {
     setBusy(true);

@@ -238,6 +238,59 @@ describe('Auth (e2e)', () => {
     expect(res.body).toMatchObject({ statusCode: 429 });
   });
 
+  // Sign-in delivery end to end (task-77): the real queue, worker, SMTP and
+  // Mailpit. It lives here because only this file may call
+  // POST /auth/magic-link (see the top of the file)
+  describe('the mailing service', () => {
+    const base = process.env.MAILPIT_API_URL;
+    const address = emailOf('mailed');
+    const find = async () => {
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline) {
+        const res = await fetch(
+          `${base}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`,
+        );
+        const body = (await res.json()) as {
+          messages: { ID: string; Subject: string }[];
+        };
+        if (body.messages.length > 0) return body.messages;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      return [];
+    };
+
+    afterAll(async () => {
+      if (base) {
+        await fetch(
+          `${base}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`,
+          { method: 'DELETE' },
+        );
+      }
+    });
+
+    it('sends the sign-in email through the queue and SMTP', async () => {
+      if (!base) {
+        throw new Error(
+          'MAILPIT_API_URL is not set: this test reads the sent email from Mailpit (see apps/api/.env.example)',
+        );
+      }
+      await clearLimits();
+
+      await request(app.getHttpServer())
+        .post('/auth/magic-link')
+        .send({ email: address })
+        .expect(200);
+
+      const messages = await find();
+      expect(messages).toHaveLength(1);
+      expect(messages[0]?.Subject).toBe('Create your CedarScholar account');
+      const full = (await (
+        await fetch(`${base}/api/v1/message/${messages[0]?.ID}`)
+      ).json()) as { HTML: string };
+      expect(full.HTML).toContain('/auth/verify?token=');
+    }, 20_000);
+  });
+
   // Keep this test last: it fills the IP counter.
   // The limit is 20 an hour per IP, and every test comes from the same
   // address, so the test fills the counter instead of sending 20 requests.

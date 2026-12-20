@@ -60,6 +60,10 @@ describe('consentChanges', () => {
       { category: 'CLUB_UPDATES', granted: true },
       { category: 'NEWS', granted: true },
     ]);
-    expect(consentChanges(on, off).every((c) => !c.granted)).toBe(true);
+    expect(consentChanges(on, off)).toEqual([
+      { category: 'NOTIFICATIONS', granted: false },
+      { category: 'CLUB_UPDATES', granted: false },
+      { category: 'NEWS', granted: false },
+    ]);
   });
 });

@@ -10,6 +10,11 @@ export interface OutgoingMail {
   headers?: Record<string, string>;
 }
 
+/** Production mail must travel encrypted (see the constructor). */
+export function mustRequireTls(env: string | undefined = process.env.NODE_ENV) {
+  return env === 'production';
+}
+
 /**
  * The one place that talks SMTP: Mailpit locally, any provider in production.
  * `send` throws on failure so the queue can retry.
@@ -25,6 +30,11 @@ export class MailTransport implements OnModuleDestroy {
     this.transporter = url
       ? createTransport({
           url,
+          // A sign-in link works as a password. In production, refuse to
+          // send unless the connection is encrypted: without this, a server
+          // (or an attacker) that leaves out STARTTLS gets plain text.
+          // Mailpit has no TLS, so local development is exempt.
+          requireTLS: mustRequireTls(),
           connectionTimeout: 10_000,
           greetingTimeout: 10_000,
           socketTimeout: 20_000,

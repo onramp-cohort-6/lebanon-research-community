@@ -179,8 +179,10 @@ export class EmailPreferencesService {
     });
   }
 
-  /** The popover's "Not now": remember the answer so it waits 60 days. */
-  async dismiss(userId: string): Promise<void> {
+  /**
+   * The popover was shown or answered "Not now": it waits 60 days from now.
+   */
+  async markPrompted(userId: string): Promise<void> {
     const now = new Date();
     // Raw for the same reason as in update: a double click must not fail
     await this.prisma.$executeRaw`
