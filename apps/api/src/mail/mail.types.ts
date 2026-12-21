@@ -1,5 +1,9 @@
 import type { EmailCategory } from '@repo/contracts';
-import type { InvitationEmailProps, MagicLinkEmailProps } from '@repo/emails';
+import type {
+  ClubUpdatesEmailProps,
+  InvitationEmailProps,
+  MagicLinkEmailProps,
+} from '@repo/emails';
 
 /**
  * One member per email, keyed by `template`. A new email adds its member here
@@ -7,6 +11,7 @@ import type { InvitationEmailProps, MagicLinkEmailProps } from '@repo/emails';
  */
 export type MailJob = (
   | { template: 'magic-link'; props: MagicLinkEmailProps }
+  | { template: 'club-updates'; props: ClubUpdatesEmailProps }
   | { template: 'invitation'; props: InvitationEmailProps }
 ) & {
   to: string;

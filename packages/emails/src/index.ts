@@ -7,6 +7,12 @@ import {
   type MagicLinkEmailProps,
 } from './templates/magic-link';
 import {
+  ClubUpdatesEmail,
+  clubUpdatesSubject,
+  type ClubUpdateItem,
+  type ClubUpdatesEmailProps,
+} from './templates/club-updates';
+import {
   InvitationEmail,
   type InvitationEmailProps,
 } from './templates/invitation';
@@ -14,12 +20,14 @@ import {
 export { EmailLayout, type EmailLayoutProps } from './layout';
 export { EmailFooterContext, type EmailFooterOptions };
 export { MagicLinkEmail, type MagicLinkEmailProps };
+export { ClubUpdatesEmail, type ClubUpdateItem, type ClubUpdatesEmailProps };
 export { InvitationEmail, type InvitationEmailProps };
 
 // One entry per email. A new email adds its props type here and its component
 // to the registry, and the sender's job type picks it up from this map.
 interface TemplateProps {
   'magic-link': MagicLinkEmailProps;
+  'club-updates': ClubUpdatesEmailProps;
   invitation: InvitationEmailProps;
 }
 
@@ -37,6 +45,10 @@ const registry: {
         ? 'Create your CedarScholar account'
         : 'Sign in to CedarScholar',
     component: MagicLinkEmail,
+  },
+  'club-updates': {
+    subject: clubUpdatesSubject,
+    component: ClubUpdatesEmail,
   },
   invitation: {
     subject: (p) => `You are invited to join ${p.clubName} on CedarScholar`,
