@@ -2,8 +2,10 @@
 
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'sonner';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import type {
+  LibrarySearchRequest,
+  LibrarySearchResponse,
   PaperAddRequest,
   PaperReaderResponse,
   WorkspacePaperListResponse,
@@ -51,6 +53,30 @@ export function useWorkspacePapers(workspaceId: string | undefined) {
     isLoading,
     addPaper,
   };
+}
+
+/** Search by meaning. Runs on demand, since each search is an AI call. */
+export function useLibrarySearch(workspaceId: string) {
+  const [data, setData] = useState<LibrarySearchResponse | null>(null);
+  const [isSearching, setSearching] = useState(false);
+  const search = useCallback(
+    async (query: string) => {
+      setSearching(true);
+      try {
+        setData(
+          await apiPost<LibrarySearchResponse>(
+            `/workspaces/${workspaceId}/papers/semantic-search`,
+            { query } satisfies LibrarySearchRequest,
+          ),
+        );
+      } finally {
+        setSearching(false);
+      }
+    },
+    [workspaceId],
+  );
+  const clear = useCallback(() => setData(null), []);
+  return { results: data?.results, isSearching, search, clear };
 }
 
 export function useReadingList() {
