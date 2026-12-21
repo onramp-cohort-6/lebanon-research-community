@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/page-header';
 import { PaperRow } from '@/components/paper-row';
 import { ClubSessions } from '@/components/club-sessions';
+import { Invitations } from '@/components/members/invitations';
 import { JoinRequestQueue } from '@/components/members/join-request-queue';
 import { MemberList } from '@/components/members/member-list';
 import { AddPaperDialog } from '@/components/add-paper-dialog';
@@ -78,6 +79,12 @@ function Members({
           joinRequests={joinRequests ?? []}
           review={review}
           undo={undo}
+        />
+      )}
+      {isAdmin && (
+        <Invitations
+          workspaceId={workspaceId}
+          memberIds={members.map((m) => m.user.id)}
         />
       )}
       <MemberList

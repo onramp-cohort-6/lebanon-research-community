@@ -8,7 +8,7 @@ const publicRoutes = ['/login', '/auth/verify'];
 
 // Reachable signed in and signed out: a link in an email opens in whatever
 // browser the reader has
-const openRoutes = ['/email/unsubscribe'];
+const openRoutes = ['/email/unsubscribe', '/invitations/accept'];
 
 // Default landing page for authenticated users
 const DEFAULT_AUTHENTICATED_ROUTE = '/home';
