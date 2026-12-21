@@ -22,7 +22,7 @@ import {
   type ConnectionRequestListResponse,
   type ConnectionStateResponse,
 } from '@repo/contracts';
-import { CurrentUser } from '../auth/decorators';
+import { CurrentUser, RateLimit } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
 import { ConnectionsService } from './connections.service';
 
@@ -34,9 +34,13 @@ const Person = () => new ParseUUIDPipe();
 export class ConnectionsController {
   constructor(private readonly connections: ConnectionsService) {}
 
-  /** Send a request, or accept the one they already sent. */
+  /**
+   * Send a request, or accept the one they already sent. A new request emails
+   * the other person, so one account cannot make the site email hundreds.
+   */
   @Post('researchers/:id/connection')
   @HttpCode(200)
+  @RateLimit({ limit: 30, windowSeconds: 60 * 60 })
   send(
     @CurrentUser('id') me: string,
     @Param('id', Person()) id: string,

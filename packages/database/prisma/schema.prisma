@@ -70,6 +70,10 @@ model User {
   invitations            Invitation[]        @relation("InvitationUser")
   invitationsSent        Invitation[]        @relation("InvitationInvitedBy")
   clubRatings            ClubRating[]
+  emailPreference        EmailPreference?
+  emailConsentEvents     EmailConsentEvent[]
+  notifications          Notification[]
+  clubUpdatesEmails      ClubUpdatesEmail[]
 
   @@map("user_account")
   @@schema("public")
@@ -90,6 +94,55 @@ model ResearcherProfile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("researcher_profile")
+  @@schema("public")
+}
+
+/// A user's email choices (task-77). Every category starts off: emails are opt-in.
+model EmailPreference {
+  userId        String    @id @map("user_id") @db.Uuid
+  notifications Boolean   @default(false) // connection requests, join decisions, role changes, verification results
+  clubUpdates   Boolean   @default(false) @map("club_updates") // the daily club summary (task-78)
+  news          Boolean   @default(false) // CedarScholar news and offers (commercial)
+  agreedAt      DateTime? @map("agreed_at") @db.Timestamptz(3) // first time any category was turned on; the popover never shows after it
+  promptedAt    DateTime? @map("prompted_at") @db.Timestamptz(3) // last time the popover was answered or dismissed
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_preference")
+  @@schema("public")
+}
+
+/// Proof of consent (task-77): one row per category change, never updated.
+model EmailConsentEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  category  String // CHECK: NOTIFICATIONS, CLUB_UPDATES, NEWS
+  granted   Boolean
+  source    String // CHECK: POPOVER, SETTINGS, UNSUBSCRIBE (arrives with task-52)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt], map: "email_consent_event_user_id_created_at_idx")
+  @@map("email_consent_event")
+  @@schema("public")
+}
+
+/// One daily club summary per person and Beirut day (task-78). PENDING while the
+/// job decides, then SENT or EMPTY (nothing new). Written by the system job only.
+model ClubUpdatesEmail {
+  userId    String   @map("user_id") @db.Uuid
+  day       DateTime @db.Date // the Beirut calendar day
+  status    String // CHECK club_updates_email_status_check: PENDING, SENT, EMPTY
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day], map: "club_updates_email_pkey")
+  @@map("club_updates_email")
   @@schema("public")
 }
 
@@ -331,18 +384,19 @@ model Workspace {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  founder      User?             @relation("WorkspaceFounder", fields: [founderId], references: [id], onDelete: SetNull)
-  organization Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  unit         OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "workspace_unit_fkey")
-  memberships  Membership[]
-  sessions     ClubSession[]
-  joinRequests JoinRequest[]
-  invitations  Invitation[]
-  clubRatings  ClubRating[]
-  auditLogs    AuditLog[]
-  aiRuns       AiRun[]
-  papers       WorkspacePaper[]
-  files        StoredFile[]
+  founder       User?             @relation("WorkspaceFounder", fields: [founderId], references: [id], onDelete: SetNull)
+  organization  Organization?     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  unit          OrganizationUnit? @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict, map: "workspace_unit_fkey")
+  memberships   Membership[]
+  sessions      ClubSession[]
+  joinRequests  JoinRequest[]
+  invitations   Invitation[]
+  clubRatings   ClubRating[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  aiRuns        AiRun[]
+  papers        WorkspacePaper[]
+  files         StoredFile[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
   @@index([founderId], map: "workspace_founder_id_idx")
@@ -640,6 +694,29 @@ model AiRun {
   @@index([userId, createdAt], map: "ai_run_user_id_created_at_idx")
   @@index([feature, createdAt], map: "ai_run_feature_created_at_idx")
   @@map("ai_run")
+  @@schema("public")
+}
+
+/// A line in a person's bell (task-52), written in the transaction of the action
+/// that causes it, through app.notify (never through Prisma: no INSERT policy).
+model Notification {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid // the person it is for
+  workspaceId    String?  @map("workspace_id") @db.Uuid // null for connections and achievements
+  kind           String // CHECK notification_kind_check
+  text           String // a plain sentence, public facts only; CHECK at most 300 characters
+  href           String // in-app path; CHECK starts with /
+  read           Boolean  @default(false)
+  idempotencyKey String   @unique(map: "notification_idempotency_key_key") @map("idempotency_key")
+  emailStatus    String   @default("NONE") @map("email_status") // CHECK: NONE, PENDING, SENT, SKIPPED
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)], map: "notification_user_id_created_at_idx")
+  @@index([workspaceId], map: "notification_workspace_id_idx")
+  @@map("notification")
   @@schema("public")
 }
 

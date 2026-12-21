@@ -128,13 +128,16 @@ services:
     init: true
     mem_limit: 512m
     environment:
-      # development keeps magic-link emails flowing to Mailpit (production disables it)
+      # development sends every email to Mailpit (production needs a real SMTP_URL)
       NODE_ENV: development
       # The restricted role, bound by row-level security (task-26)
       DATABASE_URL: postgresql://cedar_app:cedar_app@postgres:5432/cedarscholar
       REDIS_URL: redis://redis:6379
-      MAILPIT_URL: http://mailpit:8025
+      SMTP_URL: smtp://mailpit:1025
       APP_URL: http://localhost:3000
+      API_URL: http://localhost:3001
+      # development only: production must set its own (32+ characters)
+      EMAIL_LINK_SECRET: dev-only-email-link-secret-change-me-0123456789
       S3_ENDPOINT: http://storage:9000
       S3_PUBLIC_ENDPOINT: http://localhost:${STORAGE_HOST_PORT:-9000}
       S3_REGION: us-east-1

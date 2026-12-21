@@ -1,3 +1,4 @@
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import Redis from 'ioredis';
@@ -10,21 +11,23 @@ import {
   IpRateLimitGuard,
   UserRateLimitGuard,
 } from './guards/rate-limit.guard';
-import {
-  API_RATE_LIMITS,
-  DEFAULT_API_RATE_LIMITS,
-} from './rate-limit.constants';
+import { API_RATE_LIMITS, apiRateLimits } from './rate-limit.constants';
 import { RateLimitService } from './rate-limit.service';
 import { SessionService } from './session.service';
 import { MailModule } from '../mail/mail.module';
 
 @Module({
-  imports: [MailModule],
+  imports: [ConfigModule, MailModule],
   providers: [
     AuthService,
     SessionService,
     RateLimitService,
-    { provide: API_RATE_LIMITS, useValue: DEFAULT_API_RATE_LIMITS },
+    {
+      provide: API_RATE_LIMITS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        apiRateLimits(config.get<number>('API_RATE_LIMIT_PER_IP')),
+    },
     {
       provide: 'REDIS_CLIENT',
       useFactory: () => {

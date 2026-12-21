@@ -48,7 +48,7 @@ npm run dev
 - Mailpit (catches every email the app sends): <http://localhost:8025>
 - Storage console (uploaded photos and PDFs): <http://localhost:9001>, user `cedarscholar`, password `cedarscholar-dev-secret`
 
-`npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Mailpit + storage, applies the migrations and seeds sample data. It is safe to re-run, and it never overwrites your `.env` files.
+`npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Mailpit + storage, applies the migrations and seeds sample data. It is safe to re-run: it never overwrites a value in your `.env` files, and it adds any key that `.env.example` gained since (after pulling task-77, for example, `SMTP_URL` and `MAILPIT_API_URL`), printing only the key names.
 
 ### Run everything in Docker
 

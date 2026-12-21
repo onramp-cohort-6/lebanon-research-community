@@ -30,12 +30,16 @@
         "DATABASE_URL",
         "TEST_OWNER_DATABASE_URL",
         "REDIS_URL",
-        "MAILPIT_URL",
+        "SMTP_URL",
+        "MAILPIT_API_URL",
         "APP_URL",
+        "API_URL",
+        "EMAIL_LINK_SECRET",
         "MAIL_FROM",
         "S3_*",
         "GEMINI_API_KEY",
-        "TRUST_PROXY_HOPS"
+        "TRUST_PROXY_HOPS",
+        "API_RATE_LIMIT_PER_IP"
       ]
     },
     "dev": {
@@ -46,10 +50,12 @@
         "DATABASE_URL",
         "REDIS_URL",
         "NODE_ENV",
-        "MAILPIT_URL",
+        "SMTP_URL",
         "MAIL_FROM",
         "S3_*",
         "APP_URL",
+        "API_URL",
+        "EMAIL_LINK_SECRET",
         "NEXT_PUBLIC_API_URL",
         "NEXT_PUBLIC_API_MOCKS",
         "GEMINI_API_KEY",

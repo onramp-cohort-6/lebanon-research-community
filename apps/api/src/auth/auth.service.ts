@@ -1,11 +1,9 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
 import { PrismaService } from '../database/prisma.service';
 import { SessionService } from './session.service';
 import { RateLimitService } from './rate-limit.service';
-import { MAIL_QUEUE, MAIL_JOBS } from '../mail/mail.constants';
+import { MailService } from '../mail/mail.service';
 import { toUserResponse, userResponseInclude } from './user-response';
 import type { UserResponse } from '@repo/contracts';
 
@@ -26,7 +24,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessionService: SessionService,
     private readonly rateLimit: RateLimitService,
-    @InjectQueue(MAIL_QUEUE) private readonly mailQueue: Queue,
+    private readonly mail: MailService,
   ) {}
 
   /**
@@ -77,12 +75,19 @@ export class AuthService {
       }),
     ]);
 
-    await this.mailQueue.add(MAIL_JOBS.SEND_MAGIC_LINK, {
-      email,
-      magicLink: `${process.env.APP_URL}/auth/verify?token=${token}`,
-      userName: user?.name || undefined,
-      isNewAccount: !user,
-    });
+    // The email is the whole operation here, so a queue failure must surface
+    await this.mail.enqueue(
+      {
+        template: 'magic-link',
+        to: email,
+        props: {
+          magicLink: `${process.env.APP_URL}/auth/verify?token=${token}`,
+          userName: user?.name || undefined,
+          isNewAccount: !user,
+        },
+      },
+      { required: true },
+    );
 
     this.logger.log(
       user

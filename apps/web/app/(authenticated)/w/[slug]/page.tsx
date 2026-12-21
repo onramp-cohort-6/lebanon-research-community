@@ -95,12 +95,21 @@ function Members({
   );
 }
 
+const TABS = ['library', 'ask', 'sessions', 'members'] as const;
+
 export default function WorkspacePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const { slug } = use(params);
+  // A notification links straight to a tab (?tab=members)
+  const { tab } = use(searchParams);
+  const initialTab = TABS.includes(tab as (typeof TABS)[number])
+    ? (tab as string)
+    : 'library';
   const { workspace, isLoading, error, notFound } = useWorkspaceBySlug(slug);
 
   if (error) return <ErrorPanel error={error} />;
@@ -139,7 +148,7 @@ export default function WorkspacePage({
           </Button>
         }
       />
-      <Tabs defaultValue="library">
+      <Tabs defaultValue={initialTab}>
         <TabsList className="mb-4 bg-muted">
           <TabsTrigger value="library">Library</TabsTrigger>
           <TabsTrigger value="ask">Ask AI</TabsTrigger>

@@ -305,6 +305,8 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `JoinRequest`            | Core    | task-13      |
 | `Invitation`             | Core    | task-14      |
 | `ClubRating`             | Core    | task-16      |
+| `EmailPreference`        | Core    | task-77      |
+| `EmailConsentEvent`      | Core    | task-77      |
 | `WorkspaceSubtopic`      | Core    | task-25      |
 | `ClubSession`            | Core    | task-32      |
 | `Paper`                  | Core    | task-17      |
@@ -344,11 +346,13 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 
 ### 7.0 Core tables
 
-The 32 Core tables and how they connect. Columns are in the views below.
+The 34 Core tables and how they connect. Columns are in the views below.
 
 ```mermaid
 erDiagram
   User ||--o| ResearcherProfile : "has"
+  User ||--o| EmailPreference : "chooses emails"
+  User ||--o{ EmailConsentEvent : "consents"
   User ||--o{ Affiliation : "holds"
   Organization ||--o{ Affiliation : "employs"
   Organization |o--o{ Organization : "parent of"
@@ -415,11 +419,13 @@ erDiagram
 > | `GET /achievements/verification-queue`        | institution admins (403 otherwise)                                                            | Pending entries oldest first; decided ones newest first, with who decided and when; counts per status; at most 100 entries, no paging yet                                                                                           |
 > | `PATCH /achievements/:id/review`              | an admin of the named institution, or of the unit asked (403 otherwise; never your own entry) | Verifies, or rejects with a reason, only the version the admin saw (the body names its `submittedAt`; 409 if the owner edited it since); writes one `AuditLog` row (`ACHIEVEMENT_VERIFIED` or `ACHIEVEMENT_REJECTED`, no workspace) |
 >
-> Someone else's entry answers 404 to its owner routes, so nothing leaks. A unit admin sees and decides only entries asked of their own unit; an organization-wide admin, every entry of the organization. The owner is not notified yet: that waits for the `Notification` table. The moves are in `apps/api/src/achievements/achievement-status.ts`.
+> Someone else's entry answers 404 to its owner routes, so nothing leaks. A unit admin sees and decides only entries asked of their own unit; an organization-wide admin, every entry of the organization. The owner is notified in the same transaction (task-52). The moves are in `apps/api/src/achievements/achievement-status.ts`.
 
 ```mermaid
 erDiagram
   User ||--o| ResearcherProfile : "has"
+  User ||--o| EmailPreference : "chooses emails"
+  User ||--o{ EmailConsentEvent : "consents"
   User ||--o{ Affiliation : "holds"
   Organization ||--o{ Affiliation : "employs"
   Organization |o--o{ Organization : "parent of"
@@ -463,6 +469,22 @@ erDiagram
     int sizeBytes
     text originalName
     timestamptz uploadedAt "set when READY"
+  }
+  EmailPreference {
+    uuid userId PK "FK User, task-77"
+    bool notifications "default false"
+    bool clubUpdates "default false"
+    bool news "default false"
+    timestamptz agreedAt "first time any category was turned on"
+    timestamptz promptedAt "last popover answer or dismissal"
+  }
+  EmailConsentEvent {
+    uuid id PK
+    uuid userId FK
+    text category "NOTIFICATIONS, CLUB_UPDATES or NEWS"
+    bool granted
+    text source "POPOVER, SETTINGS or UNSUBSCRIBE"
+    timestamptz createdAt
   }
   ResearcherProfile {
     uuid userId PK "FK User"
@@ -809,12 +831,15 @@ erDiagram
   }
   Notification {
     uuid id PK
-    uuid userId FK
-    text kind
-    text href
+    uuid userId FK "cascade"
+    uuid workspaceId FK "nullable: null for connections and achievements; cascade"
+    text kind "CHECK: the eight kinds in packages/contracts"
+    text text "CHECK: at most 300 characters; public facts only"
+    text href "CHECK: starts with /"
     bool read
     text idempotencyKey UK
-    timestamptz createdAt "NEW column"
+    text emailStatus "CHECK: NONE, PENDING, SENT, SKIPPED"
+    timestamptz createdAt
   }
   AuditLog {
     uuid id PK
@@ -1251,6 +1276,10 @@ These rules apply to every table in this document and in the spec. They come fro
 | `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_kind_check` (CLUB or LAB; the personal checks were dropped in task-63)                                            |
 | `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check` |
 | `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`                                                                                           |
+| `email_consent_event`     | `email_consent_event_category_check`, `email_consent_event_source_check`: allowed values (task-77)                                                                                                                |
+| `club_updates_email`      | `club_updates_email_status_check`: PENDING, SENT, EMPTY (task-78)                                                                                                                                                 |
+
+`club_updates_email` (task-78) is the daily club summary's ledger: one row per person and Beirut calendar day (primary key `user_id, day`, cascade with the user), `status` PENDING while the job decides, then SENT or EMPTY. The primary key is what makes a second run for the same day send nothing. It has no `workspace_id` and no RLS: only the system job writes it, and what the email lists comes from `app.club_updates_for(user, since, until, per_club)` (the half-open window `[since, until)` fixed by the plan), a `SECURITY DEFINER` function that reads the person's current clubs only.
 
 ### Indexes
 
@@ -1436,3 +1465,13 @@ Locally the same variables point at the `storage` container (see `apps/api/.env.
 | Malware scanning of PDFs                     | Files shared beyond their owner (club posts, workspace PDFs)         |
 | CDN caching of avatars                       | Avatar redirects showing up as a top API route                       |
 | Per-user storage quota                       | Any user above about 1 GB, or storage cost growing faster than users |
+
+### Notification as built (task-52)
+
+Migration `notifications`. A row is written only by `app.notify(...)`, a `SECURITY DEFINER` function the producer calls inside its own transaction (`ON CONFLICT (idempotency_key) DO NOTHING`, so a re-run adds nothing and returns NULL). `cedar_app` has no `INSERT` or `DELETE` policy. `workspace_id` is set for club events and null for connections and achievements, so the table has forced RLS and policies like any tenant table:
+
+- `notification_select`: `user_id = app.user_id()` and (`workspace_id IS NULL`, or `kind = 'JOIN_REFUSED'`, or the person is a member of that club now). A club's notifications disappear for someone who left it; a refusal is meant for a person who never became a member.
+- `notification_update`: the owner only, for "mark as read".
+- Indexes: `(user_id, created_at DESC)`, `(workspace_id)`, partial `(user_id) WHERE NOT read` (the badge) and partial `(created_at) WHERE email_status = 'PENDING'` (the sweeper).
+- `email_status`: `NONE` (no email asked), `PENDING` (to send), `SENT`, `SKIPPED` (no consent at send time, or no longer a member). Three more definer functions serve the email job: `app.notification_email(id)`, `app.set_notification_email(id, status)` and `app.pending_notification_emails(before, max)`.
+- Read notifications are not deleted yet; the 90-day cleanup of §3 is a follow-up.

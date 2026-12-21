@@ -8,6 +8,8 @@ import { MailModule } from './mail/mail.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { AchievementsModule } from './achievements/achievements.module';
 import { UsersModule } from './users/users.module';
+import { EmailPreferencesModule } from './email-preferences/email-preferences.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { ResearchersModule } from './researchers/researchers.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
@@ -19,6 +21,7 @@ import { PapersModule } from './papers/papers.module';
 import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
 import { RankingModule } from './ranking/ranking.module';
+import { ClubUpdatesModule } from './club-updates/club-updates.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -35,6 +38,8 @@ import { validateEnv } from './config/env';
     OrganizationsModule,
     AchievementsModule,
     UsersModule,
+    EmailPreferencesModule,
+    NotificationsModule,
     ResearchersModule,
     ConnectionsModule,
     WorkspacesModule,
@@ -45,6 +50,7 @@ import { validateEnv } from './config/env';
     PapersModule,
     AiModule,
     RankingModule,
+    ClubUpdatesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
