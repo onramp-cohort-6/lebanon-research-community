@@ -63,7 +63,7 @@ The `paper-index` worker (task-20, `apps/api/src/papers/indexing/`) turns a work
 
 ### Library search
 
-`LibrarySearchService` (task-21, `apps/api/src/papers/`) embeds the question with `AiService.embed` (feature `SEMANTIC_SEARCH`, one `ai_run` row) before it opens the workspace transaction. Then one SQL query, filtered to the workspace, takes the closest passage (cosine) of each `INDEXED` paper among chunks of the current embedding model. Passages under `LIBRARY_SEARCH_MIN_SIMILARITY` are dropped, so a question the library cannot answer gets an empty state. The cut-off is a first value: each search logs its closest similarity, without the question, to tune it on real papers.
+`LibrarySearchService` (task-21, `apps/api/src/papers/`) embeds the question with `AiService.embed` (feature `SEMANTIC_SEARCH`, one `ai_run` row) before it opens the workspace transaction. Then one SQL query, filtered to the workspace, takes the closest passage (cosine) of each `INDEXED` paper among chunks of the current embedding model. Passages under `LIBRARY_SEARCH_MIN_SIMILARITY` are dropped, so a question the library cannot answer gets an empty state. The cut-off (0.64) was set on one real paper with Gemini; each search logs its closest similarity, without the question, to check it on more.
 
 ### Club sessions
 
@@ -241,3 +241,4 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-20 — A notification is written in the transaction of the action that causes it, through app.notify, and its email is a job with a 5-minute sweeper — nothing is lost when Redis is down and nothing is sent twice by a re-run (task-52)
 - 2026-12-20 — The club updates email is one daily summary at 08:00 Beirut, built per person from the clubs they are in at send time — fewer emails, and nothing from a club they left (task-78)
 - 2026-12-21 — Library search compares every passage of the club and does not use the HNSW index — that index holds all clubs, so for a club with 100 of 21,100 passages it returned 1 result of 50; the exact comparison is complete and took 1 ms for 100 passages and about 27 ms for 4,500. Revisit with `hnsw.iterative_scan` if one club passes tens of thousands of passages (task-21)
+- 2026-12-21 — Library search hides passages under 0.64 cosine similarity — measured with `gemini-embedding-001` on "Attention Is All You Need": 7 questions it answers scored 0.656 to 0.814, 5 it does not 0.542 to 0.624. The gap is narrow and it is one paper, so check it on more (task-21)

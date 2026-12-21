@@ -47,7 +47,8 @@ export const LIBRARY_SEARCH_RESULTS = 10; // papers
 /**
  * Passages less similar than this (cosine) are not shown, so a question the
  * library cannot answer gets an empty state instead of ten poor results.
- * A first value, not yet tuned on real papers: LibrarySearchService logs the
- * closest similarity of each search for that. It belongs to EMBEDDING_MODEL.
+ * Set from one real paper: questions it answers scored 0.656 and up, others
+ * 0.624 and down. Check it on more papers with the closest similarity that
+ * LibrarySearchService logs. It belongs to EMBEDDING_MODEL.
  */
-export const LIBRARY_SEARCH_MIN_SIMILARITY = 0.6;
+export const LIBRARY_SEARCH_MIN_SIMILARITY = 0.64;
