@@ -106,20 +106,17 @@ export class EmailPreferencesService {
   }
 
   /**
-   * Saves the full set of choices and logs each change as proof of consent.
-   * The row is locked first, so two saves at once log their changes against
-   * the right "before" and the log always adds up to the final state.
+   * Saves the choices named in the body and logs each change as proof of
+   * consent. A choice left out keeps its saved value, read under the lock, so
+   * a stale page cannot undo an unsubscribe. The row is locked first, so two
+   * saves at once log their changes against the right "before" and the log
+   * always adds up to the final state.
    */
   async update(
     userId: string,
     body: EmailPreferencesUpdateRequest,
   ): Promise<EmailPreferencesResponse> {
     const now = new Date();
-    const after: Choices = {
-      notifications: body.notifications,
-      clubUpdates: body.clubUpdates,
-      news: body.news,
-    };
 
     return this.prisma.$transaction(async (tx) => {
       // Raw because Prisma's upsert can fail with a unique violation when two
@@ -139,6 +136,12 @@ export class EmailPreferencesService {
         notifications: locked.notifications,
         clubUpdates: locked.club_updates,
         news: locked.news,
+      };
+
+      const after: Choices = {
+        notifications: body.notifications ?? before.notifications,
+        clubUpdates: body.clubUpdates ?? before.clubUpdates,
+        news: body.news ?? before.news,
       };
 
       const changes = consentChanges(before, after);
