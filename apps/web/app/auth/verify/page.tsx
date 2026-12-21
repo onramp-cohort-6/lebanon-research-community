@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api';
+import { returnTo } from '@/lib/return-to';
 
 type VerifyStatus = 'loading' | 'success' | 'error';
 
@@ -37,7 +38,7 @@ function VerifyContent() {
         toast.success(user.onboarded ? 'Signed in' : 'Account created');
         // Small delay to show success state before redirecting
         setTimeout(() => {
-          router.replace(user.onboarded ? '/home' : '/welcome');
+          router.replace(user.onboarded ? (returnTo() ?? '/home') : '/welcome');
         }, 1000);
       } catch (error) {
         setStatus('error');
