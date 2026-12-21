@@ -7,10 +7,9 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Req,
   Res,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import {
   aiModeSchema,
   paperAddRequestSchema,
@@ -72,12 +71,11 @@ export class PapersController {
     @CurrentWorkspace() scope: WorkspaceScope,
     @Param('paperId', ParseUUIDPipe) paperId: string,
     @Param('mode', new ZodValidationPipe(aiModeSchema)) mode: AiMode,
-    @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
     // Every check (paper, indexing, quota claim) runs before a header is written
     const outcome = await this.reading.read(scope, paperId, mode);
-    await writeReadingStream(req, res, outcome);
+    await writeReadingStream(res, outcome);
   }
 
   /** Retry for a paper whose indexing failed: any member (task-20). */

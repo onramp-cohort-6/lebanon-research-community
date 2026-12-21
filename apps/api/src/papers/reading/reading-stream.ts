@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import type { ReadingOutcome } from './reading.service';
 
 /**
@@ -11,12 +11,13 @@ import type { ReadingOutcome } from './reading.service';
  * its own and saves the answer for the next member (ReadingService).
  */
 export async function writeReadingStream(
-  req: Request,
   res: Response,
   outcome: ReadingOutcome,
 ): Promise<void> {
+  // The response's close, not the request's: since Node 16 a request emits
+  // `close` once its body is read, which for a GET is at once
   let open = true;
-  req.on('close', () => {
+  res.on('close', () => {
     open = false;
   });
 
