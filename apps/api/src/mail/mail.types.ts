@@ -1,5 +1,6 @@
 import type { EmailCategory } from '@repo/contracts';
 import type {
+  ClubUpdatesEmailProps,
   InvitationEmailProps,
   MagicLinkEmailProps,
   NotificationEmailProps,
@@ -12,6 +13,7 @@ import type {
 export type MailJob = (
   | { template: 'magic-link'; props: MagicLinkEmailProps }
   | { template: 'notification'; props: NotificationEmailProps }
+  | { template: 'club-updates'; props: ClubUpdatesEmailProps }
   | { template: 'invitation'; props: InvitationEmailProps }
 ) & {
   to: string;

@@ -11,6 +11,12 @@ import {
   type NotificationEmailProps,
 } from './templates/notification';
 import {
+  ClubUpdatesEmail,
+  clubUpdatesSubject,
+  type ClubUpdateItem,
+  type ClubUpdatesEmailProps,
+} from './templates/club-updates';
+import {
   InvitationEmail,
   type InvitationEmailProps,
 } from './templates/invitation';
@@ -19,6 +25,7 @@ export { EmailLayout, type EmailLayoutProps } from './layout';
 export { EmailFooterContext, type EmailFooterOptions };
 export { MagicLinkEmail, type MagicLinkEmailProps };
 export { NotificationEmail, type NotificationEmailProps };
+export { ClubUpdatesEmail, type ClubUpdateItem, type ClubUpdatesEmailProps };
 export { InvitationEmail, type InvitationEmailProps };
 
 // One entry per email. A new email adds its props type here and its component
@@ -26,6 +33,7 @@ export { InvitationEmail, type InvitationEmailProps };
 interface TemplateProps {
   'magic-link': MagicLinkEmailProps;
   notification: NotificationEmailProps;
+  'club-updates': ClubUpdatesEmailProps;
   invitation: InvitationEmailProps;
 }
 
@@ -47,6 +55,10 @@ const registry: {
   notification: {
     subject: (p) => p.text,
     component: NotificationEmail,
+  },
+  'club-updates': {
+    subject: clubUpdatesSubject,
+    component: ClubUpdatesEmail,
   },
   invitation: {
     subject: (p) => `You are invited to join ${p.clubName} on CedarScholar`,
