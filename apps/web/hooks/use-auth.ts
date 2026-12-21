@@ -26,7 +26,7 @@ interface UseUserReturn {
 }
 
 // Routes where we should NOT redirect on 401
-const AUTH_ROUTES = ['/login', '/auth'];
+const AUTH_ROUTES = ['/login', '/auth', '/invitations/accept'];
 
 function isAuthRoute(pathname: string): boolean {
   return AUTH_ROUTES.some(
