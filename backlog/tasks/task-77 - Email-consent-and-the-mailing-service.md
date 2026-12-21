@@ -1,11 +1,13 @@
 ---
 id: TASK-77
 title: Email consent and the mailing service
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-20T15:57:09Z'
-updated_date: '2026-12-20T16:13:34Z'
+updated_date: '2026-12-21T21:23:06Z'
+field_updated_at:
+  status: '2026-12-21T21:23:06.073Z'
 labels:
   - backend
   - frontend
@@ -13,6 +15,10 @@ milestone: m-3
 dependencies: []
 priority: high
 ordinal: 77000
+workflow_history:
+  - at: '2026-12-21T21:23:06Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
