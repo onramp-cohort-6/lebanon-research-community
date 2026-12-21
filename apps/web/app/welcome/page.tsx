@@ -15,6 +15,7 @@ import { useUser } from '@/hooks/use-auth';
 import { useUpdateMe } from '@/hooks/use-me';
 import { useInstitutions } from '@/hooks/use-institutions';
 import { ApiError } from '@/lib/api';
+import { returnTo } from '@/lib/return-to';
 import { Wordmark } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -46,9 +47,10 @@ export default function WelcomePage() {
     defaultValues: { name: '', isAbroad: false },
   });
 
-  // Someone who already finished this form goes straight to the feed
+  // Someone who already finished this form goes straight to the feed, or back
+  // to the invitation that brought them here
   useEffect(() => {
-    if (user?.onboarded) router.replace('/home');
+    if (user?.onboarded) router.replace(returnTo() ?? '/home');
     else if (user) reset({ name: user.name, isAbroad: false });
   }, [user, router, reset]);
 
@@ -56,7 +58,7 @@ export default function WelcomePage() {
     try {
       await updateMe(body);
       toast.success('Profile saved');
-      router.replace('/home');
+      router.replace(returnTo() ?? '/home');
     } catch (error) {
       toast.error(
         error instanceof ApiError
