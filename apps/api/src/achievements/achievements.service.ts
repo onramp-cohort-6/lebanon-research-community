@@ -380,10 +380,12 @@ export class AchievementsService {
           status === 'VERIFIED'
             ? 'ACHIEVEMENT_VERIFIED'
             : 'ACHIEVEMENT_REJECTED',
+        // A rejection gives the reason, so the owner knows what to fix (cut
+        // at 300 characters; the full reason is on the achievements page)
         text:
-          status === 'VERIFIED'
-            ? `${institution} verified "${decided.title}"`
-            : `${institution} did not verify "${decided.title}"`,
+          input.decision === 'REJECT'
+            ? `${institution} did not verify "${decided.title}": ${input.reason}`
+            : `${institution} verified "${decided.title}"`,
         href: '/achievements',
         key: `achievement:${id}:${reviewedAt.toISOString()}`,
         email: true,

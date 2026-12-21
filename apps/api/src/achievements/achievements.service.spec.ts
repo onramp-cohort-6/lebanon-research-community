@@ -172,7 +172,7 @@ describe('AchievementsService: writes guarded against a change meanwhile', () =>
         prisma,
         expect.objectContaining({
           kind: 'ACHIEVEMENT_REJECTED',
-          text: 'AUB did not verify "An award"',
+          text: 'AUB did not verify "An award": The link does not open',
         }),
       );
     });
