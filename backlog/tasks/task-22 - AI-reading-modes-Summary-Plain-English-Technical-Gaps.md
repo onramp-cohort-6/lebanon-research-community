@@ -1,10 +1,14 @@
 ---
 id: TASK-22
 title: 'AI reading modes: Summary, Plain English, Technical, Gaps'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:57Z'
-updated_date: '2026-12-07T13:19:35Z'
+updated_date: '2026-12-21T21:27:56Z'
+field_updated_at:
+  status: '2026-12-21T21:27:56.812Z'
+  assignee: '2026-12-21T21:27:56.812Z'
 labels:
   - ai
   - backend
@@ -17,6 +21,10 @@ dependencies:
 priority: high
 type: feature
 ordinal: 22000
+workflow_history:
+  - at: '2026-12-21T21:27:56Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
