@@ -17,6 +17,9 @@ import { AiPanel } from '@/components/ai-panel';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 const HIGHLIGHT_MS = 2400;
+// The one paragraph of a paper indexed from its abstract only. The reader
+// shows it as the abstract card, not as a section.
+const ABSTRACT_PARAGRAPH_ID = 's0p0';
 
 export default function PaperReaderPage({
   params,
@@ -85,6 +88,7 @@ export default function PaperReaderPage({
   }
 
   const { paper } = reader;
+  const abstractOnly = paper.index.source === 'ABSTRACT';
   const sourceUrl = paper.arxivId
     ? `https://arxiv.org/abs/${paper.arxivId}`
     : paper.doi
@@ -178,7 +182,15 @@ export default function PaperReaderPage({
           className={cn('min-w-0', mobileView !== 'paper' && 'hidden lg:block')}
         >
           {reader.abstract && (
-            <section className="mb-5 rounded-3xl bg-card p-4 ring-1 ring-border md:p-5">
+            <section
+              id={abstractOnly ? `para-${ABSTRACT_PARAGRAPH_ID}` : undefined}
+              className={cn(
+                'mb-5 scroll-mt-24 rounded-3xl bg-card p-4 ring-1 ring-border transition-colors duration-500 md:p-5',
+                abstractOnly &&
+                  highlighted === ABSTRACT_PARAGRAPH_ID &&
+                  'bg-cedar-50 ring-cedar-700',
+              )}
+            >
               <p className="eyebrow mb-2">Abstract</p>
               <p className="font-display text-[17px] leading-[1.7] text-gray-800">
                 {reader.abstract}

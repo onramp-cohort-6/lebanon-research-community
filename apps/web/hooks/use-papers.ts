@@ -2,7 +2,7 @@
 
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'sonner';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type {
   LibrarySearchRequest,
   LibrarySearchResponse,
@@ -59,23 +59,32 @@ export function useWorkspacePapers(workspaceId: string | undefined) {
 export function useLibrarySearch(workspaceId: string) {
   const [data, setData] = useState<LibrarySearchResponse | null>(null);
   const [isSearching, setSearching] = useState(false);
+  // Going back to the library drops a search still running: its late answer
+  // must not bring the results back
+  const latest = useRef(0);
   const search = useCallback(
     async (query: string) => {
+      const run = ++latest.current;
       setSearching(true);
       try {
-        setData(
-          await apiPost<LibrarySearchResponse>(
-            `/workspaces/${workspaceId}/papers/semantic-search`,
-            { query } satisfies LibrarySearchRequest,
-          ),
+        const response = await apiPost<LibrarySearchResponse>(
+          `/workspaces/${workspaceId}/papers/semantic-search`,
+          { query } satisfies LibrarySearchRequest,
         );
+        if (run === latest.current) setData(response);
+      } catch (error) {
+        if (run === latest.current) throw error;
       } finally {
-        setSearching(false);
+        if (run === latest.current) setSearching(false);
       }
     },
     [workspaceId],
   );
-  const clear = useCallback(() => setData(null), []);
+  const clear = useCallback(() => {
+    latest.current++;
+    setData(null);
+    setSearching(false);
+  }, []);
   return { results: data?.results, isSearching, search, clear };
 }
 
