@@ -38,7 +38,8 @@ export function EmailSettings() {
   const change = async (key: keyof EmailChoices, value: boolean) => {
     setPending((p) => ({ ...p, [key]: value }));
     try {
-      // Only this box: the others keep what the server last saved
+      // Only this box: the server keeps the others as stored, even if this
+      // page loaded before an unsubscribe link turned one off
       await save({ [key]: value, source: 'SETTINGS' });
     } catch (err) {
       toast.error(
@@ -49,8 +50,7 @@ export function EmailSettings() {
     }
   };
 
-  // One save at a time: each sends all three values, so a second click during
-  // a save would send the first box's old value and undo it
+  // One save at a time, so each box shows the result of its own save
   const anySaving = Object.values(pending).some((v) => v !== undefined);
 
   return (

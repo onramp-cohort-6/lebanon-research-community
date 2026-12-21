@@ -210,6 +210,13 @@ describe('Email preferences and the mailing service (e2e)', () => {
       .expect(400);
   });
 
+  it('rejects a save that names no choice', async () => {
+    await as('fresh')
+      .put('/me/email-preferences')
+      .send({ source: 'SETTINGS' })
+      .expect(400);
+  });
+
   it('needs a signed-in user', async () => {
     const server = app.getHttpServer();
     await request(server).get('/me/email-preferences').expect(401);
@@ -258,6 +265,24 @@ describe('Email preferences and the mailing service (e2e)', () => {
         (e) => e.source === 'UNSUBSCRIBE',
       );
       expect(afterSecond).toHaveLength(1);
+    });
+
+    it('is not undone by a page that loaded before the unsubscribe', async () => {
+      await person('stale');
+      await save('stale', { news: true }).expect(200);
+      // The Settings page is open with News on; the email link turns it off
+      await unsubscribe(tokenFor('stale', 'NEWS')).expect(200);
+      // Then the open page ticks Notifications, sending only that box
+      const res = await as('stale')
+        .put('/me/email-preferences')
+        .send({ notifications: true, source: 'SETTINGS' })
+        .expect(200);
+      expect(res.body).toMatchObject({ notifications: true, news: false });
+      const granted = (await events('stale')).filter((e) => e.granted);
+      expect(granted.map((e) => [e.category, e.source])).toEqual([
+        ['NEWS', 'POPOVER'],
+        ['NOTIFICATIONS', 'SETTINGS'],
+      ]);
     });
 
     it('accepts a mail provider one-click POST with no session', async () => {
