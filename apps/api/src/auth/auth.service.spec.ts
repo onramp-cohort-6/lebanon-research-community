@@ -1,11 +1,10 @@
 import { HttpException, NotFoundException } from '@nestjs/common';
-import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
 import { RateLimitService } from './rate-limit.service';
 import { PrismaService } from '../database/prisma.service';
-import { MAIL_QUEUE } from '../mail/mail.constants';
+import { MailService } from '../mail/mail.service';
 
 // The first argument of a mock's first call, for partial matching
 const firstArg = (fn: jest.Mock): unknown =>
@@ -24,7 +23,7 @@ describe('AuthService', () => {
   };
   const sessionService = { createSession: jest.fn() };
   const rateLimit = { consume: jest.fn() };
-  const mailQueue = { add: jest.fn() };
+  const mail = { enqueue: jest.fn() };
 
   const user = {
     id: 'user-1',
@@ -53,7 +52,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: SessionService, useValue: sessionService },
         { provide: RateLimitService, useValue: rateLimit },
-        { provide: getQueueToken(MAIL_QUEUE), useValue: mailQueue },
+        { provide: MailService, useValue: mail },
       ],
     }).compile();
 
@@ -72,12 +71,13 @@ describe('AuthService', () => {
         data: { email: 'new@example.com', userId: null },
       });
       expect(prisma.user.upsert).not.toHaveBeenCalled();
-      expect(mailQueue.add).toHaveBeenCalledWith(
-        expect.any(String),
+      expect(mail.enqueue).toHaveBeenCalledWith(
         expect.objectContaining({
-          email: 'new@example.com',
-          isNewAccount: true,
+          template: 'magic-link',
+          to: 'new@example.com',
+          props: expect.objectContaining({ isNewAccount: true }) as object,
         }),
+        { required: true },
       );
     });
 
@@ -89,9 +89,14 @@ describe('AuthService', () => {
       expect(firstArg(prisma.magicLink.create)).toMatchObject({
         data: { userId: user.id },
       });
-      expect(mailQueue.add).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({ isNewAccount: false, userName: 'User' }),
+      expect(mail.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          props: expect.objectContaining({
+            isNewAccount: false,
+            userName: 'User',
+          }) as object,
+        }),
+        { required: true },
       );
     });
 
@@ -121,7 +126,7 @@ describe('AuthService', () => {
         service.requestMagicLink(user.email, '10.0.0.1'),
       ).rejects.toBeInstanceOf(HttpException);
       expect(prisma.magicLink.create).not.toHaveBeenCalled();
-      expect(mailQueue.add).not.toHaveBeenCalled();
+      expect(mail.enqueue).not.toHaveBeenCalled();
     });
   });
 

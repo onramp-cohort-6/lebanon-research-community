@@ -1,29 +1,21 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { MembershipRole } from '@repo/db';
 import { Job } from 'bullmq';
+import { renderEmail } from '@repo/emails';
 import { PrismaService } from '../database/prisma.service';
-import { MailService } from './mail.service';
+import { MailTransport } from './mail.transport';
 import { MAIL_QUEUE, MAIL_JOBS, DEFAULT_MAIL_FROM } from './mail.constants';
+import type {
+  LegacyMagicLinkJobData,
+  MailJob,
+  SendInvitationJobData,
+} from './mail.types';
+import { CATEGORY_LABELS, UnsubscribeLinks } from './unsubscribe-links';
 
-interface SendMagicLinkJobData {
-  email: string;
-  magicLink: string;
-  userName?: string;
-  isNewAccount?: boolean;
-}
+export type { SendInvitationJobData } from './mail.types';
 
-/**
- * A job about a club carries its workspaceId, and the worker reads the rest
- * inside that club's scope. Only the token travels here: the database keeps
- * just its hash.
- */
-export interface SendInvitationJobData {
-  workspaceId: string;
-  invitedById: string;
-  invitationId: string;
-  token: string;
-}
+type AnyMailJobData = MailJob | SendInvitationJobData | LegacyMagicLinkJobData;
 
 const ROLE_IN_A_SENTENCE: Record<MembershipRole, string> = {
   ADMIN: 'an admin',
@@ -31,59 +23,75 @@ const ROLE_IN_A_SENTENCE: Record<MembershipRole, string> = {
   MEMBER: 'a member',
 };
 
-// Add more job payloads to this union as you add jobs
-type MailJobData = SendMagicLinkJobData | SendInvitationJobData;
-
 @Processor(MAIL_QUEUE)
 export class MailProcessor extends WorkerHost {
   private readonly logger = new Logger(MailProcessor.name);
 
   constructor(
-    private readonly mailService: MailService,
+    private readonly transport: MailTransport,
+    private readonly links: UnsubscribeLinks,
     private readonly prisma: PrismaService,
   ) {
     super();
   }
 
-  async process(job: Job<MailJobData>): Promise<void> {
-    this.logger.log(`Processing job ${job.id} of type ${job.name}`);
-
+  /** Errors propagate on purpose: BullMQ retries the job with backoff. */
+  async process(job: Job<AnyMailJobData>): Promise<void> {
     switch (job.name) {
-      case MAIL_JOBS.SEND_MAGIC_LINK:
-        await this.handleSendMagicLink(job.data as SendMagicLinkJobData);
-        break;
+      case MAIL_JOBS.SEND_EMAIL:
+        return this.send(job.id, job.data as MailJob);
       case MAIL_JOBS.SEND_INVITATION:
-        await this.handleSendInvitation(job.data as SendInvitationJobData);
-        break;
+        return this.sendInvitation(job.id, job.data as SendInvitationJobData);
+      case MAIL_JOBS.LEGACY_SEND_MAGIC_LINK: {
+        const old = job.data as LegacyMagicLinkJobData;
+        return this.send(job.id, {
+          template: 'magic-link',
+          to: old.email,
+          props: {
+            magicLink: old.magicLink,
+            userName: old.userName,
+            isNewAccount: old.isNewAccount,
+          },
+        });
+      }
       default:
         this.logger.warn(`Unknown job type: ${job.name}`);
     }
   }
 
-  private async handleSendMagicLink(data: SendMagicLinkJobData): Promise<void> {
-    const { email, magicLink, userName, isNewAccount } = data;
-
-    const greeting = userName ? `Hello ${userName},` : 'Hello,';
-    const intro = isNewAccount
-      ? 'Welcome to CedarScholar, the research community of Lebanon and its diaspora. Open this link to create your account:'
-      : 'Open this link to sign in to CedarScholar:';
-    const text = `${greeting}\n\n${intro}\n\n${magicLink}\n\nThe link works once and expires in 15 minutes.\n\nIf you did not ask for it, ignore this email and nothing will happen.`;
-
-    const success = await this.mailService.sendEmail({
-      to: email,
+  private async send(jobId: string | undefined, data: MailJob): Promise<void> {
+    const { template, to, props, unsubscribe } = data;
+    const links = unsubscribe
+      ? this.links.build(unsubscribe.userId, unsubscribe.category)
+      : null;
+    const { subject, html, text } = await renderEmail(
+      template,
+      props,
+      unsubscribe && links
+        ? {
+            unsubscribe: {
+              unsubscribeUrl: links.pageUrl,
+              settingsUrl: `${process.env.APP_URL}/settings`,
+              categoryLabel: CATEGORY_LABELS[unsubscribe.category],
+            },
+          }
+        : undefined,
+    );
+    await this.transport.send({
+      to,
       from: process.env.MAIL_FROM || DEFAULT_MAIL_FROM,
-      subject: isNewAccount
-        ? 'Create your CedarScholar account'
-        : 'Sign in to CedarScholar',
+      subject,
+      html,
       text,
+      // RFC 8058: lets a mail app unsubscribe with one POST, no page
+      headers: links
+        ? {
+            'List-Unsubscribe': `<${links.oneClickUrl}>`,
+            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+          }
+        : undefined,
     });
-
-    if (success) {
-      this.logger.log(`Magic link email sent successfully to ${email}`);
-    } else {
-      this.logger.error(`Failed to send magic link email to ${email}`);
-      throw new Error(`Failed to send email to ${email}`);
-    }
+    this.logger.log(`Job ${jobId} (${template}) sent`);
   }
 
   /**
@@ -92,7 +100,8 @@ export class MailProcessor extends WorkerHost {
    * Nor when that person is no longer an admin of the club, and then the
    * invitation is still listed as open, so the log says that no email went out.
    */
-  private async handleSendInvitation(
+  private async sendInvitation(
+    jobId: string | undefined,
     data: SendInvitationJobData,
   ): Promise<void> {
     const { workspaceId, invitedById, invitationId, token } = data;
@@ -124,27 +133,39 @@ export class MailProcessor extends WorkerHost {
       return;
     }
 
-    const club = invitation.workspace.name;
-    const name = invitation.user?.name;
-    const until = invitation.expiresAt.toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'Asia/Beirut',
-    });
-    const success = await this.mailService.sendEmail({
+    // An invitation is not a consented email: no unsubscribe footer
+    await this.send(jobId, {
+      template: 'invitation',
       to,
-      from: process.env.MAIL_FROM || DEFAULT_MAIL_FROM,
-      subject: `You are invited to join ${club} on CedarScholar`,
-      text: [
-        name ? `Hello ${name},` : 'Hello,',
-        `${invitation.invitedBy?.name || 'An admin'} invited you to join ${club} as ${ROLE_IN_A_SENTENCE[invitation.role]}. Open this link to accept:`,
-        `${process.env.APP_URL}/invitations/accept?token=${token}`,
-        `Sign in with this email address (${to}); if you are new to CedarScholar, signing in creates your account. The link works once, until ${until}.`,
-        'If you do not want to join, ignore this email and nothing will happen.',
-      ].join('\n\n'),
+      props: {
+        userName: invitation.user?.name ?? undefined,
+        inviterName: invitation.invitedBy?.name || 'An admin',
+        clubName: invitation.workspace.name,
+        role: ROLE_IN_A_SENTENCE[invitation.role],
+        acceptUrl: `${process.env.APP_URL}/invitations/accept?token=${token}`,
+        email: to,
+        until: invitation.expiresAt.toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'Asia/Beirut',
+        }),
+      },
     });
-    if (!success) throw new Error(`Failed to send invitation ${invitationId}`);
     this.logger.log(`Invitation ${invitationId} sent`);
+  }
+
+  /**
+   * Failed jobs stay in Redis for a week as the dead-letter list. This line,
+   * logged once when the retries run out, is what an alert watches for.
+   */
+  @OnWorkerEvent('failed')
+  onFailed(job: Job<AnyMailJobData> | undefined, error: Error): void {
+    if (!job) return;
+    if (job.attemptsMade < (job.opts.attempts ?? 1)) return;
+    const what = 'template' in job.data ? job.data.template : job.name;
+    this.logger.error(
+      `mail job ${job.id} (${what}) failed for good: ${error.message}`,
+    );
   }
 }

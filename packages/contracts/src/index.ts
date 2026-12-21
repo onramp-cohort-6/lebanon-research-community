@@ -13,3 +13,4 @@ export * from './catalog';
 export * from './posts';
 export * from './notifications';
 export * from './library';
+export * from './email';

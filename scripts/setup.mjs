@@ -1,7 +1,12 @@
 // One-command project setup: `npm run setup`. Safe to re-run at any time.
 // Uses only Node built-ins because it runs before dependencies are installed.
 import { execSync } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  readFileSync,
+} from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -47,11 +52,41 @@ try {
   );
 }
 
+// The keys a .env file sets, from lines like `NAME=value`
+function keysOf(text) {
+  return new Set(
+    text
+      .split(/\r?\n/)
+      .map((line) => /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1])
+      .filter(Boolean),
+  );
+}
+
 step('Creating .env files');
 for (const dir of ['apps/api', 'apps/web', 'packages/database']) {
   const target = resolve(root, dir, '.env');
   if (existsSync(target)) {
-    console.log(`${dir}/.env already exists, keeping it`);
+    // Keep every value already set, but add the keys .env.example gained
+    // since this file was made (for example SMTP_URL in task-77). Only key
+    // names are printed: values can be secrets.
+    const example = readFileSync(resolve(root, dir, '.env.example'), 'utf8');
+    const have = keysOf(readFileSync(target, 'utf8'));
+    const missing = example.split(/\r?\n/).filter((line) => {
+      const key = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1];
+      return key && !have.has(key);
+    });
+    if (missing.length === 0) {
+      console.log(`${dir}/.env already exists, keeping it`);
+    } else {
+      appendFileSync(
+        target,
+        `\n# Added by npm run setup from .env.example\n${missing.join('\n')}\n`,
+      );
+      const names = missing.map((line) => line.split('=')[0].trim());
+      console.log(
+        `${dir}/.env already exists, kept its values and added: ${names.join(', ')}`,
+      );
+    }
   } else {
     copyFileSync(resolve(root, dir, '.env.example'), target);
     console.log(`${dir}/.env created`);

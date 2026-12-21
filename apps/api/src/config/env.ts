@@ -8,7 +8,17 @@ const envSchema = z
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().min(1),
     APP_URL: z.url(),
-    MAILPIT_URL: z.url().optional(),
+    // The API's public address, for links in emails that the browser or a mail
+    // provider calls directly (unsubscribe, task-77)
+    API_URL: z.url().default('http://localhost:3001'),
+    // Signs unsubscribe links. Rotating it invalidates every link already sent.
+    // Unset outside production: a fixed development value is used.
+    EMAIL_LINK_SECRET: z.string().min(32).optional(),
+    // SMTP server for every email: Mailpit locally, your provider in production
+    SMTP_URL: z
+      .string()
+      .regex(/^smtps?:\/\//)
+      .optional(),
     MAIL_FROM: z.email().optional(),
     // S3-compatible object storage: RustFS locally, Cloudflare R2 in production
     S3_BUCKET: z.string().min(3),
@@ -35,12 +45,50 @@ const envSchema = z
       path: ['GEMINI_API_KEY'],
       message: 'GEMINI_API_KEY is required in production',
     },
-  );
+  )
+  .refine((env) => env.NODE_ENV !== 'production' || Boolean(env.SMTP_URL), {
+    path: ['SMTP_URL'],
+    message: 'SMTP_URL is required in production',
+  })
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || Boolean(env.EMAIL_LINK_SECRET),
+    {
+      path: ['EMAIL_LINK_SECRET'],
+      message: 'EMAIL_LINK_SECRET is required in production',
+    },
+  )
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      !env.EMAIL_LINK_SECRET ||
+      !isDevelopmentSecret(env.EMAIL_LINK_SECRET),
+    {
+      path: ['EMAIL_LINK_SECRET'],
+      message:
+        'EMAIL_LINK_SECRET is the public development value: set a secret of your own in production',
+    },
+  )
+  .refine((env) => env.NODE_ENV !== 'production' || !isLocalUrl(env.API_URL), {
+    path: ['API_URL'],
+    message:
+      'API_URL must be the public address of the API in production: unsubscribe links in emails call it',
+  });
 
 /**
  * Fails fast at startup when the environment is misconfigured, instead of
  * surfacing later as a confusing database or Redis connection error.
  */
+/** True for an address only this machine can reach. */
+function isLocalUrl(url: string): boolean {
+  const host = new URL(url).hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
+/** The public development secrets in .env.example and docker-compose.yml. */
+function isDevelopmentSecret(secret: string): boolean {
+  return /change-me/i.test(secret);
+}
+
 export function validateEnv(config: Record<string, unknown>) {
   const result = envSchema.safeParse(config);
 

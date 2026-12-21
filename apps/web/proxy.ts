@@ -6,6 +6,10 @@ const SESSION_COOKIE_NAME = 'cedarscholar_session';
 // Public routes that don't require authentication
 const publicRoutes = ['/login', '/auth/verify'];
 
+// Reachable signed in and signed out: a link in an email opens in whatever
+// browser the reader has
+const openRoutes = ['/email/unsubscribe'];
+
 // Default landing page for authenticated users
 const DEFAULT_AUTHENTICATED_ROUTE = '/home';
 
@@ -17,6 +21,7 @@ function isPublicRoute(pathname: string): boolean {
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (openRoutes.includes(pathname)) return NextResponse.next();
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME);
   const isAuthenticated = !!sessionCookie?.value;
 

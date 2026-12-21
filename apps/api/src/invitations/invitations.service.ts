@@ -1,4 +1,3 @@
-import { InjectQueue } from '@nestjs/bullmq';
 import {
   ConflictException,
   ForbiddenException,
@@ -14,11 +13,10 @@ import {
   type InvitationPreviewResponse,
   type WorkspaceSummaryResponse,
 } from '@repo/contracts';
-import type { Queue } from 'bullmq';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
-import { MAIL_JOBS, MAIL_QUEUE } from '../mail/mail.constants';
-import type { SendInvitationJobData } from '../mail/mail.processor';
+import { MailService } from '../mail/mail.service';
+import type { SendInvitationJobData } from '../mail/mail.types';
 import { ResearchersService } from '../researchers/researchers.service';
 import {
   assertInvitationOpen,
@@ -65,7 +63,7 @@ export class InvitationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly researchers: ResearchersService,
-    @InjectQueue(MAIL_QUEUE) private readonly mailQueue: Queue,
+    private readonly mail: MailService,
   ) {}
 
   /** The invitations still waiting for an answer, newest first. */
@@ -161,7 +159,7 @@ export class InvitationsService {
       invitationId,
       token,
     };
-    await this.mailQueue.add(MAIL_JOBS.SEND_INVITATION, job);
+    await this.mail.enqueueInvitation(job);
     this.logger.log(
       `user ${scope.userId} sent invitation ${invitationId} (${body.role}) for workspace ${scope.workspaceId}`,
     );

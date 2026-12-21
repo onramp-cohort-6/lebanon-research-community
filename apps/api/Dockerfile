@@ -38,6 +38,7 @@ COPY --from=prod-deps --chown=node:node /app ./
 COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=node:node /app/packages/database/dist ./packages/database/dist
 COPY --from=builder --chown=node:node /app/packages/contracts/dist ./packages/contracts/dist
+COPY --from=builder --chown=node:node /app/packages/emails/dist ./packages/emails/dist
 USER node
 EXPOSE 3001
 CMD ["node", "apps/api/dist/main.js"]
