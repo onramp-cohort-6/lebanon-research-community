@@ -45,6 +45,22 @@ Indexes: `(workspaceId, createdAt)` for the monthly meter, `(userId, createdAt)`
 - Key: `UNIQUE(paperId, kind, promptVersion)`.
 - Kept separate from the spec's workspace `PaperSummary` on purpose. The public table has no `workspaceId` and no RLS, and it can never hold text from a private copy.
 
+**`PaperSummary`** (task-22, built) — one AI reading mode of one club's paper. The row is the cache and the lock.
+
+| Column                   | Type                                 | Notes                                                                                                                       |
+| :----------------------- | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | uuid PK (UUIDv7)                     |                                                                                                                             |
+| `workspaceId`            | uuid                                 | Tenant column; part of the composite FK below                                                                               |
+| `workspacePaperId`       | uuid                                 | Composite FK `(workspace_id, workspace_paper_id)` → `workspace_paper(workspace_id, id)`, Cascade                            |
+| `mode`                   | text + `CHECK`                       | `SUMMARY`, `PLAIN_ENGLISH`, `TECHNICAL`, `GAPS`                                                                             |
+| `promptVersion`, `model` | text                                 | Both are part of the key: a new prompt or model is a new answer (schema-review §9)                                          |
+| `status`                 | text + `CHECK`, default `GENERATING` | `GENERATING`, `READY`, `FAILED`; a `READY` row has `blocks` (`paper_summary_ready_blocks_check`)                            |
+| `blocks`                 | jsonb, null until `READY`            | The contract's `blocks`: headings with points, each point with its checked citations                                        |
+| `failureReason`          | text, null                           | A short message for a person, set when `FAILED`                                                                             |
+| `createdAt`, `updatedAt` | timestamptz                          | `updatedAt` is touched every 15 s while generating: a `GENERATING` row untouched for 2 minutes is a crashed run, taken over |
+
+Key: `UNIQUE(workspacePaperId, mode, promptVersion, model)` (`paper_summary_cache_key`). Index `(workspaceId)`. Forced RLS with the plain tenant policy `paper_summary_member`. One request claims the row (`INSERT ... ON CONFLICT DO NOTHING`, or a conditional `UPDATE` of a `FAILED` or stale row); the others wait for it, so a paper is read by the model once per mode.
+
 **`SessionPrep`** — questions and reading plan for a club session.
 
 - Columns: `id`, `workspaceId`, `sessionId` (FK → ClubSession, Cascade), `promptVersion`, `overview` text, `questions` jsonb (`text` plus an optional cited section), `readingGuide` jsonb, `model`, `generatedAt`.
@@ -889,7 +905,9 @@ erDiagram
     uuid workspacePaperId FK
     text mode
     text promptVersion
-    jsonb blocks
+    text model
+    text status "GENERATING, READY, FAILED"
+    jsonb blocks "null until READY"
   }
   PaperChat {
     uuid id PK
@@ -1275,6 +1293,7 @@ These rules apply to every table in this document and in the spec. They come fro
 | `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                                                                                               |
 | `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_kind_check` (CLUB or LAB; the personal checks were dropped in task-63)                                            |
 | `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check` |
+| `paper_summary`           | `paper_summary_mode_check`, `paper_summary_status_check`, `paper_summary_ready_blocks_check` (task-22)                                                                                                            |
 | `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`                                                                                           |
 | `email_consent_event`     | `email_consent_event_category_check`, `email_consent_event_source_check`: allowed values (task-77)                                                                                                                |
 | `club_updates_email`      | `club_updates_email_status_check`: PENDING, SENT, EMPTY (task-78)                                                                                                                                                 |

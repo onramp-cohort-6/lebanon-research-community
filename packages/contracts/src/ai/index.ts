@@ -1,6 +1,7 @@
 export * from './ai-mode.schema';
 export * from './citation.schema';
 export * from './paper-summary.response';
+export * from './reading-point.event';
 export * from './ask-paper.request';
 export * from './ask-paper.response';
 export * from './feed-digest.response';

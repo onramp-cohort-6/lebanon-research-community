@@ -625,6 +625,7 @@ model WorkspacePaper {
   pdfFile   StoredFile?  @relation(fields: [workspaceId, pdfFileId], references: [workspaceId, id], onDelete: NoAction, map: "workspace_paper_pdf_file_fkey")
   addedBy   User?        @relation("PaperAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
   chunks    PaperChunk[]
+  summaries PaperSummary[]
 
   @@unique([workspaceId, paperId], map: "workspace_paper_workspace_id_paper_id_key") // one copy of a paper per workspace
   @@unique([workspaceId, pdfFileId], map: "workspace_paper_workspace_id_pdf_file_id_key") // one paper per PDF
@@ -694,6 +695,32 @@ model AiRun {
   @@index([userId, createdAt], map: "ai_run_user_id_created_at_idx")
   @@index([feature, createdAt], map: "ai_run_feature_created_at_idx")
   @@map("ai_run")
+  @@schema("public")
+}
+
+/// One AI reading mode of one workspace paper (task-22). The row is the cache
+/// and the lock: GENERATING while one request writes it, READY with the
+/// blocks, FAILED to be tried again. The key holds the prompt version and the
+/// model, so a change of either makes a new answer (docs/schema-review.md section 9).
+model PaperSummary {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  workspacePaperId String   @map("workspace_paper_id") @db.Uuid
+  mode             String // CHECK paper_summary_mode_check: the values of ai-mode.schema.ts in contracts
+  promptVersion    String   @map("prompt_version")
+  model            String // CHAT_MODEL when generated
+  status           String   @default("GENERATING") // CHECK paper_summary_status_check: GENERATING, READY, FAILED
+  blocks           Json? // the answer's headings and points; null until READY
+  failureReason    String?  @map("failure_reason") // short, for a person; set when FAILED
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3) // touched while generating: a GENERATING row not touched for 2 minutes is a crashed run
+
+  // Composite, so a summary can only belong to a paper of its own workspace (AGENTS.md)
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_summary_workspace_paper_fkey")
+
+  @@unique([workspacePaperId, mode, promptVersion, model], map: "paper_summary_cache_key")
+  @@index([workspaceId], map: "paper_summary_workspace_id_idx")
+  @@map("paper_summary")
   @@schema("public")
 }
 

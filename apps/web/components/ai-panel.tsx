@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowUp, Loader2 } from 'lucide-react';
+import { ArrowUp, Loader2, RotateCw } from 'lucide-react';
 import {
   askPaperRequestSchema,
   type AiMode,
@@ -12,7 +12,7 @@ import {
   type Citation,
   type WorkspacePaperResponse,
 } from '@repo/contracts';
-import { usePaperSummary, useAskPaper } from '@/hooks/use-paper-ai';
+import { useReadingMode, useAskPaper } from '@/hooks/use-paper-ai';
 import { ApiError } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -90,24 +90,30 @@ function ModeView({
   mode: AiMode;
   onCite: (c: Citation) => void;
 }) {
-  const { summary, error, isLoading } = usePaperSummary(
-    workspaceId,
-    paperId,
-    mode,
-  );
-  if (error) {
+  const reading = useReadingMode(workspaceId, paperId, mode);
+  if (reading.status === 'error') {
+    // The paper not read yet (409) waits for indexing; every other failure
+    // can be tried again
     return (
-      <p
-        role="alert"
-        className="rounded-md bg-error-light p-3 text-sm text-error-dark"
-      >
-        {error.message}{' '}
-        {error.status !== 409 &&
-          'A failed attempt does not count toward your limit.'}
-      </p>
+      <div className="space-y-3">
+        <p
+          role="alert"
+          className="rounded-md bg-error-light p-3 text-sm text-error-dark"
+        >
+          {reading.error?.message}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={reading.retry}
+        >
+          <RotateCw className="h-3.5 w-3.5" /> Try again
+        </Button>
+      </div>
     );
   }
-  if (isLoading || !summary) {
+  if (reading.status === 'loading') {
     return (
       <div className="space-y-3" aria-busy="true" aria-label="Generating">
         <p className="flex items-center gap-2 text-xs text-cedar-800">
@@ -122,11 +128,13 @@ function ModeView({
   }
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2 text-xs text-gray-500">
-        {summary.cached && <CachedMark />}
-        <span>Generated {formatDate(summary.generatedAt)}</span>
-      </div>
-      {summary.blocks.map((b) => (
+      {reading.status === 'done' && reading.generatedAt && (
+        <div className="flex items-center gap-2 text-xs text-gray-500">
+          {reading.cached && <CachedMark />}
+          <span>Generated {formatDate(reading.generatedAt)}</span>
+        </div>
+      )}
+      {reading.blocks.map((b) => (
         <section key={b.heading}>
           <h3 className="mb-2 font-sans text-[13px] font-semibold tracking-wide text-ink uppercase">
             {b.heading}
@@ -134,6 +142,14 @@ function ModeView({
           <Answer points={b.points} onCite={onCite} />
         </section>
       ))}
+      {reading.status === 'streaming' && (
+        <p
+          className="flex items-center gap-2 text-xs text-cedar-800"
+          aria-live="polite"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Writing…
+        </p>
+      )}
     </div>
   );
 }
@@ -345,6 +361,7 @@ export function AiPanel({
               />
             ) : (
               <ModeView
+                key={`${paper.id}-${tab}`}
                 workspaceId={workspaceId}
                 paperId={paper.id}
                 mode={tab}

@@ -21,3 +21,7 @@ export const PRICES_PER_MILLION: Record<
   [CHAT_MODEL]: { input: 0.3, output: 2.5 },
   [EMBEDDING_MODEL]: { input: 0.15, output: 0 },
 };
+
+// Present in every reading-mode prompt (task-22): the fake provider answers
+// with reading points when it sees it, so tests need no model.
+export const READING_OUTPUT_MARKER = 'Output: one JSON object per line';

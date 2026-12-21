@@ -1,0 +1,369 @@
+import { randomUUID } from 'node:crypto';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Test } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import type { PaperSummaryResponse, ReadingPointEvent } from '@repo/contracts';
+import type { PrismaClient } from '@repo/db';
+import { AppModule } from '../src/app.module';
+import { setupApp } from '../src/app.setup';
+import { CHAT_MODEL } from '../src/ai/ai.constants';
+import { FakeAiProvider } from '../src/ai/fake.provider';
+import { SessionService } from '../src/auth/session.service';
+import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
+import { ownerPrisma } from './owner-prisma';
+
+// The four reading modes through the real API and Postgres (task-22). The AI
+// is the fake provider (no GEMINI_API_KEY): it answers with valid points, one
+// junk line and one point citing a passage that is not in the paper, and
+// remembers each request it received.
+jest.setTimeout(30_000);
+
+interface SseEvent {
+  event: string;
+  data: unknown;
+}
+
+const parseSse = (text: string): SseEvent[] =>
+  text
+    .split('\n\n')
+    .filter(Boolean)
+    .map((block) => {
+      const event = /^event: (.*)$/m.exec(block)![1]!;
+      return {
+        event,
+        data: JSON.parse(/^data: (.*)$/m.exec(block)![1]!) as unknown,
+      };
+    });
+
+describe('AI reading modes (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaClient; // the owner: fixtures and checks
+  const run = randomUUID().slice(0, 8);
+  const ids: Record<string, string> = {};
+  const cookies: Record<string, string> = {};
+  const TITLE = `Cedar Growth ${run}`;
+  const OTHER_CLUB_MARKER = `SECRET-OTHER-CLUB-${run}`;
+
+  const sections = (marker: string) => [
+    {
+      number: '1',
+      heading: 'Introduction',
+      isReferences: false,
+      paragraphs: [
+        { id: 's1p1', text: `Cedars grow slowly. ${marker}` },
+        { id: 's1p2', text: 'We measure ring widths.' },
+      ],
+    },
+    {
+      number: '2',
+      heading: 'Method',
+      isReferences: false,
+      paragraphs: [{ id: 's2p1', text: 'We count rings on 40 trees.' }],
+    },
+  ];
+
+  const person = async (label: string) => {
+    const u = await prisma.user.create({
+      data: {
+        email: `${label}-${run}@reading-test.example`,
+        name: label,
+        onboardedAt: new Date(),
+      },
+    });
+    ids[label] = u.id;
+    const session = await app.get(SessionService).createSession(u.id);
+    cookies[label] = `${SESSION_COOKIE_NAME}=${session}`;
+  };
+  const club = async (label: string, members: string[]) => {
+    const w = await prisma.workspace.create({
+      data: {
+        slug: `read-${run}-${label.toLowerCase()}`,
+        name: `Club ${label}`,
+        kind: 'CLUB',
+        joinPolicy: 'APPROVAL_REQUIRED',
+      },
+    });
+    ids[label] = w.id;
+    await prisma.membership.createMany({
+      data: members.map((who) => ({
+        workspaceId: w.id,
+        userId: ids[who]!,
+        role: 'MEMBER',
+      })),
+    });
+  };
+  // A catalog paper copied into a club, with its text read (or not)
+  const paperIn = async (
+    clubLabel: string,
+    key: string,
+    options: { indexed?: boolean; marker?: string } = {},
+  ) => {
+    const p = await prisma.paper.create({
+      data: { title: TITLE, doi: `10.1000/run-${run}-${key}` },
+    });
+    const wp = await prisma.workspacePaper.create({
+      data: {
+        workspaceId: ids[clubLabel]!,
+        paperId: p.id,
+        ...(options.indexed === false
+          ? { indexStatus: 'INDEXING' }
+          : {
+              indexStatus: 'INDEXED',
+              indexSource: 'PDF',
+              readerText: sections(options.marker ?? 'plain'),
+            }),
+      },
+    });
+    ids[`paper-${key}`] = wp.id;
+    return wp.id;
+  };
+  const path = (clubLabel: string, paperId: string, mode: string) =>
+    `/workspaces/${ids[clubLabel]}/papers/${paperId}/ai/${mode}`;
+  const open = (who: string, url: string) =>
+    request(app.getHttpServer())
+      .get(url)
+      .set('Cookie', cookies[who]!)
+      .buffer(true)
+      .parse((res, done) => {
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => (data += chunk));
+        res.on('end', () => done(null, data));
+      });
+  const stream = async (who: string, url: string) => {
+    const res = await open(who, url).expect(200);
+    expect(res.headers['content-type']).toContain('text/event-stream');
+    expect(res.headers['cache-control']).toBe('no-cache');
+    expect(res.headers['x-accel-buffering']).toBe('no');
+    return parseSse(res.body as string);
+  };
+  const rowOf = (paperId: string, mode: string) =>
+    prisma.paperSummary.findFirst({
+      where: { workspacePaperId: paperId, mode, model: CHAT_MODEL },
+    });
+  const readingCalls = () =>
+    FakeAiProvider.chatRequests.filter((r) => r.system.includes('<paper>'));
+
+  beforeAll(async () => {
+    const moduleFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleFixture.createNestApplication();
+    setupApp(app);
+    await app.init();
+    prisma = ownerPrisma();
+
+    for (const label of ['mona', 'mira', 'bilal']) await person(label);
+    await club('A', ['mona', 'mira']);
+    await club('B', ['bilal']);
+    await paperIn('A', 'a');
+    await paperIn('A', 'unread', { indexed: false });
+    // The same title in another club, with a text only that club may see
+    await paperIn('B', 'b', { marker: OTHER_CLUB_MARKER });
+  });
+
+  afterAll(async () => {
+    await prisma.workspace.deleteMany({
+      where: { slug: { startsWith: `read-${run}-` } },
+    });
+    await prisma.paper.deleteMany({
+      where: { doi: { startsWith: `10.1000/run-${run}-` } },
+    });
+    await prisma.user.deleteMany({
+      where: { id: { in: [ids.mona!, ids.mira!, ids.bilal!] } },
+    });
+    await app.close();
+  });
+
+  it('streams a Summary as points, then done, and saves it (AC 1, 5)', async () => {
+    const before = readingCalls().length;
+    const events = await stream('mona', path('A', ids['paper-a']!, 'SUMMARY'));
+
+    expect(events.at(-1)!.event).toBe('done');
+    const points = events.slice(0, -1);
+    expect(points.length).toBeGreaterThan(0);
+    for (const e of points) {
+      expect(e.event).toBe('point');
+      const { heading, point } = e.data as ReadingPointEvent;
+      expect(['Problem', 'Method', 'Key results', 'Why it matters']).toContain(
+        heading,
+      );
+      // Every point cites a passage that exists in this paper
+      expect(point.citations.length).toBeGreaterThan(0);
+      for (const c of point.citations) {
+        expect(['s1p1', 's1p2', 's2p1']).toContain(c.paragraphId);
+        expect(['1', '2']).toContain(c.sectionNumber);
+      }
+    }
+    const done = events.at(-1)!.data as PaperSummaryResponse;
+    expect(done.cached).toBe(false);
+    expect(done.mode).toBe('SUMMARY');
+    expect(JSON.stringify(done)).not.toContain('s99p99');
+    expect(JSON.stringify(done)).not.toContain('not in the paper');
+    expect(done.blocks.map((b) => b.heading)).toEqual([
+      'Problem',
+      'Method',
+      'Key results',
+      'Why it matters',
+    ]);
+    expect(readingCalls().length - before).toBe(1);
+    expect((await rowOf(ids['paper-a']!, 'SUMMARY'))?.status).toBe('READY');
+  });
+
+  it('serves the second open from the cache: one done, no model call (AC 2)', async () => {
+    const before = readingCalls().length;
+    const events = await stream('mira', path('A', ids['paper-a']!, 'SUMMARY'));
+    expect(events.map((e) => e.event)).toEqual(['done']);
+    expect((events[0]!.data as PaperSummaryResponse).cached).toBe(true);
+    expect(readingCalls().length).toBe(before);
+  });
+
+  it("puts only this club's paper in the prompt (AC 3)", async () => {
+    // The first open of a mode in club B, same title as A's paper
+    const before = readingCalls().length;
+    await stream('bilal', path('B', ids['paper-b']!, 'GAPS'));
+    const bPrompt = readingCalls()[before]!.messages[0]!.text;
+    expect(bPrompt).toContain(OTHER_CLUB_MARKER);
+
+    const beforeA = readingCalls().length;
+    await stream('mona', path('A', ids['paper-a']!, 'GAPS'));
+    const aCalls = readingCalls().slice(beforeA);
+    expect(aCalls).toHaveLength(1);
+    expect(aCalls[0]!.messages[0]!.text).toContain(
+      'We count rings on 40 trees.',
+    );
+    expect(aCalls[0]!.messages[0]!.text).not.toContain(OTHER_CLUB_MARKER);
+    expect(aCalls[0]!.system).not.toContain(OTHER_CLUB_MARKER);
+  });
+
+  it('ten members opening a new mode at once cause one model call (AC 6)', async () => {
+    const before = readingCalls().length;
+    const all = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        stream('mira', path('A', ids['paper-a']!, 'PLAIN_ENGLISH')),
+      ),
+    );
+    expect(readingCalls().length - before).toBe(1);
+    const results = all.map(
+      (events) => events.at(-1)!.data as PaperSummaryResponse,
+    );
+    expect(results.every((r) => r.mode === 'PLAIN_ENGLISH')).toBe(true);
+    for (const r of results) expect(r.blocks).toEqual(results[0]!.blocks);
+    // One request generated, nine waited for it
+    expect(all.filter((events) => events.length > 1)).toHaveLength(1);
+    expect(results.filter((r) => r.cached)).toHaveLength(9);
+    const rows = await prisma.paperSummary.count({
+      where: { workspacePaperId: ids['paper-a']!, mode: 'PLAIN_ENGLISH' },
+    });
+    expect(rows).toBe(1);
+  });
+
+  it('answers 404 to a non-member, 404 to an unknown paper, 409 to an unread paper, 400 to a bad mode', async () => {
+    const asJson = (who: string, url: string) =>
+      request(app.getHttpServer()).get(url).set('Cookie', cookies[who]!);
+    await asJson('bilal', path('A', ids['paper-a']!, 'SUMMARY')).expect(404);
+    await asJson('mona', path('A', randomUUID(), 'SUMMARY')).expect(404);
+    // Club A's paper id under club B's route is not found either
+    await asJson('bilal', path('B', ids['paper-a']!, 'SUMMARY')).expect(404);
+    const unread = await asJson(
+      'mona',
+      path('A', ids['paper-unread']!, 'SUMMARY'),
+    ).expect(409);
+    expect((unread.body as { message: string }).message).toBe(
+      'This paper is still being read. Try again in a minute.',
+    );
+    expect(unread.headers['content-type']).toContain('application/json');
+    await asJson('mona', path('A', ids['paper-a']!, 'POETRY')).expect(400);
+    await asJson('mona', path('A', 'not-a-uuid', 'SUMMARY')).expect(400);
+    expect(await rowOf(ids['paper-unread']!, 'SUMMARY')).toBeNull();
+  });
+
+  it('retries a FAILED row on the next open', async () => {
+    await prisma.paperSummary.create({
+      data: {
+        workspaceId: ids.A!,
+        workspacePaperId: ids['paper-a']!,
+        mode: 'TECHNICAL',
+        promptVersion: 'v1',
+        model: CHAT_MODEL,
+        status: 'FAILED',
+        failureReason: 'The model was down.',
+      },
+    });
+    const before = readingCalls().length;
+    const events = await stream(
+      'mona',
+      path('A', ids['paper-a']!, 'TECHNICAL'),
+    );
+    expect(events.at(-1)!.event).toBe('done');
+    expect(readingCalls().length - before).toBe(1);
+    const row = await rowOf(ids['paper-a']!, 'TECHNICAL');
+    expect(row?.status).toBe('READY');
+    expect(row?.failureReason).toBeNull();
+  });
+
+  it('takes over a GENERATING row whose run crashed', async () => {
+    const paperId = await paperIn('A', 'stale');
+    const stale = await prisma.paperSummary.create({
+      data: {
+        workspaceId: ids.A!,
+        workspacePaperId: paperId,
+        mode: 'SUMMARY',
+        promptVersion: 'v1',
+        model: CHAT_MODEL,
+        status: 'GENERATING',
+      },
+    });
+    await prisma.$executeRaw`UPDATE paper_summary SET updated_at = now() - interval '5 minutes' WHERE id = ${stale.id}::uuid`;
+    const before = readingCalls().length;
+    const events = await stream('mona', path('A', paperId, 'SUMMARY'));
+    expect(events.at(-1)!.event).toBe('done');
+    expect(events.length).toBeGreaterThan(1); // this request generated
+    expect(readingCalls().length - before).toBe(1);
+    const row = await prisma.paperSummary.findUnique({
+      where: { id: stale.id },
+    });
+    expect(row?.status).toBe('READY'); // the same row, taken over
+  });
+
+  it('still saves the answer when the browser closes the stream early', async () => {
+    const server = app.getHttpServer() as http.Server;
+    if (!server.listening) {
+      await new Promise<void>((resolve) => server.listen(0, resolve));
+    }
+    const { port } = server.address() as AddressInfo;
+    const mode = 'GAPS';
+    // GAPS of paper A was made by the AC 3 test: use a fresh paper
+    const paperId = await paperIn('A', 'early');
+    await new Promise<void>((resolve, reject) => {
+      const req = http.get(
+        {
+          port,
+          path: path('A', paperId, mode),
+          headers: { Cookie: cookies.mona! },
+        },
+        (res) => {
+          res.setEncoding('utf8');
+          res.once('data', () => {
+            req.destroy(); // the browser goes away after the first piece
+            resolve();
+          });
+        },
+      );
+      req.on('error', () => undefined); // the destroy
+      setTimeout(() => reject(new Error('no first piece')), 10_000);
+    });
+    let status = '';
+    for (let i = 0; i < 100 && status !== 'READY'; i++) {
+      status = (await rowOf(paperId, mode))?.status ?? '';
+      if (status !== 'READY') await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(status).toBe('READY');
+    // The next member gets it from the cache
+    const events = await stream('mira', path('A', paperId, mode));
+    expect(events.map((e) => e.event)).toEqual(['done']);
+  });
+});

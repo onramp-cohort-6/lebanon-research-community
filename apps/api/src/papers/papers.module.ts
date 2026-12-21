@@ -11,6 +11,7 @@ import {
 import { PapersController } from './papers.controller';
 import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
 import { PapersService } from './papers.service';
+import { ReadingService } from './reading/reading.service';
 import {
   PAPER_INDEX_DEAD_QUEUE,
   PAPER_INDEX_QUEUE,
@@ -54,6 +55,7 @@ import {
   controllers: [PapersController],
   providers: [
     PapersService,
+    ReadingService,
     PaperLookupProcessor,
     PaperIndexProcessor,
     PaperIndexService,

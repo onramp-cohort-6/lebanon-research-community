@@ -1,0 +1,156 @@
+import type { ReaderSection } from '../indexing/paper-text';
+import {
+  LineSplitter,
+  paragraphIndex,
+  parseLine,
+  toBlocks,
+  toPoint,
+} from './reading-parse';
+
+const sections: ReaderSection[] = [
+  {
+    number: '1',
+    heading: 'Introduction',
+    isReferences: false,
+    paragraphs: [
+      { id: 's1p1', text: 'a' },
+      { id: 's1p2', text: 'b' },
+    ],
+  },
+  {
+    number: '',
+    heading: 'Conclusion',
+    isReferences: false,
+    paragraphs: [{ id: 's2p1', text: 'c' }],
+  },
+];
+const paragraphs = paragraphIndex(sections);
+
+describe('LineSplitter', () => {
+  it('joins a line split across chunks', () => {
+    const splitter = new LineSplitter();
+    expect(splitter.push('{"heading":"Pro')).toEqual([]);
+    expect(splitter.push('blem"}\n{"heading"')).toEqual([
+      '{"heading":"Problem"}',
+    ]);
+    expect(splitter.push(':"Method"}\n\n')).toEqual([
+      '{"heading":"Method"}',
+      '',
+    ]);
+  });
+
+  it('flushes the last line that has no newline', () => {
+    const splitter = new LineSplitter();
+    splitter.push('last');
+    expect(splitter.flush()).toEqual(['last']);
+    expect(splitter.flush()).toEqual(['']);
+  });
+});
+
+describe('parseLine', () => {
+  it('reads an object with a heading and text', () => {
+    expect(
+      parseLine('{"heading":"Method","text":"It works.","cite":["s1p1"]}'),
+    ).toEqual({ heading: 'Method', text: 'It works.', cite: ['s1p1'] });
+  });
+
+  it.each([
+    '',
+    '   ',
+    '```json',
+    '```',
+    'not json at all',
+    '[1,2]',
+    '"text"',
+    '{"heading":"Method"}',
+    '{"text":"x"}',
+    '{"heading":1,"text":"x"}',
+  ])('ignores %j', (line) => {
+    expect(parseLine(line)).toBeNull();
+  });
+});
+
+describe('toPoint', () => {
+  const raw = (over: Partial<Parameters<typeof toPoint>[0]> = {}) => ({
+    heading: 'Method',
+    text: ' It works. ',
+    cite: ['s1p1'],
+    ...over,
+  });
+
+  it('maps cited ids to their section', () => {
+    expect(
+      toPoint(raw({ cite: ['s1p2', 's2p1'] }), paragraphs, 'SUMMARY'),
+    ).toEqual({
+      heading: 'Method',
+      point: {
+        text: 'It works.',
+        citations: [
+          { sectionNumber: '1', paragraphId: 's1p2' },
+          // A named heading has no number: its title stands in
+          { sectionNumber: 'Conclusion', paragraphId: 's2p1' },
+        ],
+      },
+    });
+  });
+
+  it('drops ids that are not in the paper, and repeats', () => {
+    const result = toPoint(
+      raw({ cite: ['s9p9', 's1p1', 's1p1', 7, null] }),
+      paragraphs,
+      'SUMMARY',
+    );
+    expect(result?.point.citations).toEqual([
+      { sectionNumber: '1', paragraphId: 's1p1' },
+    ]);
+  });
+
+  it('drops a SUMMARY point with no valid citation', () => {
+    expect(toPoint(raw({ cite: ['s9p9'] }), paragraphs, 'SUMMARY')).toBeNull();
+    expect(toPoint(raw({ cite: undefined }), paragraphs, 'SUMMARY')).toBeNull();
+  });
+
+  it('keeps an uncited point in the other modes', () => {
+    const result = toPoint(
+      raw({ heading: 'Setup', cite: ['s9p9'] }),
+      paragraphs,
+      'TECHNICAL',
+    );
+    expect(result?.point.citations).toEqual([]);
+  });
+
+  it('drops an unknown heading and matches the others case-blind', () => {
+    expect(
+      toPoint(raw({ heading: 'Summary' }), paragraphs, 'SUMMARY'),
+    ).toBeNull();
+    expect(
+      toPoint(raw({ heading: 'method' }), paragraphs, 'SUMMARY')?.heading,
+    ).toBe('Method');
+    // Method is a SUMMARY heading, not a GAPS one
+    expect(toPoint(raw(), paragraphs, 'GAPS')).toBeNull();
+  });
+
+  it('drops an empty text and cuts a long one to 1,000 characters', () => {
+    expect(toPoint(raw({ text: '  ' }), paragraphs, 'SUMMARY')).toBeNull();
+    expect(
+      toPoint(raw({ text: 'y'.repeat(2_000) }), paragraphs, 'SUMMARY')?.point
+        .text,
+    ).toHaveLength(1_000);
+  });
+});
+
+describe('toBlocks', () => {
+  it('groups points in the mode heading order and skips empty headings', () => {
+    const point = (text: string) => ({ text, citations: [] });
+    expect(
+      toBlocks('SUMMARY', [
+        { heading: 'Key results', point: point('r1') },
+        { heading: 'Problem', point: point('p1') },
+        { heading: 'Key results', point: point('r2') },
+      ]),
+    ).toEqual([
+      { heading: 'Problem', points: [point('p1')] },
+      { heading: 'Key results', points: [point('r1'), point('r2')] },
+    ]);
+  });
+});
