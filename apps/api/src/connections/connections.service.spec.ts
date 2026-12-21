@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ResearchersService } from '../researchers/researchers.service';
 import {
   ConnectionsService,
@@ -17,6 +18,8 @@ const me = '00000000-0000-7000-8000-00000000000a';
 const them = '00000000-0000-7000-8000-00000000000b';
 const pendingFromThem = {
   id: 'pair-1',
+  userLowId: me,
+  userHighId: them,
   requesterId: them,
   status: 'PENDING',
   respondedAt: null,
@@ -31,10 +34,14 @@ describe('ConnectionsService', () => {
   let assertVisible: jest.Mock;
   let isVisible: jest.Mock;
   let deleteMany: jest.Mock;
+  let notifyCreate: jest.Mock;
+  let dispatch: jest.Mock;
 
   beforeEach(async () => {
     findUnique = jest.fn().mockResolvedValue(null);
-    create = jest.fn().mockResolvedValue({});
+    create = jest.fn().mockResolvedValue({ id: 'pair-new' });
+    notifyCreate = jest.fn().mockResolvedValue('n-1');
+    dispatch = jest.fn().mockResolvedValue(undefined);
     updateMany = jest.fn().mockResolvedValue({ count: 1 });
     assertVisible = jest.fn().mockResolvedValue(undefined);
     isVisible = jest.fn().mockResolvedValue(true);
@@ -52,9 +59,18 @@ describe('ConnectionsService', () => {
               deleteMany,
             },
             // The transaction client is the same mock
-            $transaction: (fn: (tx: unknown) => unknown) =>
-              fn({ connection: { create, deleteMany } }),
+            forUser: (_userId: string, fn: (tx: unknown) => unknown) =>
+              fn({
+                connection: { create, deleteMany, updateMany },
+                user: {
+                  findUnique: jest.fn().mockResolvedValue({ name: 'Layla' }),
+                },
+              }),
           },
+        },
+        {
+          provide: NotificationsService,
+          useValue: { create: notifyCreate, dispatch },
         },
         {
           provide: ResearchersService,
@@ -96,7 +112,62 @@ describe('ConnectionsService', () => {
         userHighId: them,
         requesterId: them,
       }) as unknown,
+      select: { id: true },
     });
+  });
+
+  it('tells the other person of a new request, in the same transaction', async () => {
+    await service.send(me, them);
+
+    expect(notifyCreate).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        userId: them,
+        workspaceId: null,
+        kind: 'CONNECTION_REQUEST',
+        text: 'Layla asked to connect with you',
+        href: '/connections',
+        email: true,
+      }),
+    );
+    expect(dispatch).toHaveBeenCalledWith(['n-1'], null);
+  });
+
+  it('tells the requester when their request is accepted', async () => {
+    findUnique.mockResolvedValue(pendingFromThem);
+
+    await service.accept(me, them, 'pair-1');
+
+    expect(notifyCreate).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        userId: them,
+        kind: 'CONNECTION_ACCEPTED',
+        text: 'Layla accepted your connection request',
+        href: `/community/${me}`,
+      }),
+    );
+    expect(dispatch).toHaveBeenCalledWith(['n-1'], null);
+  });
+
+  it('tells nobody of a decline', async () => {
+    findUnique.mockResolvedValue(pendingFromThem);
+
+    await service.decline(me, them, 'pair-1');
+
+    expect(notifyCreate).not.toHaveBeenCalled();
+  });
+
+  it('tells nobody when the answer lost a race', async () => {
+    findUnique.mockResolvedValue(pendingFromThem);
+    updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.accept(me, them, 'pair-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+
+    expect(notifyCreate).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('turns a same-moment request into accepting theirs', async () => {
@@ -173,9 +244,12 @@ describe('ConnectionsService', () => {
         respondedAt: declinedAt,
         requestedAt: expect.any(Date) as unknown,
       }) as unknown,
+      select: { id: true },
     });
     const [[arg]] = create.mock.calls as [[{ data: object }]];
     expect(arg.data).not.toHaveProperty('id');
+    // A held request looks real to the sender but nobody is told
+    expect(notifyCreate).not.toHaveBeenCalled();
   });
 
   it('answers 404 when the connection was ended first, without reading again', async () => {

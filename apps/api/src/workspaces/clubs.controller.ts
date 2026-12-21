@@ -20,7 +20,7 @@ import {
   type ClubRatingCreateRequest,
   type JoinRequestCreateRequest,
 } from '@repo/contracts';
-import { CurrentUser } from '../auth/decorators';
+import { CurrentUser, RateLimit } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
 import { ClubRatingsService } from './club-ratings.service';
 import { ClubsService, type ClubListQuery } from './clubs.service';
@@ -60,9 +60,11 @@ export class ClubsController {
     return this.clubs.detail(slug, me);
   }
 
-  // Joins an open club, or asks to join one that approves its members
+  // Joins an open club, or asks to join one that approves its members. A
+  // request emails every admin of the club, so it is limited per person
   @Post(':slug/join')
   @HttpCode(200)
+  @RateLimit({ limit: 20, windowSeconds: 60 * 60 })
   async join(
     @CurrentUser('id') me: string,
     @Param('slug') slug: string,

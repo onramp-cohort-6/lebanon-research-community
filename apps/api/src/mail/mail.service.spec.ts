@@ -28,13 +28,13 @@ describe('MailService', () => {
     expect(queue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_EMAIL, job);
   });
 
-  it('gives a job with a dedupe id that id, and keeps it once done so a copy is refused', async () => {
+  it('passes a jobId, kept once done, so a repeated enqueue queues one job', async () => {
     queue.add.mockResolvedValue(undefined);
 
-    await service.enqueue(job, { jobId: 'club-updates-mail-u1-2026-12-25' });
+    await service.enqueue(job, { jobId: 'notification-1' });
 
     expect(queue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_EMAIL, job, {
-      jobId: 'club-updates-mail-u1-2026-12-25',
+      jobId: 'notification-1',
       removeOnComplete: { age: JOB_ID_KEEP_SECONDS },
     });
   });

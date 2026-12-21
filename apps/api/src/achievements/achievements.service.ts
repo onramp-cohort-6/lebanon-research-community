@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { Prisma } from '@repo/db';
 import type {
   AchievementCreateRequest,
@@ -74,7 +75,10 @@ const QUEUE_LIMIT = 100;
 export class AchievementsService {
   private readonly logger = new Logger(AchievementsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   // ---------------------------------------------------------------- the owner
 
@@ -320,6 +324,7 @@ export class AchievementsService {
     const status = nextStatus(current.status as AchievementStatus, move);
     const reviewedAt = new Date();
 
+    let notificationId: string | null = null;
     const row = await this.prisma.forUser(adminId, async (tx) => {
       // Only a still-pending entry changes: two admins deciding at once can't
       // both win, and an entry the owner withdrew meanwhile stays withdrawn
@@ -362,11 +367,32 @@ export class AchievementsService {
           },
         },
       });
-      return tx.achievement.findUniqueOrThrow({
+      const decided = await tx.achievement.findUniqueOrThrow({
         where: { id },
         select: achievementSelect,
       });
+      // Written with the decision, so the owner is never left uninformed
+      const institution = decided.organization?.name ?? 'An institution';
+      notificationId = await this.notifications.create(tx, {
+        userId: decided.userId,
+        workspaceId: null, // verification belongs to an institution, not a club
+        kind:
+          status === 'VERIFIED'
+            ? 'ACHIEVEMENT_VERIFIED'
+            : 'ACHIEVEMENT_REJECTED',
+        // A rejection gives the reason, so the owner knows what to fix (cut
+        // at 300 characters; the full reason is on the achievements page)
+        text:
+          input.decision === 'REJECT'
+            ? `${institution} did not verify "${decided.title}": ${input.reason}`
+            : `${institution} verified "${decided.title}"`,
+        href: '/achievements',
+        key: `achievement:${id}:${reviewedAt.toISOString()}`,
+        email: true,
+      });
+      return decided;
     });
+    await this.notifications.dispatch([notificationId], null);
     this.logger.log(`achievement ${id} ${status.toLowerCase()} by ${adminId}`);
     return toResponse(row);
   }

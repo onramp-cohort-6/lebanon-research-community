@@ -66,6 +66,10 @@ jobs:
 
       - name: API e2e tests
         run: npm run test:e2e
+        env:
+          # Every e2e file calls the API from one address: a full run passes
+          # the production limit of 600 a minute per IP (test runs only)
+          API_RATE_LIMIT_PER_IP: '100000'
 
   # Follows the README quick start, so a broken first-run experience fails CI
   quick-start:

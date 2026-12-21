@@ -58,6 +58,35 @@ test('the sign-in email has no unsubscribe line', async () => {
   assert.doesNotMatch(html, /Unsubscribe/);
 });
 
+test('a notification email has the sentence as subject and a button to the page', async () => {
+  const url = 'http://localhost:3000/connections';
+  const text = 'Karim Nasser asked to connect with you';
+  const {
+    subject,
+    html,
+    text: plain,
+  } = await renderEmail('notification', {
+    name: 'Layla',
+    text,
+    url,
+  });
+
+  assert.equal(subject, text);
+  assert.ok(html.includes('Hello Layla,'));
+  assert.ok(html.includes(url));
+  assert.ok(html.includes('Open CedarScholar'));
+  assert.ok(plain.includes(text));
+});
+
+test('a notification email with no name greets without one', async () => {
+  const { html } = await renderEmail('notification', {
+    text: 'x',
+    url: 'http://localhost:3000/',
+  });
+
+  assert.ok(html.includes('Hello,'));
+});
+
 const clubUpdates = {
   name: 'Layla',
   day: '2026-12-24',

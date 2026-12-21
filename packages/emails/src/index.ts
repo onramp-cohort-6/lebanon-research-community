@@ -7,6 +7,10 @@ import {
   type MagicLinkEmailProps,
 } from './templates/magic-link';
 import {
+  NotificationEmail,
+  type NotificationEmailProps,
+} from './templates/notification';
+import {
   ClubUpdatesEmail,
   clubUpdatesSubject,
   type ClubUpdateItem,
@@ -20,6 +24,7 @@ import {
 export { EmailLayout, type EmailLayoutProps } from './layout';
 export { EmailFooterContext, type EmailFooterOptions };
 export { MagicLinkEmail, type MagicLinkEmailProps };
+export { NotificationEmail, type NotificationEmailProps };
 export { ClubUpdatesEmail, type ClubUpdateItem, type ClubUpdatesEmailProps };
 export { InvitationEmail, type InvitationEmailProps };
 
@@ -27,6 +32,7 @@ export { InvitationEmail, type InvitationEmailProps };
 // to the registry, and the sender's job type picks it up from this map.
 interface TemplateProps {
   'magic-link': MagicLinkEmailProps;
+  notification: NotificationEmailProps;
   'club-updates': ClubUpdatesEmailProps;
   invitation: InvitationEmailProps;
 }
@@ -45,6 +51,10 @@ const registry: {
         ? 'Create your CedarScholar account'
         : 'Sign in to CedarScholar',
     component: MagicLinkEmail,
+  },
+  notification: {
+    subject: (p) => p.text,
+    component: NotificationEmail,
   },
   'club-updates': {
     subject: clubUpdatesSubject,

@@ -1,13 +1,12 @@
 /**
  * Mock AI and personalisation endpoints: public paper summaries, plain-words
- * search, the weekly digest, recommendations and notifications. The real
+ * search, the weekly digest, and recommendations. The real
  * versions call the model (summaries, digest) or the embedding index (search).
  */
 import {
   aiModeSchema,
   paperSemanticSearchRequestSchema,
   type FeedDigestResponse,
-  type NotificationListResponse,
   type PaperSemanticSearchResponse,
   type PaperSummaryResponse,
   type RecommendationListResponse,
@@ -158,49 +157,6 @@ const digest: FeedDigestResponse['points'] = [
   },
 ];
 
-const notifications: NotificationListResponse['notifications'] = [
-  {
-    id: db.id(1201),
-    kind: 'COMMENT',
-    text: 'Omar Itani commented on a post you saved',
-    href: `/posts/${db.id(1101)}`,
-    read: false,
-    createdAt: hoursAgo(1),
-  },
-  {
-    id: db.id(1202),
-    kind: 'JOIN_REQUEST',
-    text: 'Sara Mansour asked to join Arabic NLP Circle',
-    href: '/w/arabic-nlp-circle?tab=members',
-    read: false,
-    createdAt: hoursAgo(3),
-  },
-  {
-    id: db.id(1203),
-    kind: 'SESSION_REMINDER',
-    text: 'Attention Is All You Need, sections 3–4 starts in 2 days',
-    href: '/w/beirut-ai-reading-club',
-    read: false,
-    createdAt: hoursAgo(5),
-  },
-  {
-    id: db.id(1204),
-    kind: 'ACHIEVEMENT_VERIFIED',
-    text: 'AUB verified your publication “Evaluating dialect robustness of Arabic language models”',
-    href: '/achievements',
-    read: true,
-    createdAt: hoursAgo(26),
-  },
-  {
-    id: db.id(1205),
-    kind: 'CONNECTION',
-    text: 'Layla Haddad accepted your connection request',
-    href: `/community/${db.id(1)}`,
-    read: true,
-    createdAt: hoursAgo(50),
-  },
-];
-
 export const aiRoutes: [string, string, Handler][] = [
   [
     'GET',
@@ -267,30 +223,5 @@ export const aiRoutes: [string, string, Handler][] = [
       basedOnPostCount: 14,
       points: digest,
     }),
-  ],
-
-  [
-    'GET',
-    '/me/notifications',
-    (): NotificationListResponse => {
-      // A link into a club opens only for its members
-      const mine = notifications.filter((n) => {
-        const slug = /^\/w\/([^/?]+)/.exec(n.href)?.[1];
-        return !slug || db.myWorkspaces.some((w) => w.slug === slug);
-      });
-      return {
-        notifications: mine,
-        unreadCount: mine.filter((n) => !n.read).length,
-      };
-    },
-  ],
-
-  [
-    'PUT',
-    '/me/notifications/read',
-    () => {
-      notifications.forEach((n) => (n.read = true));
-      return { unreadCount: 0 };
-    },
   ],
 ];

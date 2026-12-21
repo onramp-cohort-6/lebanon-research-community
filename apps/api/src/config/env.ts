@@ -38,6 +38,10 @@ const envSchema = z
     // means every user shares one rate limit (too low) or anyone can fake
     // their IP (too high).
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    // Test runs only: every e2e file calls the API from one address, so a
+    // full run can pass the API-wide limit per IP. CI raises it here; the
+    // limit's own tests override it. Refused in production.
+    API_RATE_LIMIT_PER_IP: z.coerce.number().int().positive().optional(),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || Boolean(env.GEMINI_API_KEY),
@@ -55,6 +59,15 @@ const envSchema = z
     {
       path: ['EMAIL_LINK_SECRET'],
       message: 'EMAIL_LINK_SECRET is required in production',
+    },
+  )
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' || env.API_RATE_LIMIT_PER_IP === undefined,
+    {
+      path: ['API_RATE_LIMIT_PER_IP'],
+      message:
+        'API_RATE_LIMIT_PER_IP is for test runs and must not be set in production',
     },
   )
   .refine(

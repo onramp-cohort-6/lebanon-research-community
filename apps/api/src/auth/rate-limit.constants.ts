@@ -24,6 +24,19 @@ export const DEFAULT_API_RATE_LIMITS: ApiRateLimits = {
 };
 
 /**
+ * The limits in use: the defaults, with the per-IP limit raised when
+ * API_RATE_LIMIT_PER_IP is set (test runs only; env.ts refuses it in
+ * production).
+ */
+export function apiRateLimits(perIpLimit?: number): ApiRateLimits {
+  if (!perIpLimit) return DEFAULT_API_RATE_LIMITS;
+  return {
+    ...DEFAULT_API_RATE_LIMITS,
+    perIp: { ...DEFAULT_API_RATE_LIMITS.perIp, limit: perIpLimit },
+  };
+}
+
+/**
  * For every route that calls a model: `@RateLimit(AI_RATE_LIMIT)`. Protects
  * the Gemini spend cap; the workspace's monthly AI limit still applies.
  */
