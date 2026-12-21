@@ -1,6 +1,6 @@
 'use client';
 
-import useSWR, { useSWRConfig } from 'swr';
+import useSWR from 'swr';
 import { useCallback } from 'react';
 import type {
   EmailPreferencesResponse,
@@ -16,22 +16,14 @@ export type EmailPreferencesChange = Partial<EmailChoices> & {
   source: EmailPreferencesUpdateRequest['source'];
 };
 
-// Every save on the page (the popover and Settings) waits for the one before.
-// A PUT sends all three choices, so each is built from the result of the
-// previous save when its turn comes, and the cache gets the results in the
-// order the server committed them. Otherwise a late answer could put an old
-// value back on screen, and the next click would send it and undo a choice.
+// Every save on the page (the popover and Settings) waits for the one before,
+// so the cache gets the results in the order the server committed them and a
+// late answer never puts an old value back on screen. Each save sends only
+// the choices it changes; the server keeps the rest as they are stored.
 let saves: Promise<unknown> = Promise.resolve();
-
-const OFF: EmailChoices = {
-  notifications: false,
-  clubUpdates: false,
-  news: false,
-};
 
 /** The caller's email choices, and whether to show the consent popover. */
 export function useEmailPreferences() {
-  const { cache } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR<
     EmailPreferencesResponse,
     ApiError
@@ -40,14 +32,7 @@ export function useEmailPreferences() {
   const save = useCallback(
     (change: EmailPreferencesChange) => {
       const turn = saves.then(async () => {
-        const current =
-          (cache.get(KEY)?.data as EmailPreferencesResponse | undefined) ?? OFF;
-        const body: EmailPreferencesUpdateRequest = {
-          notifications: change.notifications ?? current.notifications,
-          clubUpdates: change.clubUpdates ?? current.clubUpdates,
-          news: change.news ?? current.news,
-          source: change.source,
-        };
+        const body: EmailPreferencesUpdateRequest = change;
         const result = await apiPut<EmailPreferencesResponse>(KEY, body);
         await mutate(result, { revalidate: false });
         return result;
@@ -56,7 +41,7 @@ export function useEmailPreferences() {
       saves = turn.catch(() => undefined);
       return turn;
     },
-    [cache, mutate],
+    [mutate],
   );
 
   // "Not now": the server remembers it for 60 days; hide the card at once
