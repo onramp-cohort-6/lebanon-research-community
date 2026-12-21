@@ -141,7 +141,7 @@ npm run build
 npm run test:e2e
 ```
 
-CI runs these in parallel, and also runs the quick start above from a clean checkout, checks that the migrations match `schema.prisma`, builds the Docker images and warns about vulnerable dependencies. `ci-passed` is green only when every one of those jobs is.
+CI runs these in parallel, and also runs the quick start above from a clean checkout, checks that the migrations match `schema.prisma`, builds the Docker images and warns about vulnerable dependencies. `ci-passed` is green only when every one of those jobs is. A PR that changes only task files and docs skips all of them except the format check.
 
 ## Database
 
