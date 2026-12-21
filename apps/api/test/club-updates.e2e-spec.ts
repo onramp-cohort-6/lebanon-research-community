@@ -7,6 +7,12 @@ import { setupApp } from '../src/app.setup';
 import { ownerPrisma } from './owner-prisma';
 import { ClubUpdatesService } from '../src/club-updates/club-updates.service';
 import { beirutDay } from '../src/club-updates/club-updates.rules';
+import { getQueueToken } from '@nestjs/bullmq';
+import type { Queue } from 'bullmq';
+import {
+  CLUB_UPDATES_QUEUE,
+  CLUB_UPDATES_SCHEDULER,
+} from '../src/club-updates/club-updates.constants';
 
 const HOUR = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR;
@@ -220,6 +226,11 @@ describe('Club updates email (e2e)', () => {
     }
     await app.close();
   }, 30_000);
+
+  it('keeps no daily slot in a test run, so the real 08:00 plan never runs mid-test', async () => {
+    const queue = app.get<Queue>(getQueueToken(CLUB_UPDATES_QUEUE));
+    expect(await queue.getJobScheduler(CLUB_UPDATES_SCHEDULER)).toBeUndefined();
+  });
 
   it('sends one email listing the new things in both of the person clubs', async () => {
     const result = await service.send({
