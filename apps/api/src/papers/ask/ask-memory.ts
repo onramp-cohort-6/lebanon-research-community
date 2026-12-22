@@ -1,8 +1,9 @@
 import type { ChatMessage } from '../../ai/ai-provider';
-import { CHAT_TITLE_MAX, HISTORY_WINDOW } from './ask.constants';
+import { CHAT_TITLE_MAX, HISTORY_MAX, HISTORY_WINDOW } from './ask.constants';
 
-// What a chat remembers (task-27, pure functions): the last HISTORY_WINDOW
-// messages verbatim, and everything older as one rolling summary.
+// What a chat remembers (task-27, pure functions): the messages the rolling
+// summary does not cover yet verbatim (up to HISTORY_MAX), and everything
+// older as that summary.
 
 export interface StoredMessage {
   id: string;
@@ -35,11 +36,14 @@ export function usableMessages(messages: StoredMessage[]): StoredMessage[] {
 }
 
 export interface Memory {
-  /** The last HISTORY_WINDOW usable messages, sent verbatim. */
+  /**
+   * The usable messages after the summary's last one, sent verbatim: at most
+   * HISTORY_MAX, so even a chat whose summaries keep failing stays bounded.
+   */
   window: StoredMessage[];
   /**
-   * Older messages the summary does not cover yet; empty until the chat has
-   * more than HISTORY_WINDOW usable messages after the summary's last one.
+   * The messages to fold into the summary now: empty until more than
+   * HISTORY_MAX are uncovered, then all but the last HISTORY_WINDOW.
    */
   toSummarize: StoredMessage[];
 }
@@ -53,9 +57,9 @@ export function planMemory(
   const covered = throughId ? usable.findIndex((m) => m.id === throughId) : -1;
   const uncovered = usable.slice(covered + 1);
   return {
-    window: usable.slice(-HISTORY_WINDOW),
+    window: uncovered.slice(-HISTORY_MAX),
     toSummarize:
-      uncovered.length > HISTORY_WINDOW
+      uncovered.length > HISTORY_MAX
         ? uncovered.slice(0, uncovered.length - HISTORY_WINDOW)
         : [],
   };

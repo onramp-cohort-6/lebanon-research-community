@@ -62,38 +62,43 @@ describe('usableMessages', () => {
 });
 
 describe('planMemory', () => {
-  it('sends everything verbatim while the chat is short', () => {
-    const messages = chat(5); // 10 messages
+  it('sends everything verbatim up to 20 messages, with no summary call', () => {
+    const messages = chat(10); // 20 messages
     const plan = planMemory(messages, null);
     expect(plan.window).toEqual(messages);
     expect(plan.toSummarize).toEqual([]);
   });
 
-  it('keeps the last 10 messages and folds the older ones into the summary', () => {
-    const messages = chat(6); // 12 messages
+  it('past 20 messages, folds all but the last 10 into the summary', () => {
+    const messages = chat(11); // 22 messages
     const plan = planMemory(messages, null);
-    expect(plan.window.map((m) => m.text)).toEqual(
-      messages.slice(2).map((m) => m.text),
+    expect(plan.toSummarize.map((m) => m.text)).toEqual(
+      messages.slice(0, 12).map((m) => m.text),
     );
-    expect(plan.toSummarize.map((m) => m.text)).toEqual(['q1', 'a1']);
+    expect(plan.window).toHaveLength(20);
   });
 
-  it('does not summarize what the summary already covers', () => {
-    const messages = chat(6);
-    const covered = planMemory(messages, messages[1]!.id); // through a1
+  it('after a summary, sends only what it does not cover, and waits for 20 more', () => {
+    const messages = chat(11);
+    const covered = planMemory(messages, messages[11]!.id); // through a6
+    expect(covered.window.map((m) => m.text)).toEqual(
+      messages.slice(12).map((m) => m.text),
+    );
     expect(covered.toSummarize).toEqual([]);
-    expect(covered.window).toHaveLength(10);
+    const longer = [...messages, ...chat(5)]; // 10 + 10 uncovered
+    expect(planMemory(longer, messages[11]!.id).toSummarize).toEqual([]);
+    const past = [...longer, ...chat(1)]; // 22 uncovered: fold again
+    expect(planMemory(past, messages[11]!.id).toSummarize).toHaveLength(12);
   });
 
-  it('summarizes only the messages after the summary', () => {
-    const messages = chat(8); // 16 messages, summary through a2
-    const plan = planMemory(messages, messages[3]!.id);
-    expect(plan.toSummarize.map((m) => m.text)).toEqual(['q3', 'a3']);
+  it('never drops a message when a summary failed: the window holds every uncovered one up to 20', () => {
+    const messages = chat(10); // the summary never ran
+    expect(planMemory(messages, null).window).toHaveLength(20);
   });
 
   it('counts READY messages only: failed turns never reach the trigger', () => {
     const messages = [
-      ...chat(5),
+      ...chat(10),
       q('bad'),
       a('failed', 'FAILED'),
       q('also bad'),

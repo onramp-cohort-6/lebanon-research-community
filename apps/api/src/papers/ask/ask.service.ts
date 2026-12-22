@@ -64,7 +64,7 @@ interface Turn {
  * Ask this paper (task-27): the question and the one before it are embedded,
  * the closest chunks of this paper in this workspace are found by an exact
  * search, and the model answers from them with citations. Every question and
- * answer is saved in the member's chat; a follow-up gets the last ten messages
+ * answer is saved in the member's chat; a follow-up gets the recent messages
  * and a rolling summary of the older ones. The answer runs on its own, whether
  * or not the browser keeps reading, so it is always saved.
  */
@@ -391,8 +391,8 @@ export class AskService {
   }
 
   /**
-   * When more than ten usable messages are not in the summary yet, the ones
-   * that slid out of the window are folded into it. A failure only logs: the
+   * When more than HISTORY_MAX usable messages are not in the summary yet,
+   * all but the last HISTORY_WINDOW are folded into it. A failure only logs: the
    * next answer tries again. The write checks the summary is still the one
    * this run started from, so two runs cannot overwrite each other with an
    * older one.

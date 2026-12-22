@@ -409,22 +409,22 @@ describe('AskService.ask: failure', () => {
 });
 
 describe('AskService.ask: the conversation memory', () => {
-  const twelve = (): StoredMessage[] =>
-    Array.from({ length: 6 }, (_, i) => [
+  const twenty = (): StoredMessage[] =>
+    Array.from({ length: 10 }, (_, i) => [
       msg(`q${i}`, 'USER', `question ${i}`),
       msg(`a${i}`, 'ASSISTANT', `answer ${i}`),
     ]).flat();
 
   it('folds the messages that slid out of the window into a summary, once', async () => {
     const { service, tx, streamChat } = setup({
-      messages: [...twelve(), msg('q6', 'USER', 'question 6')],
+      messages: [...twenty(), msg('q10', 'USER', 'question 10')],
     });
     tx.chatMessage.findMany
-      .mockResolvedValueOnce([...twelve(), msg('q6', 'USER', 'question 6')])
+      .mockResolvedValueOnce([...twenty(), msg('q10', 'USER', 'question 10')])
       .mockResolvedValue([
-        ...twelve(),
-        msg('q6', 'USER', 'question 6'),
-        msg('a6', 'ASSISTANT', 'answer 6'),
+        ...twenty(),
+        msg('q10', 'USER', 'question 10'),
+        msg('a10', 'ASSISTANT', 'answer 10'),
       ]);
     streamChat.mockImplementation((_c, request) =>
       (async function* () {
@@ -436,7 +436,7 @@ describe('AskService.ask: the conversation memory', () => {
     );
     await collect(
       await service.ask(scope, 'p1', {
-        question: 'question 6',
+        question: 'question 10',
         chatId: 'chat-1',
       }),
     );
@@ -456,7 +456,7 @@ describe('AskService.ask: the conversation memory', () => {
     ];
     expect(strings.join('?')).toContain('IS NOT DISTINCT FROM'); // the guard against an older run
     expect(values).toContain('A summary.');
-    expect(values).toContain('a1'); // 14 messages: the first 4 slid out, through a1
+    expect(values).toContain('a5'); // 22 messages: all but the last 10 folded in, through a5
   });
 
   it('makes no summary call while the chat is short', async () => {
@@ -468,14 +468,14 @@ describe('AskService.ask: the conversation memory', () => {
 
   it('a failed summary only logs: the answer was already sent', async () => {
     const { service, tx, streamChat } = setup({
-      messages: [...twelve(), msg('q6', 'USER', 'question 6')],
+      messages: [...twenty(), msg('q10', 'USER', 'question 10')],
     });
     tx.chatMessage.findMany
-      .mockResolvedValueOnce([...twelve(), msg('q6', 'USER', 'question 6')])
+      .mockResolvedValueOnce([...twenty(), msg('q10', 'USER', 'question 10')])
       .mockResolvedValue([
-        ...twelve(),
-        msg('q6', 'USER', 'question 6'),
-        msg('a6', 'ASSISTANT', 'answer 6'),
+        ...twenty(),
+        msg('q10', 'USER', 'question 10'),
+        msg('a10', 'ASSISTANT', 'answer 10'),
       ]);
     streamChat.mockImplementation((_c, request) =>
       (async function* () {
@@ -486,7 +486,7 @@ describe('AskService.ask: the conversation memory', () => {
     );
     const events = await collect(
       await service.ask(scope, 'p1', {
-        question: 'question 6',
+        question: 'question 10',
         chatId: 'chat-1',
       }),
     );

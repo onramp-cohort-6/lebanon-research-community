@@ -342,13 +342,13 @@ describe('Ask this paper (e2e)', () => {
       question: QUESTION,
     });
     const chatId = chatIdOf(first);
-    for (let i = 2; i <= 6; i++) {
+    for (let i = 2; i <= 11; i++) {
       await stream('mira', 'A', ids['paper-a']!, {
         question: `${QUESTION} ${i}`,
         chatId,
       });
     }
-    // 12 READY messages: the summary runs after the sixth answer
+    // 22 READY messages: the summary runs after the eleventh answer
     const chat = await until(async () => {
       const row = await prisma.paperChat.findUnique({ where: { id: chatId } });
       return row?.memory ? row : null;
@@ -361,7 +361,7 @@ describe('Ask this paper (e2e)', () => {
       where: { chatId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    expect(chat.memoryThroughMessageId).toBe(messages[1]!.id); // the first pair slid out
+    expect(chat.memoryThroughMessageId).toBe(messages[11]!.id); // the first six pairs folded in
 
     await stream('mira', 'A', ids['paper-a']!, {
       question: `${QUESTION} 7`,
@@ -372,7 +372,7 @@ describe('Ask this paper (e2e)', () => {
       `Summary of the earlier conversation: ${chat.memory}`,
     );
     expect(prompt.messages[1]!.role).toBe('model');
-    // The summary, then the last 10 messages, then the question
+    // The summary, then the 10 messages it does not cover, then the question
     expect(prompt.messages).toHaveLength(2 + 10 + 1);
   });
 

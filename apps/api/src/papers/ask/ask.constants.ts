@@ -18,8 +18,15 @@ export const MEMORY_PROMPT_VERSION = 'memory-v1';
 export const ASK_MAX_OUTPUT_TOKENS = 2_048;
 export const MEMORY_MAX_OUTPUT_TOKENS = 512;
 
-/** Messages of a chat (question and answer each count) sent verbatim as history. */
+/**
+ * Messages of a chat (question and answer each count) sent verbatim as
+ * history: every message the summary does not cover yet, up to HISTORY_MAX.
+ * Past HISTORY_MAX, all but the last HISTORY_WINDOW are folded into the
+ * summary in one call, so a chat makes one summary call every six exchanges,
+ * not one per answer, and a failed summary loses nothing.
+ */
 export const HISTORY_WINDOW = 10;
+export const HISTORY_MAX = 20;
 
 /** A chat's title is its first question cut at a word before this length. */
 export const CHAT_TITLE_MAX = 80;
