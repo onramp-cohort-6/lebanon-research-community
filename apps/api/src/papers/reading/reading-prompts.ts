@@ -85,11 +85,19 @@ export function readingSystemPrompt(mode: AiMode): string {
 }
 
 /**
- * Paper text must not close the `<paper>` tag and start its own instructions:
- * any paper tag in it, opening or closing, is replaced.
+ * Untrusted text must not close a prompt's data tag and start its own
+ * instructions: any of the named tags in it, opening or closing, is replaced.
  */
+export function neutralizeTags(text: string, tags: string[]): string {
+  return text.replace(
+    new RegExp(`<\\s*\\/?\\s*(${tags.join('|')})\\b[^>]*>`, 'gi'),
+    (_tag, name: string) => `[${name.toLowerCase()} tag removed]`,
+  );
+}
+
+/** Paper text must not close the `<paper>` tag (see neutralizeTags). */
 export function neutralizePaperTags(text: string): string {
-  return text.replace(/<\s*\/?\s*paper\b[^>]*>/gi, '[paper tag removed]');
+  return neutralizeTags(text, ['paper']);
 }
 
 /** The paper as the prompt shows it: one heading per section, ids in brackets. */

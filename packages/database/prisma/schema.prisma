@@ -73,6 +73,7 @@ model User {
   emailPreference        EmailPreference?
   emailConsentEvents     EmailConsentEvent[]
   notifications          Notification[]
+  paperChats             PaperChat[]
   clubUpdatesEmails      ClubUpdatesEmail[]
 
   @@map("user_account")
@@ -396,6 +397,7 @@ model Workspace {
   auditLogs     AuditLog[]
   aiRuns        AiRun[]
   papers        WorkspacePaper[]
+  paperChats    PaperChat[]
   files         StoredFile[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
@@ -619,13 +621,15 @@ model WorkspacePaper {
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  paper     Paper?       @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  paper     Paper?         @relation(fields: [paperId], references: [id], onDelete: Restrict)
   // Composite, so a paper can only use a PDF of its own workspace (AGENTS.md)
-  pdfFile   StoredFile?  @relation(fields: [workspaceId, pdfFileId], references: [workspaceId, id], onDelete: NoAction, map: "workspace_paper_pdf_file_fkey")
-  addedBy   User?        @relation("PaperAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  pdfFile   StoredFile?    @relation(fields: [workspaceId, pdfFileId], references: [workspaceId, id], onDelete: NoAction, map: "workspace_paper_pdf_file_fkey")
+  addedBy   User?          @relation("PaperAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
   chunks    PaperChunk[]
   summaries PaperSummary[]
+  chats     PaperChat[]
+  citations ChatCitation[]
 
   @@unique([workspaceId, paperId], map: "workspace_paper_workspace_id_paper_id_key") // one copy of a paper per workspace
   @@unique([workspaceId, pdfFileId], map: "workspace_paper_workspace_id_pdf_file_id_key") // one paper per PDF
@@ -724,6 +728,84 @@ model PaperSummary {
   @@schema("public")
 }
 
+/// A member's conversation with one paper (task-27). Visible to its author only
+/// (RLS on user_id). `memory` is the rolling summary of the turns older than the
+/// last ten messages, so a follow-up question still has its context.
+model PaperChat {
+  id                     String   @id @default(uuid(7)) @db.Uuid
+  workspaceId            String   @map("workspace_id") @db.Uuid
+  userId                 String   @map("user_id") @db.Uuid // the author
+  scope                  String // CHECK paper_chat_scope_check: PAPER, LIBRARY
+  workspacePaperId       String?  @map("workspace_paper_id") @db.Uuid // set for PAPER (CHECK paper_chat_scope_paper_check)
+  title                  String // the first question, cut at 80 characters
+  memory                 String? // summary of the messages up to memoryThroughMessageId
+  memoryThroughMessageId String?  @map("memory_through_message_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3) // bumped on every message: the chat list's order
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Composite, so a chat can only be about a paper of its own workspace (AGENTS.md)
+  workspacePaper WorkspacePaper? @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_chat_workspace_paper_fkey")
+  messages       ChatMessage[]
+
+  @@unique([workspaceId, id], map: "paper_chat_workspace_id_id_key") // target of chat_message's composite FK
+  @@index([workspaceId, userId, workspacePaperId, updatedAt(sort: Desc)], map: "paper_chat_mine_idx") // my chats on this paper, newest first; leads with workspace_id, so no separate index on it
+  @@index([userId], map: "paper_chat_user_id_idx")
+  @@index([workspaceId, workspacePaperId], map: "paper_chat_workspace_paper_idx") // the composite FK's cascade
+  @@map("paper_chat")
+  @@schema("public")
+}
+
+/// One question or answer of a chat. `text` is the question, or the answer's
+/// points joined by blank lines (what the next prompt sends as history).
+model ChatMessage {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid // the chat's author, carried for RLS
+  chatId      String   @map("chat_id") @db.Uuid
+  role        String // CHECK chat_message_role_check: USER, ASSISTANT
+  text        String
+  points      Json? // ASSISTANT: [{ text, citations }]
+  grounded    Boolean? // ASSISTANT: false is "No source found"
+  status      String   @default("READY") // CHECK chat_message_status_check: READY, FAILED
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // Composite, so a message can only belong to a chat of its own workspace (AGENTS.md)
+  chat      PaperChat      @relation(fields: [workspaceId, chatId], references: [workspaceId, id], onDelete: Cascade, map: "chat_message_chat_fkey")
+  citations ChatCitation[]
+
+  @@unique([workspaceId, id], map: "chat_message_workspace_id_id_key") // target of chat_citation's composite FK
+  @@index([chatId, createdAt], map: "chat_message_chat_id_created_at_idx")
+  @@map("chat_message")
+  @@schema("public")
+}
+
+/// A passage an answer cites; the chunk is re-made when a paper is re-indexed,
+/// so the section and paragraph id are kept apart from it.
+model ChatCitation {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid // the chat's author, carried for RLS
+  messageId        String   @map("message_id") @db.Uuid
+  workspacePaperId String   @map("workspace_paper_id") @db.Uuid
+  chunkId          String?  @map("chunk_id") @db.Uuid
+  sectionNumber    String   @map("section_number")
+  paragraphId      String   @map("paragraph_id")
+  position         Int // order within the message
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message        ChatMessage    @relation(fields: [workspaceId, messageId], references: [workspaceId, id], onDelete: Cascade, map: "chat_citation_message_fkey")
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "chat_citation_workspace_paper_fkey")
+  chunk          PaperChunk?    @relation(fields: [chunkId], references: [id], onDelete: SetNull)
+
+  @@index([messageId], map: "chat_citation_message_id_idx")
+  @@index([workspacePaperId], map: "chat_citation_workspace_paper_id_idx")
+  @@index([chunkId], map: "chat_citation_chunk_id_idx")
+  @@map("chat_citation")
+  @@schema("public")
+}
+
 /// A line in a person's bell (task-52), written in the transaction of the action
 /// that causes it, through app.notify (never through Prisma: no INSERT policy).
 model Notification {
@@ -767,6 +849,7 @@ model PaperChunk {
 
   // Composite, so a chunk can only belong to a paper of its own workspace (AGENTS.md)
   workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_chunk_workspace_paper_fkey")
+  citations      ChatCitation[]
 
   @@unique([workspacePaperId, position], map: "paper_chunk_workspace_paper_id_position_key")
   @@index([workspaceId], map: "paper_chunk_workspace_id_idx")

@@ -35,8 +35,8 @@ export interface RawPoint {
   cite: unknown;
 }
 
-/** A line as an object with a heading and text; null for anything else. */
-export function parseLine(line: string): RawPoint | null {
+/** A line as a JSON object; null for a fence line, a blank one or anything else. */
+export function parseJsonLine(line: string): Record<string, unknown> | null {
   const trimmed = line.trim();
   // A fence line, or a blank one, is not an answer
   if (!trimmed || trimmed.startsWith('```')) return null;
@@ -46,8 +46,17 @@ export function parseLine(line: string): RawPoint | null {
   } catch {
     return null;
   }
-  if (typeof value !== 'object' || value === null) return null;
-  const { heading, text, cite } = value as Record<string, unknown>;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  return value as Record<string, unknown>;
+}
+
+/** A line as an object with a heading and text; null for anything else. */
+export function parseLine(line: string): RawPoint | null {
+  const value = parseJsonLine(line);
+  if (!value) return null;
+  const { heading, text, cite } = value;
   if (typeof heading !== 'string' || typeof text !== 'string') return null;
   return { heading: heading.trim(), text, cite };
 }
