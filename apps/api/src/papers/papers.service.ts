@@ -36,6 +36,7 @@ import {
   PAPER_JOBS,
   PAPER_LOOKUP,
   PAPER_LOOKUP_QUEUE,
+  STUCK_LOOKUP_AFTER_MS,
 } from './papers.constants';
 
 export interface PaperLookupJob {
@@ -387,6 +388,34 @@ export class PapersService {
     return 'FOUND';
   }
 
+  /**
+   * Queues the lookup again for catalog entries still PENDING after a while,
+   * oldest first (the scheduled sweep, task-74). Returns how many the queue
+   * took; one whose lookup is still waiting or running is not run twice.
+   */
+  async requeueStuckLookups(batchSize = 200): Promise<number> {
+    // paper is the public catalog: no workspace and no row-level security
+    const stuck = await this.prisma.paper.findMany({
+      where: {
+        lookupStatus: 'PENDING',
+        createdAt: { lt: new Date(Date.now() - STUCK_LOOKUP_AFTER_MS) },
+      },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+      take: batchSize,
+    });
+    let queued = 0;
+    for (const { id } of stuck) {
+      if (await this.queueLookup(id)) queued++;
+    }
+    if (stuck.length > 0) {
+      this.logger.log(
+        `sweep queued ${queued} of ${stuck.length} stuck lookups`,
+      );
+    }
+    return queued;
+  }
+
   private identifier(body: PaperAddRequest): PaperIdentifier {
     const { source, identifier } = body as {
       source: 'DOI' | 'ARXIV';
@@ -436,21 +465,25 @@ export class PapersService {
     return row;
   }
 
-  private async queueLookup(paperId: string) {
+  private async queueLookup(paperId: string): Promise<boolean> {
     try {
       await this.lookupQueue.add(
         PAPER_JOBS.LOOKUP,
         { paperId } satisfies PaperLookupJob,
         {
-          jobId: `lookup-${paperId}`, // one waiting lookup per paper
+          // One waiting lookup per paper: BullMQ ignores an id it still
+          // holds, and finished jobs are removed (papers.module.ts)
+          jobId: `lookup-${paperId}`,
         },
       );
       this.logger.log(`queued lookup for paper ${paperId}`);
+      return true;
     } catch (error) {
-      // The paper stays PENDING; a later add of the same id queues it again
+      // The paper stays PENDING; the sweep queues it again
       this.logger.error(
         `could not queue lookup for ${paperId}: ${String(error)}`,
       );
+      return false;
     }
   }
 

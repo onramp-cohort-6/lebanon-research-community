@@ -577,7 +577,7 @@ model Paper {
   year         Int?
   doi          String?  @unique(map: "paper_doi_key") // lower-cased (CHECK paper_doi_check)
   arxivId      String?  @unique(map: "paper_arxiv_id_key") @map("arxiv_id") // no version suffix (CHECK paper_arxiv_id_check)
-  lookupStatus String   @default("PENDING") @map("lookup_status") // CHECK paper_lookup_status_check: PENDING, FOUND, NOT_FOUND, FAILED
+  lookupStatus String   @default("PENDING") @map("lookup_status") // CHECK paper_lookup_status_check: PENDING, FOUND, NOT_FOUND, FAILED. Partial index paper_lookup_pending_idx for the sweep (task-74)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

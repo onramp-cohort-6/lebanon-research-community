@@ -9,7 +9,15 @@ export const PAPER_JOBS = {
   LOOKUP: 'lookup',
   INDEX: 'index',
   DEAD: 'dead',
+  SWEEP: 'sweep',
 };
+
+/**
+ * A sweep this often re-queues lookups still PENDING after this long, such as
+ * one whose job could not be queued because Redis was down (task-74).
+ */
+export const LOOKUP_SWEEP_EVERY_MS = 5 * 60 * 1000;
+export const STUCK_LOOKUP_AFTER_MS = 5 * 60 * 1000;
 
 /** The public catalog is filled from Crossref (DOIs) and arXiv. */
 export const PAPER_LOOKUP = Symbol('PAPER_LOOKUP');
