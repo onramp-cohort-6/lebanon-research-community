@@ -11,7 +11,12 @@ import { citationSchema } from './citation.schema';
 //   event: done   data: PaperSummaryResponse   the whole answer; the only event
 //                                              of a cached one (cached: true)
 //   event: error  data: ReadingErrorEvent      the answer could not be made
-// Errors found before the stream starts (404, 409, 429, 503) are the usual JSON.
+//   : keep-alive                               a comment every 15 s while the
+//                                              stream is open; not an event
+// Only errors found before the stream starts (404, 409, 400, and the guard's
+// 403/404 and the rate limiter's 429) are the usual JSON; a monthly quota
+// refusal, a wait that runs out, a cut-short answer and a failed generation
+// arrive as an `error` event.
 export const summaryPointSchema = z.object({
   text: z.string(),
   citations: z.array(citationSchema),

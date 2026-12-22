@@ -15,6 +15,7 @@ import {
   PRICES_PER_MILLION,
 } from './ai.constants';
 import {
+  ANSWER_CUT_SHORT,
   AiProviderError,
   estimateTokens,
   type AiProvider,
@@ -46,6 +47,11 @@ export class AiService {
     @Inject(AI_PROVIDER) private readonly provider: AiProvider,
     private readonly prisma: PrismaService,
   ) {}
+
+  /** The model name answers are cached under: the fake never shares Gemini's. */
+  get chatModel(): string {
+    return this.provider.name === 'fake' ? 'fake' : CHAT_MODEL;
+  }
 
   /**
    * Pass every text the job has in one call: up to 100 go in each request.
@@ -86,12 +92,17 @@ export class AiService {
    * Streams an answer piece by piece; the ai_run row is written at the end.
    * `usable`, when given, judges the whole answer: one the caller cannot use
    * is recorded as ERROR (its tokens still billed), so it does not count
-   * against the club's quota as a successful call.
+   * against the club's quota as a successful call. With `requireComplete`, an
+   * answer the model did not finish (token limit, recitation) throws an
+   * AiProviderError after the call is recorded as ERROR with its real usage.
    */
   async *streamChat(
     context: AiCallContext,
     request: ChatRequest,
-    options: { usable?: (answer: string) => boolean } = {},
+    options: {
+      usable?: (answer: string) => boolean;
+      requireComplete?: boolean;
+    } = {},
   ): AsyncGenerator<string> {
     requireActingUser(context);
     await this.checkMonthlyLimit(context);
@@ -103,6 +114,10 @@ export class AiService {
       for await (const event of this.provider.streamChat(request)) {
         if (event.type === 'done') {
           usage = event.usage;
+          if (options.requireComplete && !event.complete) {
+            this.logger.warn(`${context.feature}: the answer was cut short`);
+            throw new AiProviderError('ERROR', ANSWER_CUT_SHORT);
+          }
         } else {
           written += event.text;
           yield event.text;

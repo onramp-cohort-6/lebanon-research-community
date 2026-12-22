@@ -9,6 +9,13 @@ import {
 } from './ai-provider';
 
 /**
+ * A reading prompt whose last user message holds this marker gets an answer
+ * that stops after the first heading's point and says it did not finish, so
+ * tests can reach the cut-short path with no model (task-22).
+ */
+export const FAKE_CUT_SHORT_MARKER = '[[fake: cut short]]';
+
+/**
  * A stand-in for Gemini: no network, no key, no cost. The same text always
  * gives the same vector, so search tests are repeatable, and answers stream
  * in a few pieces like the real one.
@@ -39,8 +46,9 @@ export class FakeAiProvider implements AiProvider {
       FakeAiProvider.chatRequests.shift();
     }
     const last = request.messages.at(-1)?.text ?? '';
+    const cutShort = last.includes(FAKE_CUT_SHORT_MARKER);
     const full = request.system.includes(READING_OUTPUT_MARKER)
-      ? fakeReadingAnswer(request.system, last)
+      ? fakeReadingAnswer(request.system, last, cutShort)
       : `Fake answer to: ${last.slice(0, 80)}`;
     // Stops at the cap, as a real model does (about 4 characters a token)
     const answer = request.maxOutputTokens
@@ -58,6 +66,7 @@ export class FakeAiProvider implements AiProvider {
         ),
         outputTokens: estimateTokens(answer),
       },
+      complete: !cutShort,
     };
   }
 }
@@ -67,7 +76,11 @@ export class FakeAiProvider implements AiProvider {
  * names, citing the paper's first paragraphs, plus a line that is not JSON and
  * a point citing a paragraph that does not exist, which parsing must drop.
  */
-function fakeReadingAnswer(system: string, paper: string): string {
+function fakeReadingAnswer(
+  system: string,
+  paper: string,
+  cutShort: boolean,
+): string {
   const headings = (
     /Use these headings, in this order: ([^.]+)\./.exec(system)?.[1] ?? ''
   )
@@ -75,23 +88,25 @@ function fakeReadingAnswer(system: string, paper: string): string {
     .map((h) => h.trim())
     .filter(Boolean);
   const ids = [...paper.matchAll(/\[(s\d+p\d+)\]/g)].map((m) => m[1]);
-  const lines = headings.map((heading) =>
+  const lines = headings.slice(0, cutShort ? 1 : undefined).map((heading) =>
     JSON.stringify({
       heading,
       text: `Fake ${heading.toLowerCase()} point.`,
       cite: ids.slice(0, 2),
     }),
   );
-  lines.splice(1, 0, 'this line is not an answer');
-  lines.splice(
-    2,
-    0,
-    JSON.stringify({
-      heading: headings[0],
-      text: 'A point that cites a passage that is not in the paper.',
-      cite: ['s99p99'],
-    }),
-  );
+  if (!cutShort) {
+    lines.splice(1, 0, 'this line is not an answer');
+    lines.splice(
+      2,
+      0,
+      JSON.stringify({
+        heading: headings[0],
+        text: 'A point that cites a passage that is not in the paper.',
+        cite: ['s99p99'],
+      }),
+    );
+  }
   return `${lines.join('\n')}\n`;
 }
 

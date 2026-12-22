@@ -18,7 +18,8 @@ export const READING_PROMPT_VERSION: Record<AiMode, string> = {
 /**
  * The most tokens one answer may use. A full answer is about 20 points of two
  * sentences (some 1,500 tokens); the rest leaves room for the model's thinking,
- * which is billed as output. A longer answer stops here and keeps its points.
+ * which is billed as output. A longer answer stops here: it is not finished, so
+ * it fails and the next open tries again (it is never saved as READY).
  */
 export const READING_MAX_OUTPUT_TOKENS = 8_192;
 
@@ -83,12 +84,25 @@ export function readingSystemPrompt(mode: AiMode): string {
   ].join('\n\n');
 }
 
+/**
+ * Paper text must not close the `<paper>` tag and start its own instructions:
+ * any paper tag in it, opening or closing, is replaced.
+ */
+export function neutralizePaperTags(text: string): string {
+  return text.replace(/<\s*\/?\s*paper\b[^>]*>/gi, '[paper tag removed]');
+}
+
 /** The paper as the prompt shows it: one heading per section, ids in brackets. */
 function renderSection(section: ReaderSection): string[] {
   const heading = `## ${[section.number, section.heading]
     .filter(Boolean)
     .join(' ')}`.trimEnd();
-  return [heading, ...section.paragraphs.map((p) => `[${p.id}] ${p.text}`)];
+  return [
+    neutralizePaperTags(heading),
+    ...section.paragraphs.map(
+      (p) => `[${p.id}] ${neutralizePaperTags(p.text)}`,
+    ),
+  ];
 }
 
 /**
@@ -101,7 +115,7 @@ export function renderPaper(
   sections: ReaderSection[],
 ): { text: string; cut: boolean } {
   const lines = [
-    `Title: ${title}`,
+    `Title: ${neutralizePaperTags(title)}`,
     ...sections.filter((s) => !s.isReferences).flatMap(renderSection),
   ];
   let size = 0;
