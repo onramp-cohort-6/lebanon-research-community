@@ -1,15 +1,24 @@
 ---
 id: TASK-74
 title: Re-queue paper lookups stuck in PENDING
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-20T11:00:00Z'
+updated_date: '2026-12-22T20:07:52Z'
+field_updated_at:
+  status: '2026-12-22T20:07:52.497Z'
+  assignee: '2026-12-22T20:07:52.497Z'
 labels:
   - library
 milestone: m-2
 dependencies:
   - TASK-17
 ordinal: 74000
+workflow_history:
+  - at: '2026-12-22T20:07:52Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
