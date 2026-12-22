@@ -47,8 +47,13 @@ Each workspace keeps its own library (task-17, PROJECT_CONTEXT.md 4.5). `Paper` 
 - `GET /workspaces/:workspaceId/papers/:paperId/text`: `PaperReaderResponse`: the abstract and the sections indexing read, each paragraph with the id citations point at (`s2p3`); no sections until indexing has run, or for an abstract-only paper. When the full text has its own Abstract section, `abstract` is empty and the reader shows that section instead, so the abstract appears once. Only the reader loads the text.
 - `POST /workspaces/:workspaceId/papers/:paperId/reindex`: Retry, 202 with the paper back in `QUEUED` under a new indexing run; 503 if the queue cannot take the job, with the paper back in `FAILED`. Any member, only for a paper whose indexing `FAILED` (409 otherwise), so nobody can re-run a healthy paper and spend the club's AI calls; under the AI rate limit (task-20).
 - `DELETE /workspaces/:workspaceId/papers/:paperId`: 204; a draft's PDF is deleted with it.
+- `GET /workspaces/:workspaceId/papers/search?q=`: `LibraryKeywordSearchRequest` (2 to 200 characters), returns `LibraryKeywordSearchResponse`: up to 20 papers, best match first, each with a snippet in plain-text pieces that say which are matches (no HTML), or `snippet: null` when only the title or authors matched. Any member; no AI call (see "Keyword search" below, task-24).
 
 A paper PDF is uploaded with `purpose: PAPER_PDF` and its `workspaceId` (`POST /files/uploads`, moderators and admins only) and opens only for that workspace's members.
+
+### Keyword search
+
+`KeywordSearchService` (task-24, `apps/api/src/papers/`) finds a club's papers with Postgres full-text search. A paper matches by its title, authors or abstract, indexed or not, or by a passage of its text once it is `INDEXED`; a title match ranks first, then authors, then abstract and section headings, then text. Every word must appear in the same place (the details, or one passage), in any form with the same English stem ("ring" finds "rings"); "quotes", `OR` and `-word` work. The passages' words are kept in `paper_chunk.search_text`, a column Postgres generates from the heading and the text.
 
 ### Paper indexing
 
@@ -235,3 +240,5 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-20 — Email templates are React Email components in packages/emails — one branded layout, HTML and text from the same component, a preview server (task-77)
 - 2026-12-20 — A notification is written in the transaction of the action that causes it, through app.notify, and its email is a job with a 5-minute sweeper — nothing is lost when Redis is down and nothing is sent twice by a re-run (task-52)
 - 2026-12-20 — The club updates email is one daily summary at 08:00 Beirut, built per person from the clubs they are in at send time — fewer emails, and nothing from a club they left (task-78)
+- 2026-12-22 — Keyword search reads a generated `tsvector` column on `paper_chunk`, not `WorkspacePaper.full_text_tsv` (PROJECT_CONTEXT.md section 6) — a snippet needs the passage and its paragraph id, which the chunks already have, and the text is not stored twice. Finding the matches among 4,500 passages took 42 ms with the column and 1,943 ms without it; the whole search about 100 ms (task-24)
+- 2026-12-22 — No GIN index on that column — with row-level security the app's role cannot use one (`@@` is not leakproof, so Postgres checks the policy first); the plan reads the club's passages through `paper_chunk_workspace_id_idx`, and an unused index would only slow indexing. Revisit if one club passes tens of thousands of passages (task-24)

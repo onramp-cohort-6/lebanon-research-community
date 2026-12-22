@@ -733,6 +733,7 @@ model PaperChunk {
   firstParagraphId String                       @map("first_paragraph_id") // reader paragraph ids, e.g. "s2p3"
   lastParagraphId  String                       @map("last_paragraph_id")
   text             String
+  searchText       Unsupported("tsvector")?     @default(dbgenerated()) @map("search_text") // GENERATED from section_heading and text (raw SQL): the words keyword search matches (task-24)
   tokenCount       Int                          @map("token_count") // estimated, about 4 characters a token
   embedding        Unsupported("vector(1536)")? // EMBEDDING_DIMENSIONS in apps/api/src/ai/ai.constants.ts
   embeddingModel   String                       @map("embedding_model") // EMBEDDING_MODEL; a model change re-embeds only stale rows

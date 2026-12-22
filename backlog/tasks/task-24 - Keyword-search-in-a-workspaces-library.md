@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@RaefKrayem'
 created_date: '2026-12-07T11:51:59Z'
-updated_date: '2026-12-22T17:39:16Z'
+updated_date: '2026-12-22T18:23:59Z'
 labels:
   - backend
   - frontend
@@ -26,7 +26,7 @@ PROJECT_CONTEXT.md 4.5: PostgreSQL full-text search with snippets.
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Search within one workspace, with highlighted snippets
-- [ ] #2 Scoped by workspaceId (test)
+- [x] #2 Scoped by workspaceId (test)
 - [ ] #3 A keyword search box on the library page (the screens have none yet)
 <!-- AC:END -->
 

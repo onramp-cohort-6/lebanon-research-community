@@ -21,6 +21,9 @@ export const LOOKUP_TIMEOUT_MS = 10_000;
 export const LOOKUP_USER_AGENT =
   'CedarScholar/1.0 (https://github.com/onramp-cohort-6/lebanon-research-community)';
 
+/** The most papers one keyword search shows (task-24). */
+export const KEYWORD_SEARCH_RESULTS = 20;
+
 export const MAX_TITLE_LENGTH = 500; // paper_title_check
 
 // Indexing (task-20)

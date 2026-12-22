@@ -7,9 +7,13 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
+  libraryKeywordSearchRequestSchema,
   paperAddRequestSchema,
+  type LibraryKeywordSearchRequest,
+  type LibraryKeywordSearchResponse,
   type PaperAddRequest,
   type PaperReaderResponse,
   type WorkspacePaperListResponse,
@@ -19,13 +23,17 @@ import { CurrentWorkspace, RateLimit, WorkspaceRole } from '../auth/decorators';
 import { AI_RATE_LIMIT } from '../auth/rate-limit.constants';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { ZodValidationPipe } from '../common/pipes';
+import { KeywordSearchService } from './keyword-search.service';
 import { PapersService } from './papers.service';
 
 // A workspace's library. WorkspaceGuard has checked the membership: a
 // non-member gets 404, and only a MODERATOR or ADMIN changes the library.
 @Controller('workspaces/:workspaceId/papers')
 export class PapersController {
-  constructor(private readonly papers: PapersService) {}
+  constructor(
+    private readonly papers: PapersService,
+    private readonly keywordSearch: KeywordSearchService,
+  ) {}
 
   @Get()
   list(
@@ -41,6 +49,16 @@ export class PapersController {
     @Body(new ZodValidationPipe(paperAddRequestSchema)) body: PaperAddRequest,
   ): Promise<WorkspacePaperResponse> {
     return this.papers.add(scope, body);
+  }
+
+  /** Search by keyword in this library: any member (task-24). */
+  @Get('search')
+  search(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Query(new ZodValidationPipe(libraryKeywordSearchRequestSchema))
+    query: LibraryKeywordSearchRequest,
+  ): Promise<LibraryKeywordSearchResponse> {
+    return this.keywordSearch.search(scope, query.q);
   }
 
   @Get(':paperId/text')
