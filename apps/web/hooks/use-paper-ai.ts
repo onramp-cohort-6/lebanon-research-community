@@ -125,14 +125,15 @@ export function useReadingMode(
       finish();
       if (data) {
         const parsed = readingErrorEventSchema.safeParse(JSON.parse(data));
-        setState((prev) => ({
-          ...prev,
+        // The points streamed so far are incomplete: drop them
+        setState({
+          ...LOADING,
           status: 'error',
           error: {
             status: null,
             message: parsed.success ? parsed.data.message : GENERIC_ERROR,
           },
-        }));
+        });
         return;
       }
       // EventSource reports no status code: ask the same URL once for the reason

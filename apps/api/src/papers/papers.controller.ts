@@ -64,7 +64,8 @@ export class PapersController {
   /**
    * One of the four reading modes (task-22), streamed as Server-Sent Events:
    * `point` per point, then `done`; a cached answer is a single `done`. Any
-   * member may open it: a first open generates it for the club. Only a request
+   * member may open it: a first open generates it for the club, and a member
+   * who opens it meanwhile waits inside the stream. Only a request
    * that asks for `text/event-stream` (the reader's EventSource) may start a
    * model call; any other only reads the cache (ReadingService.read).
    */
@@ -77,11 +78,20 @@ export class PapersController {
     @Headers('accept') accept: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
-    // The paper and indexing checks run before a header is written; the
-    // monthly quota is checked with the model call, so a refusal is an SSE error
-    const outcome = await this.reading.read(scope, paperId, mode, {
-      generate: accept?.includes('text/event-stream') ?? false,
-    });
+    // Only the paper and indexing checks run before a header is written (404,
+    // 409). The monthly quota is checked with the model call, and a wait can
+    // run out, so those refusals are SSE `error` events, not JSON statuses.
+    // When the browser leaves, a waiting member stops polling; a running
+    // generation does not stop.
+    const aborted = new AbortController();
+    res.on('close', () => aborted.abort());
+    const outcome = await this.reading.read(
+      scope,
+      paperId,
+      mode,
+      { generate: accept?.includes('text/event-stream') ?? false },
+      aborted.signal,
+    );
     await writeReadingStream(res, outcome);
   }
 

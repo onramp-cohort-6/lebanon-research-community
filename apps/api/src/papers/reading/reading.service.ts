@@ -12,9 +12,8 @@ import type {
   ReadingPointEvent,
 } from '@repo/contracts';
 import { Prisma } from '@repo/db';
-import { CHAT_MODEL } from '../../ai/ai.constants';
 import { AiService } from '../../ai/ai.service';
-import { AiProviderError } from '../../ai/ai-provider';
+import { ANSWER_CUT_SHORT, AiProviderError } from '../../ai/ai-provider';
 import type { WorkspaceScope } from '../../auth/guards/workspace.guard';
 import { PrismaService } from '../../database/prisma.service';
 import type { ReaderSection } from '../indexing/paper-text';
@@ -34,10 +33,13 @@ export type ReadingEvent =
   | { type: 'done'; summary: PaperSummaryResponse }
   | { type: 'error'; message: string };
 
+/**
+ * `ready`: a cached answer. `stream`: events that start at once, whether this
+ * request generates or waits for another member's generation.
+ */
 export type ReadingOutcome =
   | { kind: 'ready'; summary: PaperSummaryResponse }
-  | { kind: 'wait'; summary: PaperSummaryResponse }
-  | { kind: 'generating'; events: AsyncIterable<ReadingEvent> };
+  | { kind: 'stream'; events: AsyncIterable<ReadingEvent> };
 
 /** Times in milliseconds; a property of the service so a test can shorten them. */
 export interface ReadingTiming {
@@ -51,6 +53,7 @@ const STILL_PREPARING =
   'The answer is still being prepared. Try again in a moment.';
 const GENERIC_FAILURE =
   'The answer could not be generated this time. Try again in a moment.';
+const CUT_SHORT_FAILURE = 'The answer stopped before the end. Try again.';
 const NO_POINTS =
   'The model gave no usable answer for this paper. Try again in a moment.';
 const NOT_SAVED =
@@ -101,12 +104,18 @@ export class ReadingService {
    * text/event-stream). Any other request, such as a link followed from
    * another site or the browser asking why a stream failed, only reads the
    * cache and never starts a model call.
+   *
+   * Everything up to the first claim attempt runs before any stream, so a
+   * missing paper or an unread one is still an ordinary JSON error. After it
+   * the outcome is a stream: a member who lost the claim waits inside it, and
+   * `signal` (the response closing) stops that waiting, never the generation.
    */
   async read(
     scope: WorkspaceScope,
     paperId: string,
     mode: AiMode,
     { generate }: { generate: boolean },
+    signal: AbortSignal,
   ): Promise<ReadingOutcome> {
     const promptVersion = READING_PROMPT_VERSION[mode];
     const key = { paperId, mode, promptVersion };
@@ -141,7 +150,7 @@ export class ReadingService {
               workspacePaperId: paperId,
               mode,
               promptVersion,
-              model: CHAT_MODEL,
+              model: this.ai.chatModel,
             },
             select: {
               status: true,
@@ -165,22 +174,67 @@ export class ReadingService {
       );
     }
 
-    let claimed = await this.claim(scope, key);
-    if (!claimed) {
-      const waited = await this.waitForOther(scope, key);
-      if (waited.summary) return { kind: 'wait', summary: waited.summary };
-      // The other request failed: one more try to take over
-      claimed = await this.claim(scope, key);
-      if (!claimed) throw new ServiceUnavailableException(STILL_PREPARING);
-    }
-
-    this.logger.log(
-      `reading ${mode} of paper ${paperId} generating (workspace ${scope.workspaceId})`,
-    );
+    const claimed = await this.claim(scope, key);
     const queue = new EventQueue<ReadingEvent>();
-    // Detached on purpose: it finishes and saves even if nobody reads the queue
-    void this.generate(scope, claimed, mode, paper, queue);
-    return { kind: 'generating', events: queue };
+    if (claimed) {
+      this.logger.log(
+        `reading ${mode} of paper ${paperId} generating (workspace ${scope.workspaceId})`,
+      );
+      // Detached on purpose: it finishes and saves even if nobody reads the queue
+      void this.generate(scope, claimed, mode, paper, queue);
+    } else {
+      void this.followOther(scope, key, paper, queue, signal);
+    }
+    return { kind: 'stream', events: queue };
+  }
+
+  /**
+   * Another request holds the row: wait for its answer inside the stream. A
+   * FAILED row is taken over once; anything else that does not end in an
+   * answer is told to the member as an event (the headers are already sent).
+   */
+  private async followOther(
+    scope: WorkspaceScope,
+    key: { paperId: string; mode: AiMode; promptVersion: string },
+    paper: { title: string; sections: ReaderSection[] },
+    queue: EventQueue<ReadingEvent>,
+    signal: AbortSignal,
+  ): Promise<void> {
+    try {
+      const waited = await this.waitForOther(scope, key, signal);
+      if (waited.aborted) {
+        queue.end();
+        return;
+      }
+      if (waited.summary) {
+        queue.push({ type: 'done', summary: waited.summary });
+        queue.end();
+        return;
+      }
+      if (!waited.failed) {
+        queue.push({ type: 'error', message: STILL_PREPARING });
+        queue.end();
+        return;
+      }
+      // The other request failed: one more try to take over
+      const claimed = await this.claim(scope, key);
+      if (!claimed) {
+        queue.push({ type: 'error', message: STILL_PREPARING });
+        queue.end();
+        return;
+      }
+      this.logger.log(
+        `reading ${key.mode} of paper ${key.paperId} taken over (workspace ${scope.workspaceId})`,
+      );
+      // Not stopped by `signal`: once started, a generation always finishes
+      await this.generate(scope, claimed, key.mode, paper, queue);
+    } catch (error) {
+      this.logger.warn(
+        `reading ${key.mode} wait failed for paper ${key.paperId}: ${errorText(error)}`,
+      );
+      queue.push({ type: 'error', message: GENERIC_FAILURE });
+      queue.end();
+    }
   }
 
   /**
@@ -204,7 +258,7 @@ export class ReadingService {
           ("id", "workspace_id", "workspace_paper_id", "mode",
            "prompt_version", "model", "status", "updated_at")
         VALUES (uuidv7(), ${workspaceId}::uuid, ${key.paperId}::uuid,
-          ${key.mode}, ${key.promptVersion}, ${CHAT_MODEL}, 'GENERATING', now())
+          ${key.mode}, ${key.promptVersion}, ${this.ai.chatModel}, 'GENERATING', now())
         ON CONFLICT ("workspace_paper_id", "mode", "prompt_version", "model")
         DO NOTHING
         RETURNING "id"`;
@@ -217,7 +271,7 @@ export class ReadingService {
           AND "workspace_paper_id" = ${key.paperId}::uuid
           AND "mode" = ${key.mode}
           AND "prompt_version" = ${key.promptVersion}
-          AND "model" = ${CHAT_MODEL}
+          AND "model" = ${this.ai.chatModel}
           AND ("status" = 'FAILED'
             OR ("status" = 'GENERATING'
               AND "updated_at" < now() - ${this.timing.staleSeconds}::double precision * interval '1 second'))
@@ -228,15 +282,22 @@ export class ReadingService {
 
   /**
    * Looks at the row every second until it is READY (its summary), FAILED
-   * (null: the caller may take over) or the wait runs out (503).
+   * (`failed`: the caller may take over), the wait runs out (neither), or
+   * `signal` aborts (`aborted`, checked before each look: nobody is reading).
    */
   private async waitForOther(
     scope: WorkspaceScope,
     key: { paperId: string; mode: AiMode; promptVersion: string },
-  ): Promise<{ summary: PaperSummaryResponse | null }> {
+    signal: AbortSignal,
+  ): Promise<{
+    summary: PaperSummaryResponse | null;
+    aborted?: boolean;
+    failed?: boolean;
+  }> {
     const deadline = Date.now() + this.timing.waitMs;
     while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, this.timing.pollMs));
+      await sleep(this.timing.pollMs, signal);
+      if (signal.aborted) return { summary: null, aborted: true };
       const row = await this.prisma.forWorkspace(
         scope.workspaceId,
         scope.userId,
@@ -246,7 +307,7 @@ export class ReadingService {
               workspacePaperId: key.paperId,
               mode: key.mode,
               promptVersion: key.promptVersion,
-              model: CHAT_MODEL,
+              model: this.ai.chatModel,
             },
             select: { status: true, blocks: true, updatedAt: true },
           }),
@@ -255,9 +316,9 @@ export class ReadingService {
       if (row.status === 'READY') {
         return { summary: toSummary(key.mode, row, true) };
       }
-      if (row.status === 'FAILED') return { summary: null };
+      if (row.status === 'FAILED') return { summary: null, failed: true };
     }
-    throw new ServiceUnavailableException(STILL_PREPARING);
+    return { summary: null };
   }
 
   /** Runs the model, streams points into the queue and saves the outcome. */
@@ -312,7 +373,7 @@ export class ReadingService {
             workspaceId: scope.workspaceId,
           },
           request,
-          { usable },
+          { usable, requireComplete: true },
         );
         for await (const chunk of stream) {
           for (const line of splitter.push(chunk)) take(line);
@@ -360,11 +421,15 @@ export class ReadingService {
         },
       });
     } catch (error) {
-      // A monthly quota refusal is an HttpException whose message may be shown
+      // A monthly quota refusal is an HttpException whose message may be
+      // shown, and so is an answer cut short; the rest stays generic
       const message =
         error instanceof HttpException && error.getStatus() === 429
           ? error.message
-          : GENERIC_FAILURE;
+          : error instanceof AiProviderError &&
+              error.message === ANSWER_CUT_SHORT
+            ? CUT_SHORT_FAILURE
+            : GENERIC_FAILURE;
       this.logger.warn(
         `reading ${mode} failed for summary ${summaryId}: ${errorText(error)}`,
       );
@@ -405,6 +470,20 @@ export class ReadingService {
       }),
     );
   }
+}
+
+/** Waits `ms`, or less when `signal` aborts. */
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
+  });
 }
 
 /**

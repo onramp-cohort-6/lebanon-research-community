@@ -9,8 +9,8 @@ import type { PaperSummaryResponse, ReadingPointEvent } from '@repo/contracts';
 import type { PrismaClient } from '@repo/db';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
-import { AI_PROVIDER, CHAT_MODEL } from '../src/ai/ai.constants';
-import { FakeAiProvider } from '../src/ai/fake.provider';
+import { AI_PROVIDER } from '../src/ai/ai.constants';
+import { FAKE_CUT_SHORT_MARKER, FakeAiProvider } from '../src/ai/fake.provider';
 import { READING_PROMPT_VERSION } from '../src/papers/reading/reading-prompts';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
@@ -21,6 +21,9 @@ import { ownerPrisma } from './owner-prisma';
 // junk line and one point citing a passage that is not in the paper, and
 // remembers each request it received.
 jest.setTimeout(30_000);
+
+// The fake provider's answers are cached under its own model name
+const CHAT_MODEL = 'fake';
 
 interface SseEvent {
   event: string;
@@ -288,6 +291,41 @@ describe('AI reading modes (e2e)', () => {
     await asJson('mona', path('A', ids['paper-a']!, 'POETRY')).expect(400);
     await asJson('mona', path('A', 'not-a-uuid', 'SUMMARY')).expect(400);
     expect(await rowOf(ids['paper-unread']!, 'SUMMARY')).toBeNull();
+  });
+
+  it('never saves a cut-short answer as READY, and the next open generates it', async () => {
+    const paperId = await paperIn('A', 'cut', {
+      marker: FAKE_CUT_SHORT_MARKER,
+    });
+    const events = await stream('mona', path('A', paperId, 'SUMMARY'));
+    expect(events.at(-1)!.event).toBe('error');
+    expect(events.map((e) => e.event)).not.toContain('done');
+    expect((events.at(-1)!.data as { message: string }).message).toBe(
+      'The answer stopped before the end. Try again.',
+    );
+    const row = await rowOf(paperId, 'SUMMARY');
+    expect(row?.status).toBe('FAILED');
+    expect(row?.blocks).toBeNull();
+    const runs = await prisma.aiRun.findMany({
+      where: {
+        workspaceId: ids.A!,
+        feature: 'PAPER_SUMMARY',
+        userId: ids.mona!,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 1,
+    });
+    expect(runs[0]?.status).toBe('ERROR');
+    expect(runs[0]?.outputTokens).toBeGreaterThan(0);
+
+    // The text no longer holds the marker: the next open generates and saves
+    await prisma.workspacePaper.update({
+      where: { id: paperId },
+      data: { readerText: sections('plain') },
+    });
+    const retried = await stream('mira', path('A', paperId, 'SUMMARY'));
+    expect(retried.at(-1)!.event).toBe('done');
+    expect((await rowOf(paperId, 'SUMMARY'))?.status).toBe('READY');
   });
 
   it('retries a FAILED row on the next open', async () => {

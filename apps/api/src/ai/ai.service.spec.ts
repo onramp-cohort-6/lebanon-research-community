@@ -40,6 +40,16 @@ function scopedPrisma(aiRun: { create: jest.Mock; count?: jest.Mock }) {
   };
 }
 
+async function* cutShortAnswer(): AsyncGenerator<ChatEvent> {
+  await Promise.resolve();
+  yield { type: 'text', text: 'Half an' };
+  yield {
+    type: 'done',
+    usage: { inputTokens: 40, outputTokens: 7 },
+    complete: false,
+  };
+}
+
 describe('AiService', () => {
   let create: jest.Mock;
   let prismaMock: Pick<
@@ -151,6 +161,47 @@ describe('AiService', () => {
     expect(
       (rows()[0] as { outputTokens: number }).outputTokens,
     ).toBeGreaterThan(0);
+  });
+
+  it('with requireComplete, throws on an unfinished answer and records ERROR with the real usage', async () => {
+    const ai = await serviceWith({
+      name: 'gemini',
+      embed: jest.fn(),
+      streamChat: () => cutShortAnswer(),
+    });
+    await expect(
+      collect(ai.streamChat(context, request, { requireComplete: true })),
+    ).rejects.toThrow('The answer stopped before the end.');
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        status: 'ERROR',
+        inputTokens: 40,
+        outputTokens: 7,
+      }),
+    ]);
+  });
+
+  it('without requireComplete, an unfinished answer is unchanged: OK', async () => {
+    const ai = await serviceWith({
+      name: 'gemini',
+      embed: jest.fn(),
+      streamChat: () => cutShortAnswer(),
+    });
+    expect(await collect(ai.streamChat(context, request))).toBe('Half an');
+    expect(rows()).toEqual([expect.objectContaining({ status: 'OK' })]);
+  });
+
+  it("caches answers under the fake provider's own model name", async () => {
+    expect((await serviceWith(new FakeAiProvider())).chatModel).toBe('fake');
+    expect(
+      (
+        await serviceWith({
+          name: 'gemini',
+          embed: jest.fn(),
+          streamChat: () => cutShortAnswer(),
+        })
+      ).chatModel,
+    ).toBe(CHAT_MODEL);
   });
 
   it('keeps OK when the caller can use the answer', async () => {
