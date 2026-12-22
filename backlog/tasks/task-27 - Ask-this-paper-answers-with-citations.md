@@ -1,10 +1,14 @@
 ---
 id: TASK-27
 title: 'Ask this paper: answers with citations'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:52:03Z'
-updated_date: '2026-12-07T12:53:39Z'
+updated_date: '2026-12-22T19:36:10Z'
+field_updated_at:
+  status: '2026-12-22T19:36:10.747Z'
+  assignee: '2026-12-22T19:36:10.747Z'
 labels:
   - ai
   - backend
@@ -15,6 +19,10 @@ dependencies:
 priority: high
 type: feature
 ordinal: 27000
+workflow_history:
+  - at: '2026-12-22T19:36:10Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
