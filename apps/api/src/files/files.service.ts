@@ -266,8 +266,10 @@ export class FilesService {
   }
 
   /**
-   * Deletes uploads never completed and avatars never used or replaced.
-   * Runs from the files queue every hour, in batches.
+   * Deletes uploads never completed, avatars nobody uses (never used or
+   * replaced) and paper PDFs no paper points at (never added to a library, or
+   * left behind when removing a draft could not delete the object). Runs
+   * from the files queue every hour, in batches.
    */
   async cleanupAbandoned(batchSize = 200): Promise<number> {
     const cutoff = new Date(Date.now() - ABANDONED_AFTER_MS);

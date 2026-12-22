@@ -1445,7 +1445,7 @@ Database rules (appended to the migration, see §10): `stored_file_purpose_check
 - **Object keys** are `<purpose>/<random uuid>.<ext>` (`avatars/…`, `post-attachments/…`, `paper-pdfs/…`). They never contain a user id or file name, so a leaked key reveals nothing and names cannot collide or escape a folder.
 - **The original name** is kept only for display and downloads, with path parts and control characters removed.
 - **Deleting** removes the object first, then the row. If the object delete fails the row stays, and the cleanup job retries.
-- **Cleanup** (BullMQ `files` queue, one job scheduler shared by every API instance, hourly): deletes `PENDING` rows older than 24 hours and `READY` avatars that no user points at after 24 hours (uploaded but never used, or replaced when the delete failed). Batches of 200.
+- **Cleanup** (BullMQ `files` queue, one job scheduler shared by every API instance, hourly): deletes `PENDING` rows older than 24 hours, `READY` avatars that no user points at after 24 hours (uploaded but never used, or replaced when the delete failed) and `READY` paper PDFs that no `workspace_paper` points at after 24 hours (uploaded but never added, or left when removing a draft could not delete the object). Batches of 200.
 - **Account deletion** cascades the rows; a retention job must delete their objects first (built with account deletion).
 
 ### Production setup (R2)
