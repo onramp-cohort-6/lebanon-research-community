@@ -53,6 +53,8 @@ const GENERIC_FAILURE =
   'The answer could not be generated this time. Try again in a moment.';
 const NO_POINTS =
   'The model gave no usable answer for this paper. Try again in a moment.';
+const NOT_SAVED =
+  'The answer could not be saved. Open this mode again to see it.';
 
 type SummaryRow = {
   status: string;
@@ -94,10 +96,17 @@ export class ReadingService {
     private readonly ai: AiService,
   ) {}
 
+  /**
+   * `generate` is true only for the reader's own stream (EventSource asks for
+   * text/event-stream). Any other request, such as a link followed from
+   * another site or the browser asking why a stream failed, only reads the
+   * cache and never starts a model call.
+   */
   async read(
     scope: WorkspaceScope,
     paperId: string,
     mode: AiMode,
+    { generate }: { generate: boolean },
   ): Promise<ReadingOutcome> {
     const promptVersion = READING_PROMPT_VERSION[mode];
     const key = { paperId, mode, promptVersion };
@@ -134,7 +143,12 @@ export class ReadingService {
               promptVersion,
               model: CHAT_MODEL,
             },
-            select: { status: true, blocks: true, updatedAt: true },
+            select: {
+              status: true,
+              blocks: true,
+              updatedAt: true,
+              failureReason: true,
+            },
           }),
         };
       },
@@ -142,6 +156,13 @@ export class ReadingService {
 
     if (cached?.status === 'READY') {
       return { kind: 'ready', summary: toSummary(mode, cached, true) };
+    }
+    if (!generate) {
+      throw new ServiceUnavailableException(
+        cached?.status === 'GENERATING'
+          ? STILL_PREPARING
+          : (cached?.failureReason ?? GENERIC_FAILURE),
+      );
     }
 
     let claimed = await this.claim(scope, key);
@@ -167,6 +188,10 @@ export class ReadingService {
    * the workspace itself, and row-level security checks it again). A new row
    * is inserted; an existing one is taken over only when it FAILED or its run
    * crashed (GENERATING and not touched for a while). Null: someone else has it.
+   *
+   * The returned id is the claim: a takeover gives the row a new id (nothing
+   * points at it), so a run that was only slow, not dead, finds no row when it
+   * wakes up and cannot touch, save or fail its successor's claim.
    */
   private async claim(
     scope: WorkspaceScope,
@@ -186,7 +211,8 @@ export class ReadingService {
       if (inserted[0]) return inserted[0].id;
       const taken = await tx.$queryRaw<{ id: string }[]>`
         UPDATE "public"."paper_summary"
-        SET "status" = 'GENERATING', "failure_reason" = NULL, "updated_at" = now()
+        SET "id" = uuidv7(), "status" = 'GENERATING', "failure_reason" = NULL,
+          "updated_at" = now()
         WHERE "workspace_id" = ${workspaceId}::uuid
           AND "workspace_paper_id" = ${key.paperId}::uuid
           AND "mode" = ${key.mode}
@@ -251,7 +277,6 @@ export class ReadingService {
     }, this.timing.touchMs);
     try {
       const paragraphs = paragraphIndex(paper.sections);
-      const splitter = new LineSplitter();
       const points: { heading: string; point: ReadingPointEvent['point'] }[] =
         [];
       const take = (line: string) => {
@@ -262,19 +287,38 @@ export class ReadingService {
         queue.push({ type: 'point', ...checked });
       };
 
-      const stream = this.ai.streamChat(
-        {
-          feature: 'PAPER_SUMMARY',
-          promptVersion: READING_PROMPT_VERSION[mode],
-          userId: scope.userId,
-          workspaceId: scope.workspaceId,
-        },
-        buildReadingPrompt(mode, paper),
-      );
-      for await (const chunk of stream) {
-        for (const line of splitter.push(chunk)) take(line);
+      // Whether a whole answer holds a point; one that does not is metered
+      // as a failed call (AiService) and asked for once more
+      const usable = (answer: string) => {
+        const lines = new LineSplitter();
+        return [...lines.push(answer), ...lines.flush()].some((line) => {
+          const raw = parseLine(line);
+          return Boolean(raw && toPoint(raw, paragraphs, mode));
+        });
+      };
+      const request = buildReadingPrompt(mode, paper);
+      for (let attempt = 1; attempt <= 2 && points.length === 0; attempt++) {
+        if (attempt > 1) {
+          this.logger.warn(
+            `reading ${mode} for summary ${summaryId}: no usable point, asking once more`,
+          );
+        }
+        const splitter = new LineSplitter();
+        const stream = this.ai.streamChat(
+          {
+            feature: 'PAPER_SUMMARY',
+            promptVersion: READING_PROMPT_VERSION[mode],
+            userId: scope.userId,
+            workspaceId: scope.workspaceId,
+          },
+          request,
+          { usable },
+        );
+        for await (const chunk of stream) {
+          for (const line of splitter.push(chunk)) take(line);
+        }
+        for (const line of splitter.flush()) take(line);
       }
-      for (const line of splitter.flush()) take(line);
 
       if (points.length === 0) {
         await this.fail(scope, summaryId, NO_POINTS, queue);
@@ -295,7 +339,13 @@ export class ReadingService {
           }),
       );
       if (saved.count === 0) {
-        this.logger.warn(`summary ${summaryId} was taken over before it saved`);
+        // Taken over by another run, or the paper was removed meanwhile: the
+        // answer is in no cache, so it must not look finished
+        this.logger.warn(
+          `summary ${summaryId} is gone; the answer was not saved`,
+        );
+        queue.push({ type: 'error', message: NOT_SAVED });
+        return;
       }
       this.logger.log(
         `reading ${mode} saved for summary ${summaryId}: ${points.length} points`,

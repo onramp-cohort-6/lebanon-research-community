@@ -4,6 +4,7 @@ import {
   MAX_PAPER_CHARS,
   READING_HEADINGS,
   READING_PROMPT_VERSION,
+  READING_MAX_OUTPUT_TOKENS,
   buildReadingPrompt,
 } from './reading-prompts';
 
@@ -63,6 +64,17 @@ describe('buildReadingPrompt', () => {
     expect(buildReadingPrompt('SUMMARY', paper).system).toContain(
       'Every point must cite at least one paragraph id.',
     );
+  });
+
+  it('tells the model to say what the paper does not report, and caps the answer', () => {
+    for (const mode of Object.keys(READING_HEADINGS) as AiMode[]) {
+      const request = buildReadingPrompt(mode, paper);
+      expect(request.system).toContain(
+        'write one point under it that says the paper does not report it',
+      );
+      expect(request.system).toContain('Never guess');
+      expect(request.maxOutputTokens).toBe(READING_MAX_OUTPUT_TOKENS);
+    }
   });
 
   it('has a version for every mode', () => {

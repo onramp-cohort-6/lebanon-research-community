@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -63,7 +64,9 @@ export class PapersController {
   /**
    * One of the four reading modes (task-22), streamed as Server-Sent Events:
    * `point` per point, then `done`; a cached answer is a single `done`. Any
-   * member may open it: a first open generates it for the club.
+   * member may open it: a first open generates it for the club. Only a request
+   * that asks for `text/event-stream` (the reader's EventSource) may start a
+   * model call; any other only reads the cache (ReadingService.read).
    */
   @Get(':paperId/ai/:mode')
   @RateLimit(AI_RATE_LIMIT) // a first open calls the model
@@ -71,10 +74,14 @@ export class PapersController {
     @CurrentWorkspace() scope: WorkspaceScope,
     @Param('paperId', ParseUUIDPipe) paperId: string,
     @Param('mode', new ZodValidationPipe(aiModeSchema)) mode: AiMode,
+    @Headers('accept') accept: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
-    // Every check (paper, indexing, quota claim) runs before a header is written
-    const outcome = await this.reading.read(scope, paperId, mode);
+    // The paper and indexing checks run before a header is written; the
+    // monthly quota is checked with the model call, so a refusal is an SSE error
+    const outcome = await this.reading.read(scope, paperId, mode, {
+      generate: accept?.includes('text/event-stream') ?? false,
+    });
     await writeReadingStream(res, outcome);
   }
 

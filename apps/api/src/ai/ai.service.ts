@@ -82,10 +82,16 @@ export class AiService {
     }
   }
 
-  /** Streams an answer piece by piece; the ai_run row is written at the end. */
+  /**
+   * Streams an answer piece by piece; the ai_run row is written at the end.
+   * `usable`, when given, judges the whole answer: one the caller cannot use
+   * is recorded as ERROR (its tokens still billed), so it does not count
+   * against the club's quota as a successful call.
+   */
   async *streamChat(
     context: AiCallContext,
     request: ChatRequest,
+    options: { usable?: (answer: string) => boolean } = {},
   ): AsyncGenerator<string> {
     requireActingUser(context);
     await this.checkMonthlyLimit(context);
@@ -109,6 +115,10 @@ export class AiService {
       if (status === 'OK' && !usage) {
         // The caller stopped reading (the browser closed the stream)
         this.logger.log(`${context.feature}: answer stopped before the end`);
+      }
+      if (status === 'OK' && usage && options.usable?.(written) === false) {
+        this.logger.warn(`${context.feature}: the answer was not usable`);
+        status = 'ERROR';
       }
       // No usage from the provider: a request refused before any text is not
       // billed; once text has streamed (or the reader left early), estimate

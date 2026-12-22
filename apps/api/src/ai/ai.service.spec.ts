@@ -133,6 +133,32 @@ describe('AiService', () => {
     ]);
   });
 
+  it('records an answer the caller cannot use as ERROR, its tokens still counted', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    const seen: string[] = [];
+    const answer = await collect(
+      ai.streamChat(context, request, {
+        usable: (text) => {
+          seen.push(text);
+          return false;
+        },
+      }),
+    );
+
+    expect(seen).toEqual([answer]); // judged once, on the whole answer
+    expect(rows()).toEqual([expect.objectContaining({ status: 'ERROR' })]);
+    // Billed all the same: the provider wrote the answer
+    expect(
+      (rows()[0] as { outputTokens: number }).outputTokens,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps OK when the caller can use the answer', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    await collect(ai.streamChat(context, request, { usable: () => true }));
+    expect(rows()).toEqual([expect.objectContaining({ status: 'OK' })]);
+  });
+
   it('never stores the prompt or the answer in ai_run', async () => {
     const ai = await serviceWith(new FakeAiProvider());
     const answer = await collect(ai.streamChat(context, request));

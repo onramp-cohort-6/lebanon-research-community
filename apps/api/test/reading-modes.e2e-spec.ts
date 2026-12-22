@@ -9,14 +9,15 @@ import type { PaperSummaryResponse, ReadingPointEvent } from '@repo/contracts';
 import type { PrismaClient } from '@repo/db';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
-import { CHAT_MODEL } from '../src/ai/ai.constants';
+import { AI_PROVIDER, CHAT_MODEL } from '../src/ai/ai.constants';
 import { FakeAiProvider } from '../src/ai/fake.provider';
+import { READING_PROMPT_VERSION } from '../src/papers/reading/reading-prompts';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { ownerPrisma } from './owner-prisma';
 
 // The four reading modes through the real API and Postgres (task-22). The AI
-// is the fake provider (no GEMINI_API_KEY): it answers with valid points, one
+// is the fake provider, whatever GEMINI_API_KEY says: it answers with valid points, one
 // junk line and one point citing a passage that is not in the paper, and
 // remembers each request it received.
 jest.setTimeout(30_000);
@@ -126,6 +127,7 @@ describe('AI reading modes (e2e)', () => {
     request(app.getHttpServer())
       .get(url)
       .set('Cookie', cookies[who]!)
+      .set('Accept', 'text/event-stream') // as EventSource asks
       .buffer(true)
       .parse((res, done) => {
         let data = '';
@@ -148,9 +150,13 @@ describe('AI reading modes (e2e)', () => {
     FakeAiProvider.chatRequests.filter((r) => r.system.includes('<paper>'));
 
   beforeAll(async () => {
+    // Never Gemini, even with a key in the environment: no test calls a model
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(AI_PROVIDER)
+      .useValue(new FakeAiProvider())
+      .compile();
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
@@ -214,8 +220,11 @@ describe('AI reading modes (e2e)', () => {
   });
 
   it('serves the second open from the cache: one done, no model call (AC 2)', async () => {
+    // Its own paper, so it does not depend on the test before it
+    const paperId = await paperIn('A', 'cache');
+    await stream('mona', path('A', paperId, 'SUMMARY'));
     const before = readingCalls().length;
-    const events = await stream('mira', path('A', ids['paper-a']!, 'SUMMARY'));
+    const events = await stream('mira', path('A', paperId, 'SUMMARY'));
     expect(events.map((e) => e.event)).toEqual(['done']);
     expect((events[0]!.data as PaperSummaryResponse).cached).toBe(true);
     expect(readingCalls().length).toBe(before);
@@ -287,7 +296,7 @@ describe('AI reading modes (e2e)', () => {
         workspaceId: ids.A!,
         workspacePaperId: ids['paper-a']!,
         mode: 'TECHNICAL',
-        promptVersion: 'v1',
+        promptVersion: READING_PROMPT_VERSION.TECHNICAL,
         model: CHAT_MODEL,
         status: 'FAILED',
         failureReason: 'The model was down.',
@@ -312,7 +321,7 @@ describe('AI reading modes (e2e)', () => {
         workspaceId: ids.A!,
         workspacePaperId: paperId,
         mode: 'SUMMARY',
-        promptVersion: 'v1',
+        promptVersion: READING_PROMPT_VERSION.SUMMARY,
         model: CHAT_MODEL,
         status: 'GENERATING',
       },
@@ -323,10 +332,67 @@ describe('AI reading modes (e2e)', () => {
     expect(events.at(-1)!.event).toBe('done');
     expect(events.length).toBeGreaterThan(1); // this request generated
     expect(readingCalls().length - before).toBe(1);
-    const row = await prisma.paperSummary.findUnique({
-      where: { id: stale.id },
+    const rows = await prisma.paperSummary.findMany({
+      where: { workspacePaperId: paperId, mode: 'SUMMARY' },
     });
-    expect(row?.status).toBe('READY'); // the same row, taken over
+    expect(rows).toHaveLength(1); // the same row, taken over
+    expect(rows[0]!.status).toBe('READY');
+    // under a new id: the crashed run, if it wakes up, can write nothing
+    expect(rows[0]!.id).not.toBe(stale.id);
+    const late = await prisma.paperSummary.updateMany({
+      where: { id: stale.id, status: 'GENERATING' },
+      data: { status: 'FAILED' },
+    });
+    expect(late.count).toBe(0);
+  });
+
+  it('never generates for a request that is not the reader stream', async () => {
+    // A link followed from another site, or the browser asking why a stream
+    // failed: it asks for HTML or JSON, never text/event-stream
+    const paperId = await paperIn('A', 'peek');
+    const before = readingCalls().length;
+    for (const accept of ['text/html', 'application/json', undefined]) {
+      const req = request(app.getHttpServer())
+        .get(path('A', paperId, 'SUMMARY'))
+        .set('Cookie', cookies.mona!);
+      const res = await (accept ? req.set('Accept', accept) : req).expect(503);
+      expect((res.body as { message: string }).message).toBe(
+        'The answer could not be generated this time. Try again in a moment.',
+      );
+    }
+    expect(readingCalls().length).toBe(before);
+    expect(await rowOf(paperId, 'SUMMARY')).toBeNull();
+
+    // A failed run's reason is what such a request reads
+    await prisma.paperSummary.create({
+      data: {
+        workspaceId: ids.A!,
+        workspacePaperId: paperId,
+        mode: 'GAPS',
+        promptVersion: READING_PROMPT_VERSION.GAPS,
+        model: CHAT_MODEL,
+        status: 'FAILED',
+        failureReason: 'This workspace used its AI calls.',
+      },
+    });
+    const failed = await request(app.getHttpServer())
+      .get(path('A', paperId, 'GAPS'))
+      .set('Cookie', cookies.mona!)
+      .set('Accept', 'application/json')
+      .expect(503);
+    expect((failed.body as { message: string }).message).toBe(
+      'This workspace used its AI calls.',
+    );
+    expect(readingCalls().length).toBe(before);
+
+    // Once the reader made the answer, any request reads it from the cache
+    await stream('mona', path('A', paperId, 'SUMMARY'));
+    const cached = await request(app.getHttpServer())
+      .get(path('A', paperId, 'SUMMARY'))
+      .set('Cookie', cookies.mira!)
+      .set('Accept', 'application/json')
+      .expect(200);
+    expect(parseSse(cached.text).map((e) => e.event)).toEqual(['done']);
   });
 
   it('still saves the answer when the browser closes the stream early', async () => {
@@ -343,7 +409,7 @@ describe('AI reading modes (e2e)', () => {
         {
           port,
           path: path('A', paperId, mode),
-          headers: { Cookie: cookies.mona! },
+          headers: { Cookie: cookies.mona!, Accept: 'text/event-stream' },
         },
         (res) => {
           res.setEncoding('utf8');

@@ -47,17 +47,17 @@ Indexes: `(workspaceId, createdAt)` for the monthly meter, `(userId, createdAt)`
 
 **`PaperSummary`** (task-22, built) — one AI reading mode of one club's paper. The row is the cache and the lock.
 
-| Column                   | Type                                 | Notes                                                                                                                       |
-| :----------------------- | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| `id`                     | uuid PK (UUIDv7)                     |                                                                                                                             |
-| `workspaceId`            | uuid                                 | Tenant column; part of the composite FK below                                                                               |
-| `workspacePaperId`       | uuid                                 | Composite FK `(workspace_id, workspace_paper_id)` → `workspace_paper(workspace_id, id)`, Cascade                            |
-| `mode`                   | text + `CHECK`                       | `SUMMARY`, `PLAIN_ENGLISH`, `TECHNICAL`, `GAPS`                                                                             |
-| `promptVersion`, `model` | text                                 | Both are part of the key: a new prompt or model is a new answer (schema-review §9)                                          |
-| `status`                 | text + `CHECK`, default `GENERATING` | `GENERATING`, `READY`, `FAILED`; a `READY` row has `blocks` (`paper_summary_ready_blocks_check`)                            |
-| `blocks`                 | jsonb, null until `READY`            | The contract's `blocks`: headings with points, each point with its checked citations                                        |
-| `failureReason`          | text, null                           | A short message for a person, set when `FAILED`                                                                             |
-| `createdAt`, `updatedAt` | timestamptz                          | `updatedAt` is touched every 15 s while generating: a `GENERATING` row untouched for 2 minutes is a crashed run, taken over |
+| Column                   | Type                                 | Notes                                                                                                                                                                                                        |
+| :----------------------- | :----------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | uuid PK (UUIDv7)                     |                                                                                                                                                                                                              |
+| `workspaceId`            | uuid                                 | Tenant column; part of the composite FK below                                                                                                                                                                |
+| `workspacePaperId`       | uuid                                 | Composite FK `(workspace_id, workspace_paper_id)` → `workspace_paper(workspace_id, id)`, Cascade                                                                                                             |
+| `mode`                   | text + `CHECK`                       | `SUMMARY`, `PLAIN_ENGLISH`, `TECHNICAL`, `GAPS`                                                                                                                                                              |
+| `promptVersion`, `model` | text                                 | Both are part of the key: a new prompt or model is a new answer (schema-review §9)                                                                                                                           |
+| `status`                 | text + `CHECK`, default `GENERATING` | `GENERATING`, `READY`, `FAILED`; a `READY` row has `blocks` (`paper_summary_ready_blocks_check`)                                                                                                             |
+| `blocks`                 | jsonb, null until `READY`            | The contract's `blocks`: headings with points, each point with its checked citations                                                                                                                         |
+| `failureReason`          | text, null                           | A short message for a person, set when `FAILED`                                                                                                                                                              |
+| `createdAt`, `updatedAt` | timestamptz                          | `updatedAt` is touched every 15 s while generating: a `GENERATING` row untouched for 2 minutes is a crashed run, taken over under a new `id` (the id is the claim, so a slow earlier run cannot write to it) |
 
 Key: `UNIQUE(workspacePaperId, mode, promptVersion, model)` (`paper_summary_cache_key`). Index `(workspaceId)`. Forced RLS with the plain tenant policy `paper_summary_member`. One request claims the row (`INSERT ... ON CONFLICT DO NOTHING`, or a conditional `UPDATE` of a `FAILED` or stale row); the others wait for it, so a paper is read by the model once per mode.
 

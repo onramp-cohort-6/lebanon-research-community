@@ -127,7 +127,10 @@ export class GeminiAiProvider implements AiProvider {
           role: m.role,
           parts: [{ text: m.text }],
         })),
-        config: { systemInstruction: request.system },
+        config: {
+          systemInstruction: request.system,
+          maxOutputTokens: request.maxOutputTokens,
+        },
       }),
     );
 

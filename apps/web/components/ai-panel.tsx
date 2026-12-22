@@ -310,8 +310,8 @@ export function AiPanel({
           AI reading help
         </h2>
         <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-gray-600">
-          Uses only this paper, inside {paper.workspace.name}. Nothing leaves
-          this workspace.
+          Uses only this paper, inside {paper.workspace.name}. The AI provider
+          reads the paper&apos;s text to write the answers.
         </p>
       </header>
 

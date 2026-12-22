@@ -22,6 +22,10 @@ const sections: ReaderSection[] = [
   },
 ];
 
+// The reader's own stream may generate; any other request only reads the cache
+const GENERATE = { generate: true };
+const PEEK = { generate: false };
+
 const line = (heading: string, text: string, cite: string[]) =>
   `${JSON.stringify({ heading, text, cite })}\n`;
 
@@ -29,7 +33,12 @@ type UpdateCall = [
   { data: { status?: string; updatedAt?: Date; blocks?: unknown[] } },
 ];
 
-type Row = { status: string; blocks: unknown; updatedAt: Date } | null;
+type Row = {
+  status: string;
+  blocks: unknown;
+  updatedAt: Date;
+  failureReason?: string | null;
+} | null;
 
 function setup(
   options: {
@@ -102,9 +111,9 @@ const savedWith = (tx: ReturnType<typeof setup>['tx'], status: string) =>
 describe('ReadingService.read', () => {
   it('404 for a paper the club does not have', async () => {
     const { service } = setup({ paper: null });
-    await expect(service.read(scope, 'p1', 'SUMMARY')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.read(scope, 'p1', 'SUMMARY', GENERATE),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('409 until the paper is indexed and has text', async () => {
@@ -119,15 +128,15 @@ describe('ReadingService.read', () => {
       { title: 'x', indexStatus: 'INDEXED', readerText: null, paper: null },
     ]) {
       const { service } = setup({ paper });
-      await expect(service.read(scope, 'p1', 'SUMMARY')).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(
+        service.read(scope, 'p1', 'SUMMARY', GENERATE),
+      ).rejects.toBeInstanceOf(ConflictException);
     }
   });
 
   it('serves a READY row from the cache without calling the model', async () => {
     const { service, streamChat } = setup({ cache: [readyRow] });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     expect(out).toMatchObject({
       kind: 'ready',
       summary: { mode: 'SUMMARY', cached: true },
@@ -137,7 +146,7 @@ describe('ReadingService.read', () => {
 
   it('claims, streams points and saves READY', async () => {
     const { service, tx, streamChat } = setup();
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     if (out.kind !== 'generating') throw new Error(out.kind);
     const events = await collect(out.events);
     expect(events.map((e) => e.type)).toEqual(['point', 'done']);
@@ -163,7 +172,7 @@ describe('ReadingService.read', () => {
         paper: null,
       },
     });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     if (out.kind === 'generating') await collect(out.events);
     expect(streamChat.mock.calls[0]![1].messages[0]!.text).toContain(
       'Title: My draft',
@@ -180,7 +189,7 @@ describe('ReadingService.read', () => {
         readyRow,
       ],
     });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     expect(out).toMatchObject({ kind: 'wait', summary: { cached: true } });
     expect(streamChat).not.toHaveBeenCalled();
   });
@@ -191,9 +200,9 @@ describe('ReadingService.read', () => {
       cache: [{ status: 'GENERATING', blocks: null, updatedAt: new Date() }],
     });
     service.timing.waitMs = 50; // it only has to run out
-    await expect(service.read(scope, 'p1', 'SUMMARY')).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
+    await expect(
+      service.read(scope, 'p1', 'SUMMARY', GENERATE),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('takes over after the other request FAILED', async () => {
@@ -203,7 +212,7 @@ describe('ReadingService.read', () => {
       claims: [null, 'sum-2'],
       cache: [{ ...failed, status: 'GENERATING' }, failed],
     });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     expect(out.kind).toBe('generating');
     if (out.kind === 'generating') await collect(out.events);
     expect(streamChat).toHaveBeenCalledTimes(1);
@@ -215,9 +224,9 @@ describe('ReadingService.read', () => {
       claims: [null],
       cache: [{ ...failed, status: 'GENERATING' }, failed],
     });
-    await expect(service.read(scope, 'p1', 'SUMMARY')).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
+    await expect(
+      service.read(scope, 'p1', 'SUMMARY', GENERATE),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('tries to insert, then to take over a FAILED or stale row', async () => {
@@ -230,7 +239,7 @@ describe('ReadingService.read', () => {
     tx.$queryRaw
       .mockImplementationOnce(() => Promise.resolve([]))
       .mockImplementationOnce(() => Promise.resolve([{ id: 'sum-1' }]));
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     expect(out.kind).toBe('generating');
     expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
     const sql = tx.$queryRaw.mock.calls
@@ -249,7 +258,7 @@ describe('ReadingService.read', () => {
         throw new Error('provider down');
       },
     });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     if (out.kind !== 'generating') throw new Error(out.kind);
     const events = await collect(out.events);
     expect(events.map((e) => e.type)).toEqual(['point', 'error']);
@@ -265,7 +274,7 @@ describe('ReadingService.read', () => {
         );
       },
     });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     if (out.kind !== 'generating') throw new Error(out.kind);
     expect(await collect(out.events)).toEqual([
       { type: 'error', message: 'This workspace used its AI calls.' },
@@ -282,11 +291,108 @@ describe('ReadingService.read', () => {
         yield 'junk\n';
       },
     });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     if (out.kind !== 'generating') throw new Error(out.kind);
     const events = await collect(out.events);
     expect(events.map((e) => e.type)).toEqual(['error']);
     expect(savedWith(tx, 'FAILED')).toBe(true);
+  });
+
+  it('asks once more when an answer has no usable point, and judges each answer', async () => {
+    let calls = 0;
+    const { service, tx, streamChat } = setup({
+      answer: async function* () {
+        await Promise.resolve();
+        calls++;
+        yield calls === 1 ? 'junk\n' : line('Problem', 'It is slow.', ['s1p1']);
+      },
+    });
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
+    if (out.kind !== 'generating') throw new Error(out.kind);
+    const events = await collect(out.events);
+    expect(events.map((e) => e.type)).toEqual(['point', 'done']);
+    expect(streamChat).toHaveBeenCalledTimes(2);
+    expect(savedWith(tx, 'READY')).toBe(true);
+    // AiService gets the judge, so the unusable first call is not metered OK
+    const usable = (
+      streamChat.mock.calls[0] as unknown as [
+        unknown,
+        unknown,
+        { usable: (answer: string) => boolean },
+      ]
+    )[2].usable;
+    expect(usable('junk\n')).toBe(false);
+    expect(usable(line('Problem', 'No citation.', []))).toBe(false);
+    expect(usable(line('Problem', 'It is slow.', ['s1p1']))).toBe(true);
+  });
+
+  it('makes one model call when the first answer is usable', async () => {
+    const { service, streamChat } = setup();
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
+    if (out.kind === 'generating') await collect(out.events);
+    expect(streamChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends an error, not done, when the answer could not be saved', async () => {
+    const { service, tx } = setup();
+    // The row is gone: taken over by another run, or the paper was removed
+    tx.paperSummary.updateMany.mockResolvedValue({ count: 0 });
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
+    if (out.kind !== 'generating') throw new Error(out.kind);
+    const events = await collect(out.events);
+    expect(events.map((e) => e.type)).toEqual(['point', 'error']);
+    expect(events.at(-1)).toEqual({
+      type: 'error',
+      message: 'The answer could not be saved. Open this mode again to see it.',
+    });
+  });
+
+  it('gives a new id on takeover, so a slow earlier run cannot write to the row', async () => {
+    const { service, tx } = setup({ claims: [null, 'sum-2'] });
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
+    if (out.kind === 'generating') await collect(out.events);
+    const takeover = (
+      tx.$queryRaw.mock.calls as unknown as [string[]][]
+    )[1]![0].join('');
+    expect(takeover).toContain('SET "id" = uuidv7()');
+    // Every later write names the new claim
+    for (const [args] of tx.paperSummary.updateMany.mock.calls as unknown as [
+      { where: { id: string } },
+    ][]) {
+      expect(args.where.id).toBe('sum-2');
+    }
+  });
+
+  it('only reads the cache for a request that is not the reader stream', async () => {
+    for (const [row, message] of [
+      [
+        null,
+        'The answer could not be generated this time. Try again in a moment.',
+      ],
+      [
+        {
+          ...readyRow,
+          status: 'FAILED',
+          blocks: null,
+          failureReason: 'This workspace used its AI calls.',
+        },
+        'This workspace used its AI calls.',
+      ],
+      [
+        { ...readyRow, status: 'GENERATING', blocks: null },
+        'The answer is still being prepared. Try again in a moment.',
+      ],
+    ] as [Row, string][]) {
+      const { service, tx, streamChat } = setup({ cache: [row] });
+      const failed = service.read(scope, 'p1', 'SUMMARY', PEEK);
+      await expect(failed).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(failed).rejects.toThrow(message);
+      expect(tx.$queryRaw).not.toHaveBeenCalled(); // never claims
+      expect(streamChat).not.toHaveBeenCalled();
+    }
+    const { service } = setup({ cache: [readyRow] });
+    const out = await service.read(scope, 'p1', 'SUMMARY', PEEK);
+    expect(out.kind).toBe('ready');
   });
 
   it('still saves when nobody reads the events', async () => {
@@ -300,7 +406,7 @@ describe('ReadingService.read', () => {
         yield line('Method', 'Two.', ['s1p1']);
       },
     });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     expect(out.kind).toBe('generating'); // and the caller walks away
     finish();
     for (let i = 0; i < 50 && !savedWith(tx, 'READY'); i++) {
@@ -320,7 +426,7 @@ describe('ReadingService.read', () => {
         yield line('Problem', 'One.', ['s1p1']);
       },
     });
-    const out = await service.read(scope, 'p1', 'SUMMARY');
+    const out = await service.read(scope, 'p1', 'SUMMARY', GENERATE);
     if (out.kind === 'generating') await collect(out.events);
     const touched = tx.paperSummary.updateMany.mock.calls.filter(
       (c) => c[0].data.updatedAt,

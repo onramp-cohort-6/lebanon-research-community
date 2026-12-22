@@ -13,6 +13,8 @@ export interface ChatMessage {
 export interface ChatRequest {
   system: string;
   messages: ChatMessage[];
+  /** The most tokens the answer may use; the provider stops there. */
+  maxOutputTokens?: number;
 }
 
 /** Token counts the provider reports; estimated when it reports none. */

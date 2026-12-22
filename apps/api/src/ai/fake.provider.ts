@@ -39,9 +39,13 @@ export class FakeAiProvider implements AiProvider {
       FakeAiProvider.chatRequests.shift();
     }
     const last = request.messages.at(-1)?.text ?? '';
-    const answer = request.system.includes(READING_OUTPUT_MARKER)
+    const full = request.system.includes(READING_OUTPUT_MARKER)
       ? fakeReadingAnswer(request.system, last)
       : `Fake answer to: ${last.slice(0, 80)}`;
+    // Stops at the cap, as a real model does (about 4 characters a token)
+    const answer = request.maxOutputTokens
+      ? full.slice(0, request.maxOutputTokens * 4)
+      : full;
     for (const piece of answer.match(/[\s\S]{1,16}/g) ?? []) {
       yield { type: 'text', text: piece };
       await Promise.resolve();
