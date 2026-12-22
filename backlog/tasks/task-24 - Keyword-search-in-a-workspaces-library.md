@@ -1,10 +1,11 @@
 ---
 id: TASK-24
 title: Keyword search in a workspace's library
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T11:51:59Z'
-updated_date: '2026-12-07T13:19:40Z'
+updated_date: '2026-12-22T17:39:16Z'
 labels:
   - backend
   - frontend
