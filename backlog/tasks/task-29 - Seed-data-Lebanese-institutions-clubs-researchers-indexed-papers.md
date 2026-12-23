@@ -1,11 +1,11 @@
 ---
 id: TASK-29
 title: 'Seed data: Lebanese institutions, clubs, researchers, indexed papers'
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:52:06Z'
-updated_date: '2026-12-23T14:04:20Z'
+updated_date: '2026-12-23T14:11:39Z'
 labels:
   - infra
   - backend
@@ -37,7 +37,7 @@ Guide (DevOps): a seeding script that works from a clean database with realistic
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
