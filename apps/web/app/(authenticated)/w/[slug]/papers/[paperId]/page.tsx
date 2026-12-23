@@ -17,13 +17,20 @@ import { AiPanel } from '@/components/ai-panel';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 const HIGHLIGHT_MS = 2400;
+// The one paragraph of a paper indexed from its abstract only. The reader
+// shows it as the abstract card, not as a section.
+const ABSTRACT_PARAGRAPH_ID = 's0p0';
 
 export default function PaperReaderPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; paperId: string }>;
+  searchParams: Promise<{ p?: string }>;
 }) {
   const { slug, paperId } = use(params);
+  // A library search result opens the paper at its passage (?p=s2p3)
+  const { p: openAt } = use(searchParams);
   const { workspace, notFound } = useWorkspaceBySlug(slug);
   const { reader, error, isLoading } = usePaperText(workspace?.id, paperId);
   const reindex = useReindexPaper(workspace?.id, paperId);
@@ -38,18 +45,28 @@ export default function PaperReaderPage({
     [],
   );
 
-  // Clicking a citation scrolls the passage into view and highlights it
-  const showCitation = useCallback((c: Citation) => {
+  // Scrolls a passage into view and highlights it: a clicked citation, or the
+  // passage a search result points at
+  const showPassage = useCallback((paragraphId: string) => {
     setMobileView('paper');
     requestAnimationFrame(() => {
       document
-        .getElementById(`para-${c.paragraphId}`)
+        .getElementById(`para-${paragraphId}`)
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-    setHighlighted(c.paragraphId);
+    setHighlighted(paragraphId);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setHighlighted(null), HIGHLIGHT_MS);
   }, []);
+  const showCitation = useCallback(
+    (c: Citation) => showPassage(c.paragraphId),
+    [showPassage],
+  );
+
+  const loaded = !!reader && !!workspace;
+  useEffect(() => {
+    if (loaded && openAt) showPassage(openAt);
+  }, [loaded, openAt, showPassage]);
 
   if (notFound) {
     return (
@@ -71,6 +88,7 @@ export default function PaperReaderPage({
   }
 
   const { paper } = reader;
+  const abstractOnly = paper.index.source === 'ABSTRACT';
   const sourceUrl = paper.arxivId
     ? `https://arxiv.org/abs/${paper.arxivId}`
     : paper.doi
@@ -164,7 +182,15 @@ export default function PaperReaderPage({
           className={cn('min-w-0', mobileView !== 'paper' && 'hidden lg:block')}
         >
           {reader.abstract && (
-            <section className="mb-5 rounded-3xl bg-card p-4 ring-1 ring-border md:p-5">
+            <section
+              id={abstractOnly ? `para-${ABSTRACT_PARAGRAPH_ID}` : undefined}
+              className={cn(
+                'mb-5 scroll-mt-24 rounded-3xl bg-card p-4 ring-1 ring-border transition-colors duration-500 md:p-5',
+                abstractOnly &&
+                  highlighted === ABSTRACT_PARAGRAPH_ID &&
+                  'bg-cedar-50 ring-cedar-700',
+              )}
+            >
               <p className="eyebrow mb-2">Abstract</p>
               <p className="font-display text-[17px] leading-[1.7] text-gray-800">
                 {reader.abstract}
