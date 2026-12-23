@@ -19,6 +19,9 @@ import {
   type AskPaperRequest,
   type PaperChatListResponse,
   type PaperChatResponse,
+  librarySearchRequestSchema,
+  type LibrarySearchRequest,
+  type LibrarySearchResponse,
   type PaperAddRequest,
   type PaperReaderResponse,
   type WorkspacePaperListResponse,
@@ -30,6 +33,7 @@ import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { ZodValidationPipe } from '../common/pipes';
 import { AskService, type AskEvent } from './ask/ask.service';
 import { PaperChatsService } from './ask/chats.service';
+import { LibrarySearchService } from './library-search.service';
 import { PapersService } from './papers.service';
 import { ReadingService } from './reading/reading.service';
 import {
@@ -47,6 +51,7 @@ export class PapersController {
     private readonly reading: ReadingService,
     private readonly ask: AskService,
     private readonly chats: PaperChatsService,
+    private readonly librarySearch: LibrarySearchService,
   ) {}
 
   @Get()
@@ -63,6 +68,18 @@ export class PapersController {
     @Body(new ZodValidationPipe(paperAddRequestSchema)) body: PaperAddRequest,
   ): Promise<WorkspacePaperResponse> {
     return this.papers.add(scope, body);
+  }
+
+  /** Search by meaning in this library: any member (task-21). */
+  @Post('semantic-search')
+  @HttpCode(200)
+  @RateLimit(AI_RATE_LIMIT) // each search embeds the question
+  search(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Body(new ZodValidationPipe(librarySearchRequestSchema))
+    body: LibrarySearchRequest,
+  ): Promise<LibrarySearchResponse> {
+    return this.librarySearch.search(scope, body.query);
   }
 
   @Get(':paperId/text')
