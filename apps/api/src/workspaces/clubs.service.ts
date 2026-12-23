@@ -65,7 +65,7 @@ export class ClubsService {
   ) {}
 
   /** The club directory: public cards, filtered and sorted. */
-  async list(query: ClubListQuery): Promise<ClubListResponse> {
+  async list(query: ClubListQuery, userId: string): Promise<ClubListResponse> {
     const platformAverage = await this.platformAverage();
     // Topics arrive with task-25: until then no club has a subtopic
     if (query.subtopic) return { clubs: [], total: 0, platformAverage };
@@ -78,6 +78,10 @@ export class ClubsService {
         ],
       }),
       ...(query.joinPolicy && { joinPolicy: query.joinPolicy }),
+      ...(query.joinable && {
+        memberships: { none: { userId } },
+        NOT: { joinPolicy: 'INVITE_ONLY' },
+      }),
     };
     const [rows, total] = await Promise.all([
       this.prisma.workspace.findMany({

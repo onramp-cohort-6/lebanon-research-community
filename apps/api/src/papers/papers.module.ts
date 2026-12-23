@@ -10,6 +10,8 @@ import {
   HttpPaperPdfSource,
 } from './indexing/paper-pdf-source';
 import { LibrarySearchService } from './library-search.service';
+import { PaperReadsController } from './paper-reads.controller';
+import { PaperReadsService } from './paper-reads.service';
 import { PapersController } from './papers.controller';
 import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
 import { PapersService } from './papers.service';
@@ -58,9 +60,10 @@ import {
       },
     ),
   ],
-  controllers: [PapersController],
+  controllers: [PapersController, PaperReadsController],
   providers: [
     PapersService,
+    PaperReadsService,
     ReadingService,
     AskService,
     PaperChatsService,

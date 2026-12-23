@@ -40,6 +40,12 @@ export class AchievementsController {
     return this.achievements.listMine(userId);
   }
 
+  /** The newest verified achievements, for the home page (task-18). */
+  @Get('recent')
+  listRecent(): Promise<AchievementListResponse> {
+    return this.achievements.listRecent();
+  }
+
   @Get('verification-queue')
   queue(
     @CurrentUser('id') userId: string,
