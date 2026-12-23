@@ -1,6 +1,5 @@
 import {
   ConflictException,
-  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -13,7 +12,6 @@ import type {
 } from '@repo/contracts';
 import { Prisma } from '@repo/db';
 import { AiService } from '../../ai/ai.service';
-import { ANSWER_CUT_SHORT, AiProviderError } from '../../ai/ai-provider';
 import type { WorkspaceScope } from '../../auth/guards/workspace.guard';
 import { PrismaService } from '../../database/prisma.service';
 import type { ReaderSection } from '../indexing/paper-text';
@@ -26,6 +24,7 @@ import {
   toPoint,
 } from './reading-parse';
 import { READING_PROMPT_VERSION, buildReadingPrompt } from './reading-prompts';
+import { errorText, failureMessage, GENERIC_FAILURE } from './stream-errors';
 
 /** What the stream of a generating request carries (task-22). */
 export type ReadingEvent =
@@ -51,9 +50,6 @@ export interface ReadingTiming {
 
 const STILL_PREPARING =
   'The answer is still being prepared. Try again in a moment.';
-const GENERIC_FAILURE =
-  'The answer could not be generated this time. Try again in a moment.';
-const CUT_SHORT_FAILURE = 'The answer stopped before the end. Try again.';
 const NO_POINTS =
   'The model gave no usable answer for this paper. Try again in a moment.';
 const NOT_SAVED =
@@ -421,15 +417,7 @@ export class ReadingService {
         },
       });
     } catch (error) {
-      // A monthly quota refusal is an HttpException whose message may be
-      // shown, and so is an answer cut short; the rest stays generic
-      const message =
-        error instanceof HttpException && error.getStatus() === 429
-          ? error.message
-          : error instanceof AiProviderError &&
-              error.message === ANSWER_CUT_SHORT
-            ? CUT_SHORT_FAILURE
-            : GENERIC_FAILURE;
+      const message = failureMessage(error);
       this.logger.warn(
         `reading ${mode} failed for summary ${summaryId}: ${errorText(error)}`,
       );
@@ -484,18 +472,4 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
     const timer = setTimeout(done, ms);
     signal.addEventListener('abort', done, { once: true });
   });
-}
-
-/**
- * The reason for the log: never the paper or the model's text. A Prisma error
- * message can quote the query's data, so only its name and code are kept.
- */
-function errorText(error: unknown): string {
-  if (error instanceof HttpException || error instanceof AiProviderError) {
-    return error.message;
-  }
-  const code = (error as { code?: string } | null)?.code;
-  return error instanceof Error
-    ? `${error.name}${code ? ` ${code}` : ''}`
-    : 'unknown error';
 }

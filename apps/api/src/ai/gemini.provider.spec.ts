@@ -132,6 +132,29 @@ describe('GeminiAiProvider.streamChat', () => {
     ]);
   });
 
+  it('passes the output cap and the temperature to Gemini', async () => {
+    const generateContentStream = jest
+      .fn()
+      .mockResolvedValue(
+        chunks({ text: 'ok', candidates: [{ finishReason: 'STOP' }] }),
+      );
+    await events(
+      geminiWith({ generateContentStream }).streamChat({
+        ...request,
+        maxOutputTokens: 100,
+        temperature: 0.2,
+      }),
+    );
+    expect(generateContentStream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({
+          maxOutputTokens: 100,
+          temperature: 0.2,
+        }) as unknown,
+      }),
+    );
+  });
+
   it.each([
     ['STOP', true],
     ['MAX_TOKENS', false],

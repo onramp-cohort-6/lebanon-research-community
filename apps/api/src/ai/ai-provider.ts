@@ -15,6 +15,8 @@ export interface ChatRequest {
   messages: ChatMessage[];
   /** The most tokens the answer may use; the provider stops there. */
   maxOutputTokens?: number;
+  /** Sampling randomness, 0 to 2; low for factual answers. Provider default when unset. */
+  temperature?: number;
 }
 
 /** Token counts the provider reports; estimated when it reports none. */

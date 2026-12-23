@@ -25,3 +25,8 @@ export const PRICES_PER_MILLION: Record<
 // Present in every reading-mode prompt (task-22): the fake provider answers
 // with reading points when it sees it, so tests need no model.
 export const READING_OUTPUT_MARKER = 'Output: one JSON object per line';
+
+// Present in every Ask-this-paper prompt (task-27) and in the conversation
+// memory prompt: the fake provider answers in their format when it sees them.
+export const ASK_OUTPUT_MARKER = 'Answer format: one JSON object per line';
+export const MEMORY_OUTPUT_MARKER = 'Memory format: plain text';
