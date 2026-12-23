@@ -1,11 +1,11 @@
 ---
 id: TASK-77
 title: Email consent and the mailing service
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-20T15:57:09Z'
-updated_date: '2026-12-20T16:13:34Z'
+updated_date: '2026-12-23T06:58:28Z'
 labels:
   - backend
   - frontend
@@ -13,6 +13,12 @@ milestone: m-3
 dependencies: []
 priority: high
 ordinal: 77000
+field_updated_at:
+  status: '2026-12-21T21:23:06.073Z'
+workflow_history:
+  - at: '2026-12-21T21:23:06Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -41,12 +47,4 @@ Emails are opt-in by category, asked by a popover at most every 60 days and edit
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [x] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
-- [ ] #9 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #10 Tests cover the business logic this task adds
-- [ ] #11 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #12 Request and response shapes live in packages/contracts
-- [ ] #13 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #14 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #15 PR template filled, this task linked, under about 1,500 changed lines
-- [ ] #16 Approved by a teammate before merge
 <!-- DOD:END -->

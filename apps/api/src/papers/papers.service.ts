@@ -36,6 +36,7 @@ import {
   PAPER_JOBS,
   PAPER_LOOKUP,
   PAPER_LOOKUP_QUEUE,
+  STUCK_LOOKUP_AFTER_MS,
 } from './papers.constants';
 
 export interface PaperLookupJob {
@@ -239,16 +240,16 @@ export class PapersService {
         async (tx) => {
           if (!identifier) {
             const fileId = (body as { fileId: string }).fileId;
-            // StoredFile is scoped, so a PDF of another workspace is not found
-            const file = await tx.storedFile.findFirst({
-              where: {
-                id: fileId,
-                ownerId: scope.userId,
-                purpose: 'PAPER_PDF',
-                status: 'READY',
-              },
-              select: { id: true },
-            });
+            // FOR SHARE: the hourly cleanup claims a file under a row lock
+            // (app.claim_abandoned_file), so it waits for this paper, or this
+            // waits for the claim and then finds the file no longer READY.
+            // Raw SQL, so the workspace filter is written here (AGENTS.md).
+            const [file] = await tx.$queryRaw<{ id: string }[]>`
+              SELECT id::text AS id FROM stored_file
+              WHERE id = ${fileId}::uuid AND workspace_id = ${scope.workspaceId}::uuid
+                AND owner_id = ${scope.userId}::uuid
+                AND purpose = 'PAPER_PDF' AND status = 'READY'
+              FOR SHARE`;
             if (!file) {
               throw new BadRequestException(
                 'Upload the PDF to this library first, then add it.',
@@ -330,13 +331,24 @@ export class PapersService {
   /**
    * Fills a catalog entry from Crossref or arXiv (the lookup job). Returns
    * the status written. A service failure is thrown, so the job retries;
-   * `lastAttempt` records it as FAILED instead.
+   * `lastAttempt` records it as FAILED instead, and so does a result that
+   * cannot be saved, so a paper never stays PENDING for the sweep to
+   * retry forever.
    */
   async lookup(paperId: string, lastAttempt: boolean): Promise<string> {
     const paper = await this.prisma.paper.findUnique({
       where: { id: paperId },
     });
-    if (!paper || paper.lookupStatus === 'FOUND') return 'SKIPPED';
+    // FOUND and NOT_FOUND are final: a sweep job that raced a finished
+    // lookup does not ask Crossref or arXiv again. FAILED is retried when the
+    // paper is added again.
+    if (
+      !paper ||
+      paper.lookupStatus === 'FOUND' ||
+      paper.lookupStatus === 'NOT_FOUND'
+    ) {
+      return 'SKIPPED';
+    }
     const id: PaperIdentifier = paper.doi
       ? { kind: 'DOI', value: paper.doi }
       : { kind: 'ARXIV', value: paper.arxivId! }; // paper_identifier_check
@@ -363,30 +375,73 @@ export class PapersService {
       return 'NOT_FOUND';
     }
     // The catalog is public, so this runs outside any workspace
-    await this.prisma.$transaction([
-      this.prisma.paperAuthor.deleteMany({ where: { paperId } }),
-      this.prisma.paperAuthor.createMany({
-        data: details.authors.map((name, position) => ({
-          paperId,
-          position,
-          name: name.slice(0, 300),
-        })),
-      }),
-      this.prisma.paper.update({
+    try {
+      await this.prisma.$transaction([
+        this.prisma.paperAuthor.deleteMany({ where: { paperId } }),
+        this.prisma.paperAuthor.createMany({
+          data: details.authors.map((name, position) => ({
+            paperId,
+            position,
+            name: name.slice(0, 300),
+          })),
+        }),
+        this.prisma.paper.update({
+          where: { id: paperId },
+          data: {
+            title: details.title.slice(0, MAX_TITLE_LENGTH),
+            abstract: details.abstract,
+            year: details.year,
+            venue: details.venue,
+            lookupStatus: 'FOUND',
+          },
+        }),
+      ]);
+    } catch (error) {
+      // A value Postgres refuses (a NUL character in an abstract) fails the
+      // same way every time: give up on the last attempt, as for a lookup
+      this.logger.warn(
+        `lookup ${id.kind} ${id.value} could not be saved${lastAttempt ? ', giving up' : ', will retry'}: ${String(error)}`,
+      );
+      if (!lastAttempt) throw error;
+      await this.prisma.paper.update({
         where: { id: paperId },
-        data: {
-          title: details.title.slice(0, MAX_TITLE_LENGTH),
-          abstract: details.abstract,
-          year: details.year,
-          venue: details.venue,
-          lookupStatus: 'FOUND',
-        },
-      }),
-    ]);
+        data: { lookupStatus: 'FAILED' },
+      });
+      return 'FAILED';
+    }
     this.logger.log(
       `lookup ${id.kind} ${id.value}: found "${details.title.slice(0, 80)}", ${details.authors.length} authors`,
     );
     return 'FOUND';
+  }
+
+  /**
+   * Queues the lookup again for catalog entries still PENDING after a while,
+   * oldest first (the scheduled sweep, task-74). Returns how many were sent
+   * to the queue: BullMQ quietly keeps the job already there for a paper whose
+   * lookup is still waiting or running, so the count can include those.
+   */
+  async requeueStuckLookups(batchSize = 200): Promise<number> {
+    // paper is the public catalog: no workspace and no row-level security
+    const stuck = await this.prisma.paper.findMany({
+      where: {
+        lookupStatus: 'PENDING',
+        createdAt: { lt: new Date(Date.now() - STUCK_LOOKUP_AFTER_MS) },
+      },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+      take: batchSize,
+    });
+    let queued = 0;
+    for (const { id } of stuck) {
+      if (await this.queueLookup(id)) queued++;
+    }
+    if (stuck.length > 0) {
+      this.logger.log(
+        `sweep sent ${queued} of ${stuck.length} stuck lookups to the queue (one already waiting there is kept, not added twice)`,
+      );
+    }
+    return queued;
   }
 
   private identifier(body: PaperAddRequest): PaperIdentifier {
@@ -438,21 +493,25 @@ export class PapersService {
     return row;
   }
 
-  private async queueLookup(paperId: string) {
+  private async queueLookup(paperId: string): Promise<boolean> {
     try {
       await this.lookupQueue.add(
         PAPER_JOBS.LOOKUP,
         { paperId } satisfies PaperLookupJob,
         {
-          jobId: `lookup-${paperId}`, // one waiting lookup per paper
+          // One waiting lookup per paper: BullMQ ignores an id it still
+          // holds, and finished jobs are removed (papers.module.ts)
+          jobId: `lookup-${paperId}`,
         },
       );
       this.logger.log(`queued lookup for paper ${paperId}`);
+      return true;
     } catch (error) {
-      // The paper stays PENDING; a later add of the same id queues it again
+      // The paper stays PENDING; the sweep queues it again
       this.logger.error(
         `could not queue lookup for ${paperId}: ${String(error)}`,
       );
+      return false;
     }
   }
 
