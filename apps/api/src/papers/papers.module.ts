@@ -1,5 +1,6 @@
-import { Logger, Module } from '@nestjs/common';
-import { BullModule } from '@nestjs/bullmq';
+import { Logger, Module, OnApplicationBootstrap } from '@nestjs/common';
+import { BullModule, InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { FilesModule } from '../files/files.module';
 import { FakePaperLookup, HttpPaperLookup } from './paper-lookup';
@@ -9,12 +10,18 @@ import {
   HttpPaperPdfSource,
 } from './indexing/paper-pdf-source';
 import { KeywordSearchService } from './keyword-search.service';
+import { LibrarySearchService } from './library-search.service';
 import { PapersController } from './papers.controller';
 import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
 import { PapersService } from './papers.service';
+import { AskService } from './ask/ask.service';
+import { PaperChatsService } from './ask/chats.service';
+import { ReadingService } from './reading/reading.service';
 import {
+  LOOKUP_SWEEP_EVERY_MS,
   PAPER_INDEX_DEAD_QUEUE,
   PAPER_INDEX_QUEUE,
+  PAPER_JOBS,
   PAPER_LOOKUP,
   PAPER_LOOKUP_QUEUE,
   PAPER_PDF_SOURCE,
@@ -30,7 +37,7 @@ import {
         defaultJobOptions: {
           attempts: 3,
           backoff: { type: 'exponential', delay: 5000 },
-          // The fixed job id lets a later add queue the paper again
+          // The fixed job id lets a later add or the sweep queue it again
           removeOnComplete: true,
           removeOnFail: true,
         },
@@ -56,6 +63,10 @@ import {
   providers: [
     PapersService,
     KeywordSearchService,
+    ReadingService,
+    AskService,
+    PaperChatsService,
+    LibrarySearchService,
     PaperLookupProcessor,
     PaperIndexProcessor,
     PaperIndexService,
@@ -82,4 +93,17 @@ import {
     },
   ],
 })
-export class PapersModule {}
+export class PapersModule implements OnApplicationBootstrap {
+  constructor(
+    @InjectQueue(PAPER_LOOKUP_QUEUE) private readonly lookupQueue: Queue,
+  ) {}
+
+  /** One sweep for stuck lookups, shared by every API instance. */
+  async onApplicationBootstrap() {
+    await this.lookupQueue.upsertJobScheduler(
+      'paper-lookup-sweep',
+      { every: LOOKUP_SWEEP_EVERY_MS },
+      { name: PAPER_JOBS.SWEEP },
+    );
+  }
+}

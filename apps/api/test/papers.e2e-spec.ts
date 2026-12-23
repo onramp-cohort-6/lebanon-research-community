@@ -15,7 +15,11 @@ import type { PrismaClient } from '@repo/db';
 import { ownerPrisma } from './owner-prisma';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
-import { PAPER_INDEX_QUEUE } from '../src/papers/papers.constants';
+import {
+  PAPER_INDEX_QUEUE,
+  PAPER_LOOKUP_QUEUE,
+} from '../src/papers/papers.constants';
+import { PapersService } from '../src/papers/papers.service';
 import type { PaperIndexJob } from '../src/papers/indexing/paper-index.service';
 
 // The club library through the real API and Postgres (task-17). Lookups use
@@ -259,6 +263,70 @@ describe('Club library (e2e)', () => {
       (await library('mona', 'A')).some((p) => p.lookupStatus === 'NOT_FOUND'),
     );
   }, 20_000);
+
+  // A paper added while the queue refuses its lookup, as when Redis is down
+  const addUnqueued = async (identifier: string) => {
+    const queue = app.get<Queue>(getQueueToken(PAPER_LOOKUP_QUEUE));
+    const add = jest
+      .spyOn(queue, 'add')
+      .mockRejectedValueOnce(new Error('Redis is down'));
+    await as('mona')
+      .post(`/workspaces/${ids.A}/papers`, { source: 'DOI', identifier })
+      .expect(201);
+    add.mockRestore();
+    const paper = await prisma.paper.findUniqueOrThrow({
+      where: { doi: identifier },
+    });
+    return { queue, paperId: paper.id, jobId: `lookup-${paper.id}` };
+  };
+  const age = (paperId: string) =>
+    prisma.paper.update({
+      where: { id: paperId },
+      data: { createdAt: new Date(Date.now() - 10 * 60 * 1000) },
+    });
+  const statusOf = async (paperId: string) =>
+    (await prisma.paper.findUniqueOrThrow({ where: { id: paperId } }))
+      .lookupStatus;
+
+  it('looks up a paper whose lookup could not be queued, once it is old enough (task-74)', async () => {
+    const { queue, paperId, jobId } = await addUnqueued(
+      `10.5555/run-${run}-stuck`,
+    );
+    const papers = app.get(PapersService);
+
+    await papers.requeueStuckLookups(); // too young for the sweep
+    expect(await queue.getJob(jobId)).toBeUndefined();
+    expect(await statusOf(paperId)).toBe('PENDING');
+
+    await age(paperId);
+    await papers.requeueStuckLookups();
+    await until(async () => (await statusOf(paperId)) !== 'PENDING');
+    expect(await statusOf(paperId)).toBe('FOUND');
+  }, 20_000);
+
+  it('does not queue a lookup that is already queued (task-74)', async () => {
+    const { queue, paperId, jobId } = await addUnqueued(
+      `10.5555/run-${run}-queued`,
+    );
+    // Its lookup is already on the queue, held back so that it stays there
+    await queue.add('lookup', { paperId }, { jobId, delay: 60_000 });
+    await age(paperId);
+
+    await app.get(PapersService).requeueStuckLookups();
+
+    const job = await queue.getJob(jobId);
+    expect(await job?.getState()).toBe('delayed');
+    expect(await statusOf(paperId)).toBe('PENDING');
+    await job?.remove();
+  });
+
+  it('schedules the sweep every 5 minutes (task-74)', async () => {
+    const queue = app.get<Queue>(getQueueToken(PAPER_LOOKUP_QUEUE));
+    expect(await queue.getJobScheduler('paper-lookup-sweep')).toMatchObject({
+      name: 'sweep',
+      every: 300_000,
+    });
+  });
 
   it('refuses text that is not a DOI (400)', async () => {
     await as('mona')

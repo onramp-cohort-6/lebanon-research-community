@@ -27,16 +27,29 @@ const request = {
 
 // The scoped helpers run their callback on a client with the same mocks, so a
 // test sees every ai_run write whichever scope it went through
-function scopedPrisma(aiRun: { create: jest.Mock; count?: jest.Mock }) {
+function scopedPrisma(
+  aiRun: { create: jest.Mock; count?: jest.Mock },
+  membership: { count: jest.Mock } = { count: jest.fn().mockResolvedValue(1) },
+) {
   return {
     aiRun,
     forWorkspace: jest.fn(
       (_workspaceId: string, _userId: string, work: (tx: unknown) => unknown) =>
-        work({ aiRun }),
+        work({ aiRun, membership }),
     ),
     forUser: jest.fn((_userId: string, work: (tx: unknown) => unknown) =>
       work({ aiRun }),
     ),
+  };
+}
+
+async function* cutShortAnswer(): AsyncGenerator<ChatEvent> {
+  await Promise.resolve();
+  yield { type: 'text', text: 'Half an' };
+  yield {
+    type: 'done',
+    usage: { inputTokens: 40, outputTokens: 7 },
+    complete: false,
   };
 }
 
@@ -50,6 +63,7 @@ describe('AiService', () => {
   let workspaceFound: jest.Mock;
   let workspaceLimit: jest.Mock;
   let usedThisMonth: jest.Mock;
+  let memberRows: jest.Mock;
 
   async function serviceWith(provider: AiProvider) {
     create = jest.fn().mockResolvedValue({});
@@ -57,8 +71,9 @@ describe('AiService', () => {
     workspaceFound = jest.fn().mockResolvedValue({ id: 'workspace-1' });
     workspaceLimit = jest.fn().mockResolvedValue({ aiMonthlyLimit: 1000 });
     usedThisMonth = jest.fn().mockResolvedValue(0);
+    memberRows = jest.fn().mockResolvedValue(1);
     const prismaStub = {
-      ...scopedPrisma({ create, count: usedThisMonth }),
+      ...scopedPrisma({ create, count: usedThisMonth }, { count: memberRows }),
       user: { findFirst: userFound },
       workspace: { findFirst: workspaceFound, findUnique: workspaceLimit },
     };
@@ -131,6 +146,73 @@ describe('AiService', () => {
         costMicros: 0n,
       }),
     ]);
+  });
+
+  it('records an answer the caller cannot use as ERROR, its tokens still counted', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    const seen: string[] = [];
+    const answer = await collect(
+      ai.streamChat(context, request, {
+        usable: (text) => {
+          seen.push(text);
+          return false;
+        },
+      }),
+    );
+
+    expect(seen).toEqual([answer]); // judged once, on the whole answer
+    expect(rows()).toEqual([expect.objectContaining({ status: 'ERROR' })]);
+    // Billed all the same: the provider wrote the answer
+    expect(
+      (rows()[0] as { outputTokens: number }).outputTokens,
+    ).toBeGreaterThan(0);
+  });
+
+  it('with requireComplete, throws on an unfinished answer and records ERROR with the real usage', async () => {
+    const ai = await serviceWith({
+      name: 'gemini',
+      embed: jest.fn(),
+      streamChat: () => cutShortAnswer(),
+    });
+    await expect(
+      collect(ai.streamChat(context, request, { requireComplete: true })),
+    ).rejects.toThrow('The answer stopped before the end.');
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        status: 'ERROR',
+        inputTokens: 40,
+        outputTokens: 7,
+      }),
+    ]);
+  });
+
+  it('without requireComplete, an unfinished answer is unchanged: OK', async () => {
+    const ai = await serviceWith({
+      name: 'gemini',
+      embed: jest.fn(),
+      streamChat: () => cutShortAnswer(),
+    });
+    expect(await collect(ai.streamChat(context, request))).toBe('Half an');
+    expect(rows()).toEqual([expect.objectContaining({ status: 'OK' })]);
+  });
+
+  it("caches answers under the fake provider's own model name", async () => {
+    expect((await serviceWith(new FakeAiProvider())).chatModel).toBe('fake');
+    expect(
+      (
+        await serviceWith({
+          name: 'gemini',
+          embed: jest.fn(),
+          streamChat: () => cutShortAnswer(),
+        })
+      ).chatModel,
+    ).toBe(CHAT_MODEL);
+  });
+
+  it('keeps OK when the caller can use the answer', async () => {
+    const ai = await serviceWith(new FakeAiProvider());
+    await collect(ai.streamChat(context, request, { usable: () => true }));
+    expect(rows()).toEqual([expect.objectContaining({ status: 'OK' })]);
   });
 
   it('never stores the prompt or the answer in ai_run', async () => {
@@ -309,6 +391,22 @@ describe('AiService', () => {
 
     expect(rows()).toHaveLength(3);
     expect(rows()[2]).toMatchObject({ userId: null, workspaceId: null });
+  });
+
+  it('refuses a club call by someone who has left the club, before the model is called', async () => {
+    const provider = new FakeAiProvider();
+    const ai = await serviceWith(provider);
+    memberRows.mockResolvedValue(0);
+    const before = FakeAiProvider.chatRequests.length;
+
+    await expect(collect(ai.streamChat(context, request))).rejects.toThrow(
+      'You are no longer a member of this club.',
+    );
+    await expect(ai.embed(context, ['text'], 'query')).rejects.toThrow(
+      'You are no longer a member of this club.',
+    );
+    expect(FakeAiProvider.chatRequests.length).toBe(before);
+    expect(rows()).toEqual([]); // a refused call is not metered
   });
 
   it('writes a club call in the scope of the workspace and the user', async () => {

@@ -1,14 +1,21 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
-import { PAPER_INDEX_QUEUE, PAPER_LOOKUP_QUEUE } from './papers.constants';
+import {
+  PAPER_INDEX_QUEUE,
+  PAPER_JOBS,
+  PAPER_LOOKUP_QUEUE,
+} from './papers.constants';
 import {
   PaperIndexService,
   type PaperIndexJob,
 } from './indexing/paper-index.service';
 import { PapersService, type PaperLookupJob } from './papers.service';
 
-/** Looks up a catalog entry's details from Crossref or arXiv. */
+/**
+ * Looks up a catalog entry's details from Crossref or arXiv, and runs the
+ * scheduled sweep that re-queues lookups stuck in PENDING (task-74).
+ */
 @Processor(PAPER_LOOKUP_QUEUE)
 export class PaperLookupProcessor extends WorkerHost {
   private readonly logger = new Logger(PaperLookupProcessor.name);
@@ -18,6 +25,9 @@ export class PaperLookupProcessor extends WorkerHost {
   }
 
   async process(job: Job<PaperLookupJob>): Promise<string> {
+    if (job.name === PAPER_JOBS.SWEEP) {
+      return `queued ${await this.papers.requeueStuckLookups()}`;
+    }
     const started = Date.now();
     const attempts = job.opts.attempts ?? 1;
     const status = await this.papers.lookup(

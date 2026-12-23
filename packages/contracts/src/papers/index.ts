@@ -5,3 +5,5 @@ export * from './paper-reader.response';
 export * from './paper-add.request';
 export * from './library-keyword-search.request';
 export * from './library-keyword-search.response';
+export * from './library-search.request';
+export * from './library-search.response';
