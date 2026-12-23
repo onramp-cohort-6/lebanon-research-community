@@ -60,6 +60,6 @@ import { MailModule } from '../mail/mail.module';
     },
   ],
   controllers: [AuthController],
-  exports: [AuthService, SessionService, RateLimitService],
+  exports: [AuthService, SessionService, RateLimitService, 'REDIS_CLIENT'],
 })
 export class AuthModule {}

@@ -28,7 +28,7 @@ import {
   useReadingMode,
 } from '@/hooks/use-paper-ai';
 import { ApiError } from '@/lib/api';
-import { formatDate, timeAgo } from '@/lib/format';
+import { formatDate, plural, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -310,7 +310,7 @@ function AskView({
   paperId: string;
   onCite: (c: Citation) => void;
 }) {
-  const { ask, pending } = useAsk(workspaceId, paperId);
+  const { ask, pending, remaining } = useAsk(workspaceId, paperId);
   const {
     chats,
     error: chatsError,
@@ -541,6 +541,11 @@ function AskView({
           {errors.question?.message ??
             'Enter to send, Shift+Enter for a new line. Your chats are saved, and only you see them.'}
         </p>
+        {remaining !== null && (
+          <p className="text-xs text-gray-500" aria-live="polite">
+            {plural(remaining, 'question')} left this hour in this club.
+          </p>
+        )}
       </form>
     </div>
   );
