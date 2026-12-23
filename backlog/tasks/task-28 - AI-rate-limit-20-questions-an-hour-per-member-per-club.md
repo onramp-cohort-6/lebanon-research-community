@@ -1,10 +1,11 @@
 ---
 id: TASK-28
 title: 'AI rate limit: 20 questions an hour per member per club'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T11:52:05Z'
-updated_date: '2026-12-07T13:19:36Z'
+updated_date: '2026-12-23T19:46:45Z'
 labels:
   - backend
   - infra
