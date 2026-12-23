@@ -1,10 +1,11 @@
 ---
 id: TASK-18
 title: Home page without the feed
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T11:51:51Z'
-updated_date: '2026-12-07T13:19:36Z'
+updated_date: '2026-12-23T21:20:44Z'
 labels:
   - frontend
 milestone: m-1
