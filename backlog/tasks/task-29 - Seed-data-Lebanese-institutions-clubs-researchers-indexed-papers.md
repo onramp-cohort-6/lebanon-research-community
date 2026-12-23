@@ -1,11 +1,11 @@
 ---
 id: TASK-29
 title: 'Seed data: Lebanese institutions, clubs, researchers, indexed papers'
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:52:06Z'
-updated_date: '2026-12-23T14:23:01Z'
+updated_date: '2026-12-23T15:23:29Z'
 labels:
   - infra
   - backend
@@ -32,7 +32,7 @@ Guide (DevOps): a seeding script that works from a clean database with realistic
 - [x] #1 Runs from an empty database in one command
 - [x] #2 Lebanese institutions, two or more clubs and a lab, researchers with verified achievements, ratings
 - [x] #3 Papers are already indexed, so the demo never waits
-- [ ] #4 Every demo step works on the seeded data
+- [x] #4 Every demo step works on the seeded data
 <!-- AC:END -->
 
 ## Definition of Done
@@ -50,5 +50,5 @@ Guide (DevOps): a seeding script that works from a clean database with realistic
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-The vectors are real (gemini-embedding-001, 74 chunks, half a US cent). Checked with a real key on the seeded clubs: search finds the right paper, an off-topic search finds nothing, Ask answers with citations, another club gets 404. Plain English and Summary were checked with the fake AI only. Without a key, search and Ask find nothing in these papers.
+The vectors are real (gemini-embedding-001, 74 chunks, half a US cent). Checked with a real key on the seeded clubs: search finds the right paper, an off-topic search finds nothing, Ask answers with citations, Plain English and Summary stream real answers whose cited passages all exist, another club gets 404. Without a key, search and Ask find nothing in these papers.
 <!-- SECTION:NOTES:END -->
