@@ -284,6 +284,10 @@ export class FilesService {
     let removed = 0;
     for (const file of files) {
       try {
+        // Claimed first, so a file attached since it was listed is kept
+        const [claim] = await this.prisma.$queryRaw<{ claimed: boolean }[]>`
+          SELECT app.claim_abandoned_file(${file.id}::uuid, ${cutoff}::timestamptz) AS claimed`;
+        if (!claim?.claimed) continue;
         await this.remove(file);
         removed++;
       } catch (error) {

@@ -237,16 +237,16 @@ export class PapersService {
         async (tx) => {
           if (!identifier) {
             const fileId = (body as { fileId: string }).fileId;
-            // StoredFile is scoped, so a PDF of another workspace is not found
-            const file = await tx.storedFile.findFirst({
-              where: {
-                id: fileId,
-                ownerId: scope.userId,
-                purpose: 'PAPER_PDF',
-                status: 'READY',
-              },
-              select: { id: true },
-            });
+            // FOR SHARE: the hourly cleanup claims a file under a row lock
+            // (app.claim_abandoned_file), so it waits for this paper, or this
+            // waits for the claim and then finds the file no longer READY.
+            // Raw SQL, so the workspace filter is written here (AGENTS.md).
+            const [file] = await tx.$queryRaw<{ id: string }[]>`
+              SELECT id::text AS id FROM stored_file
+              WHERE id = ${fileId}::uuid AND workspace_id = ${scope.workspaceId}::uuid
+                AND owner_id = ${scope.userId}::uuid
+                AND purpose = 'PAPER_PDF' AND status = 'READY'
+              FOR SHARE`;
             if (!file) {
               throw new BadRequestException(
                 'Upload the PDF to this library first, then add it.',
