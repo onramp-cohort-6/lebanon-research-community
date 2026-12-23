@@ -1,10 +1,11 @@
 ---
 id: TASK-29
 title: 'Seed data: Lebanese institutions, clubs, researchers, indexed papers'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T11:52:06Z'
-updated_date: '2026-12-07T13:19:41Z'
+updated_date: '2026-12-23T12:19:19Z'
 labels:
   - infra
   - backend
