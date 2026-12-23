@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, Lock, RotateCw } from 'lucide-react';
+import {
+  ArrowLeft,
+  ExternalLink,
+  Lock,
+  NotebookPen,
+  RotateCw,
+} from 'lucide-react';
 import type { Citation } from '@repo/contracts';
 import { useWorkspaceBySlug } from '@/hooks/use-workspaces';
 import { usePaperText, useReindexPaper } from '@/hooks/use-papers';
@@ -14,12 +20,75 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DraftMark } from '@/components/provenance';
 import { IndexStatus } from '@/components/index-status';
 import { AiPanel } from '@/components/ai-panel';
+import { PaperNotes } from '@/components/paper-notes';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 const HIGHLIGHT_MS = 2400;
 // The one paragraph of a paper indexed from its abstract only. The reader
 // shows it as the abstract card, not as a section.
 const ABSTRACT_PARAGRAPH_ID = 's0p0';
+
+type View = 'paper' | 'ai' | 'notes';
+const viewLabel: Record<View, string> = {
+  paper: 'Paper',
+  ai: 'AI reading help',
+  notes: 'Notes',
+};
+
+function ViewTabs({
+  views,
+  current,
+  onSelect,
+  label,
+  className,
+}: {
+  views: View[];
+  current: View;
+  onSelect: (view: View) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className={cn(
+        'grid auto-cols-fr grid-flow-col rounded-md border border-input bg-card p-0.5',
+        className,
+      )}
+    >
+      {views.map((v) => (
+        <button
+          key={v}
+          role="tab"
+          aria-selected={current === v}
+          onClick={() => onSelect(v)}
+          className={cn(
+            'rounded py-2 text-sm font-medium',
+            current === v ? 'bg-cedar-700 text-white' : 'text-gray-600',
+          )}
+        >
+          {viewLabel[v]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Beside a passage: starts a note about it. Shows on hover, focus and touch. */
+function NoteOnPassage({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Write a note on this passage"
+      title="Write a note on this passage"
+      onClick={onClick}
+      className="absolute -top-3 right-0 rounded-full border border-border bg-card p-1.5 text-cedar-700 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-70"
+    >
+      <NotebookPen className="h-3.5 w-3.5" />
+    </button>
+  );
+}
 
 export default function PaperReaderPage({
   params,
@@ -35,7 +104,9 @@ export default function PaperReaderPage({
   const { reader, error, isLoading } = usePaperText(workspace?.id, paperId);
   const reindex = useReindexPaper(workspace?.id, paperId);
   const [highlighted, setHighlighted] = useState<string | null>(null);
-  const [mobileView, setMobileView] = useState<'paper' | 'ai'>('paper');
+  const [mobileView, setMobileView] = useState<View>('paper');
+  const [side, setSide] = useState<'ai' | 'notes'>('ai'); // the right column
+  const [noteAnchor, setNoteAnchor] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -62,6 +133,26 @@ export default function PaperReaderPage({
     (c: Citation) => showPassage(c.paragraphId),
     [showPassage],
   );
+
+  const selectView = (view: View) => {
+    setMobileView(view);
+    if (view !== 'paper') setSide(view);
+  };
+  const noteOn = (paragraphId: string) => {
+    selectView('notes');
+    setNoteAnchor(paragraphId);
+  };
+  // Where a note's passage is; null once re-indexing has moved it away
+  const passageLabel = (paragraphId: string) => {
+    if (paragraphId === ABSTRACT_PARAGRAPH_ID) return 'Abstract';
+    const section = reader?.sections.find((s) =>
+      s.paragraphs.some((p) => p.id === paragraphId),
+    );
+    if (!section) return null;
+    return section.number
+      ? `§${section.number}`
+      : section.heading || 'Front matter';
+  };
 
   const loaded = !!reader && !!workspace;
   useEffect(() => {
@@ -156,26 +247,13 @@ export default function PaperReaderPage({
       </header>
 
       {/* Mobile: one column at a time */}
-      <div
-        role="tablist"
-        aria-label="Reader view"
-        className="grid grid-cols-2 rounded-md border border-input bg-card p-0.5 lg:hidden"
-      >
-        {(['paper', 'ai'] as const).map((v) => (
-          <button
-            key={v}
-            role="tab"
-            aria-selected={mobileView === v}
-            onClick={() => setMobileView(v)}
-            className={cn(
-              'rounded py-2 text-sm font-medium',
-              mobileView === v ? 'bg-cedar-700 text-white' : 'text-gray-600',
-            )}
-          >
-            {v === 'paper' ? 'Paper' : 'AI reading help'}
-          </button>
-        ))}
-      </div>
+      <ViewTabs
+        views={['paper', 'ai', 'notes']}
+        current={mobileView}
+        onSelect={selectView}
+        label="Reader view"
+        className="lg:hidden"
+      />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-12">
         <article
@@ -185,12 +263,15 @@ export default function PaperReaderPage({
             <section
               id={abstractOnly ? `para-${ABSTRACT_PARAGRAPH_ID}` : undefined}
               className={cn(
-                'mb-5 scroll-mt-24 rounded-3xl bg-card p-4 ring-1 ring-border transition-colors duration-500 md:p-5',
+                'group relative mb-5 scroll-mt-24 rounded-3xl bg-card p-4 ring-1 ring-border transition-colors duration-500 md:p-5',
                 abstractOnly &&
                   highlighted === ABSTRACT_PARAGRAPH_ID &&
                   'bg-cedar-50 ring-cedar-700',
               )}
             >
+              {abstractOnly && (
+                <NoteOnPassage onClick={() => noteOn(ABSTRACT_PARAGRAPH_ID)} />
+              )}
               <p className="eyebrow mb-2">Abstract</p>
               <p className="font-display text-[17px] leading-[1.7] text-gray-800">
                 {reader.abstract}
@@ -242,11 +323,12 @@ export default function PaperReaderPage({
                       key={p.id}
                       id={`para-${p.id}`}
                       className={cn(
-                        '-mx-3 scroll-mt-24 rounded-md border-l-2 border-transparent px-3 py-1 font-display text-[17px] leading-[1.75] text-gray-800 transition-colors duration-500',
+                        'group relative -mx-3 scroll-mt-24 rounded-md border-l-2 border-transparent px-3 py-1 font-display text-[17px] leading-[1.75] text-gray-800 transition-colors duration-500',
                         highlighted === p.id && 'border-cedar-700 bg-cedar-50',
                       )}
                     >
                       {p.text}
+                      <NoteOnPassage onClick={() => noteOn(p.id)} />
                     </p>
                   ))}
                 </div>
@@ -258,14 +340,36 @@ export default function PaperReaderPage({
         <div
           className={cn(
             'lg:sticky lg:top-20 lg:self-start',
-            mobileView !== 'ai' && 'hidden lg:block',
+            mobileView === 'paper' && 'hidden lg:block',
           )}
         >
-          <AiPanel
-            workspaceId={workspace.id}
-            paper={paper}
-            onCite={showCitation}
+          <ViewTabs
+            views={['ai', 'notes']}
+            current={side}
+            onSelect={selectView}
+            label="Beside the paper"
+            className="mb-3 hidden lg:grid"
           />
+          {/* Both stay mounted: an answer being written and a draft note
+              survive a look at the other tab */}
+          <div className={cn(side !== 'ai' && 'hidden')}>
+            <AiPanel
+              workspaceId={workspace.id}
+              paper={paper}
+              onCite={showCitation}
+            />
+          </div>
+          <div className={cn(side !== 'notes' && 'hidden')}>
+            <PaperNotes
+              workspaceId={workspace.id}
+              paperId={paper.id}
+              role={workspace.role}
+              anchor={noteAnchor}
+              onAnchorClear={() => setNoteAnchor(null)}
+              passageLabel={passageLabel}
+              onPassage={showPassage}
+            />
+          </div>
         </div>
       </div>
     </div>

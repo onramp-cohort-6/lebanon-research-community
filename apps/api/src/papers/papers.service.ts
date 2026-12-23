@@ -47,6 +47,9 @@ export const paperInclude = {
   workspace: { select: { id: true, slug: true, name: true } },
   paper: { include: { authors: { orderBy: { position: 'asc' } } } },
   addedBy: { select: { id: true, name: true } },
+  // Only the notes the caller can see: row-level security hides the others'
+  // private ones from this count (task-31)
+  _count: { select: { notes: { where: { deletedAt: null } } } },
 } satisfies Prisma.WorkspacePaperInclude;
 
 // The reader's text can be hundreds of KB a paper: only the reader loads it
@@ -86,8 +89,8 @@ export function toResponse(row: PaperRow): WorkspacePaperResponse {
       failureReason: row.indexFailureReason,
       source: row.indexSource as WorkspacePaperResponse['index']['source'], // workspace_paper_index_source_check
     },
-    ratingAverage: null, // ratings, notes and collections come with later tasks
-    noteCount: 0,
+    ratingAverage: null, // ratings and collections come with later tasks
+    noteCount: row._count.notes,
     collections: [],
     addedBy: row.addedBy
       ? { id: row.addedBy.id, name: row.addedBy.name ?? 'A member' }

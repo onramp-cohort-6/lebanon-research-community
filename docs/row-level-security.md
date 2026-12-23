@@ -20,7 +20,8 @@ and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
 `club_rating` (migration `20261220120000_rls_club_tables`, D11),
 `invitation` (its own migration, D12), and
 `paper_chunk` (migration `20261220150000_paper_chunks`, task-20), and
-`paper_chat`, `chat_message`, `chat_citation` (migration `chat`, task-27, D11).
+`paper_chat`, `chat_message`, `chat_citation` (migration `chat`, task-27, D11), and
+`paper_note` (migration `paper_note`, task-31).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
@@ -181,6 +182,12 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
   same club sees nothing, and a member who left the club loses their chats.
   Composite foreign keys tie messages and citations to a chat and a paper of
   the same workspace.
+- `paper_note` (task-31): the D5 rule, and a `PRIVATE` note is read by its
+  author only, moderators and admins included. A member writes in their own
+  name and changes their own notes; a moderator (`app.is_moderator()`) also
+  changes a shared one, to delete or pin it. That a moderator does not edit the
+  words stays in the app. No DELETE policy: the app blanks a note, it never
+  removes the row.
 - `club_session`: written by a member in scope (the app checks the moderator
   role). Read in scope by a member, or with no scope across the clubs the user
   belongs to: `GET /me/sessions` runs in `forUser`.
