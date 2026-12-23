@@ -74,6 +74,7 @@ model User {
   emailConsentEvents     EmailConsentEvent[]
   notifications          Notification[]
   paperChats             PaperChat[]
+  paperReads             PaperRead[]
   clubUpdatesEmails      ClubUpdatesEmail[]
 
   @@map("user_account")
@@ -398,6 +399,7 @@ model Workspace {
   aiRuns        AiRun[]
   papers        WorkspacePaper[]
   paperChats    PaperChat[]
+  paperReads    PaperRead[]
   files         StoredFile[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
@@ -559,6 +561,7 @@ model Achievement {
   @@index([userId], map: "achievement_user_id_idx") // the ledger
   @@index([reviewedById], map: "achievement_reviewed_by_id_idx")
   @@index([unitId, organizationId], map: "achievement_unit_id_organization_id_idx")
+  // Partial index achievement_recently_verified_idx on (reviewed_at DESC) WHERE status = 'VERIFIED', for the home page (task-18)
   @@map("achievement")
   @@schema("public")
 }
@@ -629,6 +632,7 @@ model WorkspacePaper {
   chunks    PaperChunk[]
   summaries PaperSummary[]
   chats     PaperChat[]
+  reads     PaperRead[]
   citations ChatCitation[]
 
   @@unique([workspaceId, paperId], map: "workspace_paper_workspace_id_paper_id_key") // one copy of a paper per workspace
@@ -638,6 +642,26 @@ model WorkspacePaper {
   @@index([paperId], map: "workspace_paper_paper_id_idx")
   @@index([addedById], map: "workspace_paper_added_by_id_idx")
   @@map("workspace_paper")
+  @@schema("public")
+}
+
+// When a member last opened a paper of the club (task-18): "Continue reading"
+// on their home page. One row per member and paper, private to that member.
+model PaperRead {
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  workspacePaperId String   @map("workspace_paper_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3) // first opened
+  lastReadAt       DateTime @default(now()) @map("last_read_at") @db.Timestamptz(3)
+
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // Composite, so a row can only be about a paper of its own workspace (AGENTS.md)
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_read_workspace_paper_fkey")
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, workspacePaperId, userId], map: "paper_read_pkey") // leads with the composite FK, so it needs no other index
+  @@index([userId, lastReadAt(sort: Desc)], map: "paper_read_user_id_last_read_at_idx") // my reading, newest first
+  @@map("paper_read")
   @@schema("public")
 }
 
