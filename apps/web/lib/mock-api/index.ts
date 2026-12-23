@@ -5,12 +5,8 @@
  * can be exercised before the backend lands.
  */
 import {
-  aiModeSchema,
-  askPaperRequestSchema,
-  type AskPaperResponse,
   type ConnectionAnswerRequest,
   type ConnectionStateResponse,
-  type PaperSummaryResponse,
 } from '@repo/contracts';
 import { ApiError } from '../api';
 import * as db from './fixtures';
@@ -26,9 +22,6 @@ export type Handler = (ctx: {
   query: URLSearchParams;
   body: unknown;
 }) => unknown;
-
-const AI_QUESTIONS_PER_HOUR = 20;
-let questionsUsed = 3;
 
 /** Applies `change` to a fake person, or leaves a real person to the API. */
 function fakeConnection(
@@ -50,26 +43,8 @@ function connect(r: (typeof db.researchers)[number]) {
   r.connectionCount += 1;
 }
 
-const notFoundInWorkspace = () =>
-  new ApiError(404, 'This paper was not found in this workspace.');
-
 const isMine = (item: { workspace: { id: string } }) =>
   db.myWorkspaces.some((w) => w.id === item.workspace.id);
-
-function requireMyWorkspace(workspaceId: string) {
-  const workspace = db.myWorkspaces.find((w) => w.id === workspaceId);
-  if (!workspace) throw new ApiError(404, 'Workspace not found.');
-  return workspace;
-}
-
-function findPaper(workspaceId: string, paperId: string) {
-  requireMyWorkspace(workspaceId);
-  const paper = db.papers.find(
-    (p) => p.id === paperId && p.workspace.id === workspaceId,
-  );
-  if (!paper) throw notFoundInWorkspace();
-  return paper;
-}
 
 export function parse<T>(
   schema: {
@@ -158,82 +133,6 @@ const routes: [string, string, Handler][] = [
         }
         r.connectionStatus = 'NONE';
       }),
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/papers/:pid/ai/:mode',
-    ({ params }): PaperSummaryResponse => {
-      const paper = findPaper(params.wid ?? '', params.pid ?? '');
-      const mode = parse(aiModeSchema, params.mode);
-      if (paper.index.status !== 'INDEXED') {
-        throw new ApiError(409, 'AI help opens once the paper is indexed.');
-      }
-      const blocks =
-        paper.id === db.id(301)
-          ? db.attentionSummaries[mode]
-          : [
-              {
-                heading: 'Overview',
-                points: [
-                  {
-                    text: 'Demo data only includes AI output for “Attention Is All You Need”.',
-                    citations: [{ sectionNumber: '1', paragraphId: 'g1' }],
-                  },
-                ],
-              },
-            ];
-      return {
-        mode,
-        cached: mode !== 'GAPS',
-        generatedAt: '2026-12-03T09:12:00.000Z',
-        blocks,
-      };
-    },
-  ],
-
-  [
-    'POST',
-    '/workspaces/:wid/papers/:pid/ask',
-    ({ params, body }): AskPaperResponse => {
-      const paper = findPaper(params.wid ?? '', params.pid ?? '');
-      parse(askPaperRequestSchema, body);
-      const resetsAt = new Date(Date.now() + 42 * 60_000).toISOString();
-      if (questionsUsed >= AI_QUESTIONS_PER_HOUR) {
-        throw new ApiError(
-          429,
-          `You have used all ${AI_QUESTIONS_PER_HOUR} questions for this hour. You can ask again at ${new Date(resetsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Cached summaries still open.`,
-        );
-      }
-      questionsUsed += 1;
-      const answer =
-        paper.id === db.id(301)
-          ? [
-              {
-                text: 'The model weighs every other token when it builds each token’s representation, using scaled dot-product attention.',
-                citations: [{ sectionNumber: '3.2', paragraphId: 'p3-2-1' }],
-              },
-              {
-                text: 'Because those comparisons do not depend on order, all positions are processed in parallel, and distant tokens are only one step apart.',
-                citations: [{ sectionNumber: '4', paragraphId: 'p4-1' }],
-              },
-              {
-                text: 'Order information comes from positional encodings added to the embeddings.',
-                citations: [{ sectionNumber: '3.5', paragraphId: 'p3-5-1' }],
-              },
-            ]
-          : [
-              {
-                text: 'Demo answers are only available for “Attention Is All You Need”.',
-                citations: [{ sectionNumber: '1', paragraphId: 'g1' }],
-              },
-            ];
-      return {
-        answer,
-        remainingQuestions: AI_QUESTIONS_PER_HOUR - questionsUsed,
-        resetsAt,
-      };
-    },
   ],
 ];
 

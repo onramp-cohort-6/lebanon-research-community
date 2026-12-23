@@ -19,7 +19,8 @@ therefore about who connects, not only about policies.
 and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
 `club_rating` (migration `20261220120000_rls_club_tables`, D11),
 `invitation` (its own migration, D12), and
-`paper_chunk` (migration `20261220150000_paper_chunks`, task-20).
+`paper_chunk` (migration `20261220150000_paper_chunks`, task-20), and
+`paper_chat`, `chat_message`, `chat_citation` (migration `chat`, task-27, D11).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
@@ -174,6 +175,12 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
   scope as the member who added the paper, with raw SQL for the vector, so
   the policy is what stops a chunk landing in another club; a composite
   foreign key ties each chunk to a paper of the same workspace.
+- `paper_chat`, `chat_message`, `chat_citation` (task-27): a chat is its
+  author's only. The policy is the D5 rule plus `user_id = app.user_id()`
+  (every row carries the chat author's `user_id`), so another member of the
+  same club sees nothing, and a member who left the club loses their chats.
+  Composite foreign keys tie messages and citations to a chat and a paper of
+  the same workspace.
 - `club_session`: written by a member in scope (the app checks the moderator
   role). Read in scope by a member, or with no scope across the clubs the user
   belongs to: `GET /me/sessions` runs in `forUser`.
