@@ -4,6 +4,7 @@ title: Error tracking and alerts with Sentry, and structured logs
 status: To Do
 assignee: []
 created_date: '2026-12-21T14:58:56Z'
+updated_date: '2026-12-23T06:57:49Z'
 labels:
   - backend
   - frontend
@@ -27,12 +28,12 @@ Privacy is the main trap: requests and logs here carry sign-in tokens (/auth/ver
 <!-- AC:BEGIN -->
 - [ ] #1 The API reports unhandled errors and every 500 to Sentry from ApiExceptionFilter, tagged with the request ID, route pattern and release (commit SHA); 4xx answers are not reported
 - [ ] #2 The web app reports errors from app/error.tsx and global-error, replacing the TODO there, with source maps uploaded at build time so stack traces point at the source
-- [ ] #3 A background job that runs out of retries (mail, notifications, club-updates, paper-index) is reported to Sentry with its queue and job name, never its payload
-- [ ] #4 The scheduled jobs (the daily club-updates plan, the notification sweeper, the nightly ranking) report check-ins to Sentry Crons, so a job that stops running raises an alert
-- [ ] #5 Nothing personal or secret is sent: cookies, the Authorization header, query strings with tokens, request bodies and emails are scrubbed in beforeSend, and a unit test proves a sign-in token and an email are removed
+- [ ] #3 A background job that runs out of retries (mail, notifications, club-updates, paper-lookup, paper-index, files, ranking) is reported to Sentry with its queue and job name, never its payload
+- [ ] #4 The scheduled jobs (the daily club-updates plan, the notification sweeper, the nightly ranking, the hourly file cleanup in files.module.ts) report check-ins to Sentry Crons, so a job that stops running raises an alert
+- [ ] #5 Nothing personal or secret is sent, from the API or the web app: cookies, the Authorization header, query strings with tokens (sign-in, invitation and unsubscribe links carry ?token= in the page address), request bodies and emails are scrubbed in beforeSend on both, and a unit test on each side proves a sign-in token and an email are removed
 - [ ] #6 Alert rules, documented in ARCHITECTURE.md: a new kind of error, a spike of 500s, a failed or missed cron check-in; each goes to the team by email
 - [ ] #7 Logs are JSON (nestjs-pino) with the request ID on every line of a request, and the same scrubbing; readable in a terminal in development
-- [ ] #8 GET /health also checks Postgres and Redis and answers 503 when either is down, so an uptime monitor can watch it
+- [ ] #8 Add GET /health (it does not exist yet: Docker Compose polls /, which only answers a greeting, app.controller.ts): it checks Postgres and Redis and answers 503 when either is down, is skipped by the rate limit (@SkipRateLimit) and is public; the API's Compose healthcheck moves to it, so an uptime monitor and Docker watch the same thing
 - [ ] #9 SENTRY_DSN (API) and NEXT_PUBLIC_SENTRY_DSN (web) are optional environment variables (env.ts, env.d.ts, .env.example, turbo.json): unset, nothing is sent, so development, tests and CI send nothing
 <!-- AC:END -->
 
