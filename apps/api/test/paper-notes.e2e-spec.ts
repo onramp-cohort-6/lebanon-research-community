@@ -407,6 +407,21 @@ describe('Paper notes (e2e)', () => {
       expect((await list('mona', p)).pinned?.id).toBe(top.id);
     });
 
+    it('stays pinned when its author edits it, marked edited', async () => {
+      const p = await paper();
+      const note = await write('mona', p, 'critique');
+      await call('mod', 'put', p, `/${note.id}/pin`).expect(204);
+      await call('mona', 'patch', p, `/${note.id}`)
+        .send({ body: 'critique, typo fixed' })
+        .expect(200);
+      const { pinned } = await list('mira', p);
+      expect(pinned).toMatchObject({
+        id: note.id,
+        body: 'critique, typo fixed',
+      });
+      expect(pinned?.editedAt).not.toBeNull();
+    });
+
     it('is unpinned when it is deleted', async () => {
       const p = await paper();
       const note = await write('mona', p, 'critique');
