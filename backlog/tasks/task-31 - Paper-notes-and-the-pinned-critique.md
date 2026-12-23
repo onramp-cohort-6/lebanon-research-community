@@ -1,11 +1,11 @@
 ---
 id: TASK-31
 title: Paper notes and the pinned critique
-status: In Progress
+status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:52:08Z'
-updated_date: '2026-12-23T13:15:25Z'
+updated_date: '2026-12-23T14:11:26Z'
 labels:
   - backend
   - frontend
@@ -32,7 +32,7 @@ PROJECT_CONTEXT.md 4.5: threaded notes on a paper, private or visible to the wor
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
