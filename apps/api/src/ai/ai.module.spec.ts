@@ -45,6 +45,12 @@ describe('chooseAiProvider', () => {
 
   it('uses Gemini when a key is set (no call is made)', () => {
     expect(chooseAiProvider('test-key').name).toBe('gemini');
+    expect(chooseAiProvider('test-key', 'development').name).toBe('gemini');
+    expect(chooseAiProvider('test-key', 'production').name).toBe('gemini');
+  });
+
+  it('uses the fake in tests even when a key is set', () => {
+    expect(chooseAiProvider('test-key', 'test').name).toBe('fake');
   });
 });
 

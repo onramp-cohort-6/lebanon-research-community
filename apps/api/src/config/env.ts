@@ -31,7 +31,8 @@ const envSchema = z
     S3_PUBLIC_ENDPOINT: z.url().optional(),
     S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
     // Google Gemini (task-7). Unset outside production: the API runs on the fake
-    // AI provider, so a laptop or CI needs no key and no test calls Gemini.
+    // AI provider, so a laptop or CI needs no key. Tests use the fake one even
+    // with a key (ai.module.ts), so no test calls Gemini.
     GEMINI_API_KEY: z.string().optional(), // empty counts as unset
     // Proxies in front of the API that set X-Forwarded-For (task-51): 0 on a
     // laptop, 1 behind one load balancer or Cloudflare. Wrong in production
