@@ -37,6 +37,9 @@ export function usePaperNotes(workspaceId: string, paperId: string) {
         return [`${path}?cursor=${previous.nextCursor}`, user.id];
       },
       ([url]: [string, string]) => fetcher<PaperNoteListResponse>(url),
+      // Every loaded page, not only the first: replies and deletions reach
+      // older notes too
+      { revalidateAll: true },
     );
 
   // Refreshed after a refusal too: the note was changed by someone else

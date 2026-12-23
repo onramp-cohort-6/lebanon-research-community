@@ -239,7 +239,7 @@ rules reach outside the club's members:
 - The API and workers' `DATABASE_URL` uses `cedar_app`. The migration and seed
   jobs keep the owner's URL. `TEST_OWNER_DATABASE_URL` exists only for e2e
   fixtures: the server never has it.
-- The `SECURITY DEFINER` functions in `app` (`is_member`, `is_admin`,
+- The `SECURITY DEFINER` functions in `app` (`is_member`, `is_admin`, `is_moderator`,
   `is_member_of`, `club_rating_totals`, `abandoned_files`, `club_updates_for`) run as the owner.
   Locally and in CI the owner is a superuser, which RLS does not bind. On a
   managed database whose owner is not a superuser, `FORCE` binds it too, so

@@ -76,12 +76,19 @@ function ViewTabs({
 }
 
 /** Beside a passage: starts a note about it. Shows on hover, focus and touch. */
-function NoteOnPassage({ onClick }: { onClick: () => void }) {
+function NoteOnPassage({
+  passage,
+  onClick,
+}: {
+  passage: string | null;
+  onClick: () => void;
+}) {
+  const label = `Write a note on this passage${passage ? ` (${passage})` : ''}`;
   return (
     <button
       type="button"
-      aria-label="Write a note on this passage"
-      title="Write a note on this passage"
+      aria-label={label}
+      title={label}
       onClick={onClick}
       className="absolute -top-3 right-0 rounded-full border border-border bg-card p-1.5 text-cedar-700 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-70"
     >
@@ -142,9 +149,13 @@ export default function PaperReaderPage({
     selectView('notes');
     setNoteAnchor(paragraphId);
   };
+  // Only when there is no full text: there the same id is the first paragraph
+  const abstractOnly = reader?.paper.index.source === 'ABSTRACT';
   // Where a note's passage is; null once re-indexing has moved it away
   const passageLabel = (paragraphId: string) => {
-    if (paragraphId === ABSTRACT_PARAGRAPH_ID) return 'Abstract';
+    if (abstractOnly && paragraphId === ABSTRACT_PARAGRAPH_ID) {
+      return 'Abstract';
+    }
     const section = reader?.sections.find((s) =>
       s.paragraphs.some((p) => p.id === paragraphId),
     );
@@ -167,7 +178,8 @@ export default function PaperReaderPage({
       </StatePanel>
     );
   }
-  if (error) return <ErrorPanel error={error} />;
+  // A failed refresh keeps the page, and a note being written
+  if (error && !reader) return <ErrorPanel error={error} />;
   if (isLoading || !reader || !workspace) {
     return (
       <div className="space-y-4">
@@ -179,7 +191,6 @@ export default function PaperReaderPage({
   }
 
   const { paper } = reader;
-  const abstractOnly = paper.index.source === 'ABSTRACT';
   const sourceUrl = paper.arxivId
     ? `https://arxiv.org/abs/${paper.arxivId}`
     : paper.doi
@@ -270,7 +281,10 @@ export default function PaperReaderPage({
               )}
             >
               {abstractOnly && (
-                <NoteOnPassage onClick={() => noteOn(ABSTRACT_PARAGRAPH_ID)} />
+                <NoteOnPassage
+                  passage="Abstract"
+                  onClick={() => noteOn(ABSTRACT_PARAGRAPH_ID)}
+                />
               )}
               <p className="eyebrow mb-2">Abstract</p>
               <p className="font-display text-[17px] leading-[1.7] text-gray-800">
@@ -328,7 +342,10 @@ export default function PaperReaderPage({
                       )}
                     >
                       {p.text}
-                      <NoteOnPassage onClick={() => noteOn(p.id)} />
+                      <NoteOnPassage
+                        passage={passageLabel(p.id)}
+                        onClick={() => noteOn(p.id)}
+                      />
                     </p>
                   ))}
                 </div>
@@ -363,6 +380,7 @@ export default function PaperReaderPage({
             <PaperNotes
               workspaceId={workspace.id}
               paperId={paper.id}
+              group={workspace.kind === 'LAB' ? 'lab' : 'club'}
               role={workspace.role}
               anchor={noteAnchor}
               onAnchorClear={() => setNoteAnchor(null)}

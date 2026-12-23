@@ -33,13 +33,9 @@ import { ErrorPanel } from '@/components/state-panel';
 const problem = (e: unknown, fallback: string) =>
   toast.error(e instanceof ApiError ? e.message : fallback);
 
-const visibilities: {
-  value: NoteVisibility;
-  label: string;
-  icon: typeof Lock;
-}[] = [
-  { value: 'PRIVATE', label: 'Only me', icon: Lock },
-  { value: 'WORKSPACE', label: 'The club', icon: Users },
+const visibilities: { value: NoteVisibility; icon: typeof Lock }[] = [
+  { value: 'PRIVATE', icon: Lock },
+  { value: 'WORKSPACE', icon: Users },
 ];
 
 /** The text box of a new note, a reply or an edit. */
@@ -155,6 +151,7 @@ function Action({
 export function PaperNotes({
   workspaceId,
   paperId,
+  group,
   role,
   anchor,
   onAnchorClear,
@@ -163,6 +160,7 @@ export function PaperNotes({
 }: {
   workspaceId: string;
   paperId: string;
+  group: 'club' | 'lab'; // what this workspace is called
   role: MembershipRole;
   anchor: string | null; // the passage the next note is about
   onAnchorClear: () => void;
@@ -202,7 +200,7 @@ export function PaperNotes({
 
   const renderNote = (note: PaperNoteResponse) => {
     if (note.isDeleted) {
-      return <p className="text-sm text-gray-500 italic">Note deleted</p>;
+      return <p className="text-sm text-gray-600 italic">Note deleted</p>;
     }
     const mine = note.author?.id === api.userId;
     const isPrivate = note.visibility === 'PRIVATE';
@@ -312,8 +310,8 @@ export function PaperNotes({
           Notes
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-gray-600">
-          Keep a note to yourself, or share it with the club. To write about a
-          passage, use the note button beside it.
+          Keep a note to yourself, or share it with the {group}. To write about
+          a passage, use the note button beside it.
         </p>
       </header>
       <div className="space-y-5 p-4 lg:max-h-[calc(100vh-17rem)] lg:overflow-y-auto">
@@ -351,7 +349,7 @@ export function PaperNotes({
               aria-label="Who can see it"
               className="flex rounded-full border border-input p-0.5"
             >
-              {visibilities.map(({ value, label, icon: Icon }) => (
+              {visibilities.map(({ value, icon: Icon }) => (
                 <label
                   key={value}
                   className={cn(
@@ -369,7 +367,8 @@ export function PaperNotes({
                     onChange={() => setVisibility(value)}
                     className="sr-only"
                   />
-                  <Icon className="h-3 w-3" /> {label}
+                  <Icon className="h-3 w-3" />{' '}
+                  {value === 'PRIVATE' ? 'Only me' : `The ${group}`}
                 </label>
               ))}
             </div>
@@ -385,7 +384,8 @@ export function PaperNotes({
           </div>
         )}
 
-        {api.error ? (
+        {/* A failed refresh keeps the notes, and a reply being written */}
+        {api.error && !api.notes ? (
           <ErrorPanel error={api.error} />
         ) : api.isLoading || !api.notes ? (
           <div className="space-y-3">
