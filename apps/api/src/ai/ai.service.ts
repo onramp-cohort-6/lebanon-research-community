@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
@@ -15,6 +16,7 @@ import {
   PRICES_PER_MILLION,
 } from './ai.constants';
 import {
+  ANSWER_CUT_SHORT,
   AiProviderError,
   estimateTokens,
   type AiProvider,
@@ -46,6 +48,11 @@ export class AiService {
     @Inject(AI_PROVIDER) private readonly provider: AiProvider,
     private readonly prisma: PrismaService,
   ) {}
+
+  /** The model name answers are cached under: the fake never shares Gemini's. */
+  get chatModel(): string {
+    return this.provider.name === 'fake' ? 'fake' : CHAT_MODEL;
+  }
 
   /**
    * Pass every text the job has in one call: up to 100 go in each request.
@@ -82,10 +89,21 @@ export class AiService {
     }
   }
 
-  /** Streams an answer piece by piece; the ai_run row is written at the end. */
+  /**
+   * Streams an answer piece by piece; the ai_run row is written at the end.
+   * `usable`, when given, judges the whole answer: one the caller cannot use
+   * is recorded as ERROR (its tokens still billed), so it does not count
+   * against the club's quota as a successful call. With `requireComplete`, an
+   * answer the model did not finish (token limit, recitation) throws an
+   * AiProviderError after the call is recorded as ERROR with its real usage.
+   */
   async *streamChat(
     context: AiCallContext,
     request: ChatRequest,
+    options: {
+      usable?: (answer: string) => boolean;
+      requireComplete?: boolean;
+    } = {},
   ): AsyncGenerator<string> {
     requireActingUser(context);
     await this.checkMonthlyLimit(context);
@@ -97,6 +115,10 @@ export class AiService {
       for await (const event of this.provider.streamChat(request)) {
         if (event.type === 'done') {
           usage = event.usage;
+          if (options.requireComplete && !event.complete) {
+            this.logger.warn(`${context.feature}: the answer was cut short`);
+            throw new AiProviderError('ERROR', ANSWER_CUT_SHORT);
+          }
         } else {
           written += event.text;
           yield event.text;
@@ -109,6 +131,10 @@ export class AiService {
       if (status === 'OK' && !usage) {
         // The caller stopped reading (the browser closed the stream)
         this.logger.log(`${context.feature}: answer stopped before the end`);
+      }
+      if (status === 'OK' && usage && options.usable?.(written) === false) {
+        this.logger.warn(`${context.feature}: the answer was not usable`);
+        status = 'ERROR';
       }
       // No usage from the provider: a request refused before any text is not
       // billed; once text has streamed (or the reader left early), estimate
@@ -150,14 +176,28 @@ export class AiService {
     const monthStart = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
     );
-    const used = await this.prisma.forWorkspace(
+    const { member, used } = await this.prisma.forWorkspace(
       workspaceId,
       context.userId as string, // requireActingUser ran first
-      (tx) =>
-        tx.aiRun.count({
+      async (tx) => ({
+        // Checked with every call, not only when the request came in: a job
+        // or a retry that runs after the person left the club must not call
+        // the model with the club's data (row-level security would also hide
+        // the club's usage from them, so the quota would read zero)
+        member: await tx.membership.count({
+          where: { userId: context.userId as string },
+        }),
+        used: await tx.aiRun.count({
           where: { workspaceId, status: 'OK', createdAt: { gte: monthStart } },
         }),
+      }),
     );
+    if (member === 0) {
+      this.logger.warn(
+        `${context.feature}: user ${context.userId} is no longer in workspace ${workspaceId}`,
+      );
+      throw new ForbiddenException('You are no longer a member of this club.');
+    }
     if (used >= workspace.aiMonthlyLimit) {
       const nextMonth = new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),

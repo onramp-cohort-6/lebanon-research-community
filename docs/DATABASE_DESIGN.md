@@ -45,6 +45,32 @@ Indexes: `(workspaceId, createdAt)` for the monthly meter, `(userId, createdAt)`
 - Key: `UNIQUE(paperId, kind, promptVersion)`.
 - Kept separate from the spec's workspace `PaperSummary` on purpose. The public table has no `workspaceId` and no RLS, and it can never hold text from a private copy.
 
+**`PaperSummary`** (task-22, built) — one AI reading mode of one club's paper. The row is the cache and the lock.
+
+| Column                   | Type                                 | Notes                                                                                                                                                                                                        |
+| :----------------------- | :----------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | uuid PK (UUIDv7)                     |                                                                                                                                                                                                              |
+| `workspaceId`            | uuid                                 | Tenant column; part of the composite FK below                                                                                                                                                                |
+| `workspacePaperId`       | uuid                                 | Composite FK `(workspace_id, workspace_paper_id)` → `workspace_paper(workspace_id, id)`, Cascade                                                                                                             |
+| `mode`                   | text + `CHECK`                       | `SUMMARY`, `PLAIN_ENGLISH`, `TECHNICAL`, `GAPS`                                                                                                                                                              |
+| `promptVersion`, `model` | text                                 | Both are part of the key: a new prompt or model is a new answer (schema-review §9)                                                                                                                           |
+| `status`                 | text + `CHECK`, default `GENERATING` | `GENERATING`, `READY`, `FAILED`; a `READY` row has `blocks` (`paper_summary_ready_blocks_check`)                                                                                                             |
+| `blocks`                 | jsonb, null until `READY`            | The contract's `blocks`: headings with points, each point with its checked citations                                                                                                                         |
+| `failureReason`          | text, null                           | A short message for a person, set when `FAILED`                                                                                                                                                              |
+| `createdAt`, `updatedAt` | timestamptz                          | `updatedAt` is touched every 15 s while generating: a `GENERATING` row untouched for 2 minutes is a crashed run, taken over under a new `id` (the id is the claim, so a slow earlier run cannot write to it) |
+
+Key: `UNIQUE(workspacePaperId, mode, promptVersion, model)` (`paper_summary_cache_key`). Index `(workspaceId)`. Forced RLS with the plain tenant policy `paper_summary_member`. One request claims the row (`INSERT ... ON CONFLICT DO NOTHING`, or a conditional `UPDATE` of a `FAILED` or stale row); the others wait for it, so a paper is read by the model once per mode.
+
+**`PaperChat`, `ChatMessage`, `ChatCitation`** (task-27, built) — a member's saved conversation with one paper. Forced RLS with one policy each (`paper_chat_author`, `chat_message_author`, `chat_citation_author`): the row's `workspace_id` is the one in scope, its `user_id` is the caller and the caller is a member, so a chat is its author's only and a member who left the club loses it. Every row carries `workspaceId` and `userId` (the chat's author) so each policy is a plain column check.
+
+| Table           | Columns                                                                                                                                                                                                                                                                                                                               | Keys and indexes                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paper_chat`    | `id`, `workspaceId` (FK Workspace, Cascade), `userId` (FK User, Cascade), `scope` (`PAPER`, `LIBRARY`), `workspacePaperId` (null for `LIBRARY`), `title` (the first question cut at 80 characters on a word), `memory` (rolling summary of older turns), `memoryThroughMessageId`, `createdAt`, `updatedAt` (bumped by every message) | `UNIQUE(workspaceId, id)` (target of the messages' composite FK); composite FK `(workspace_id, workspace_paper_id)` → `workspace_paper`, Cascade; `CHECK paper_chat_scope_check` and `paper_chat_scope_paper_check`; index `(workspaceId, userId, workspacePaperId, updatedAt DESC)` for "my chats on this paper, newest first" (it leads with `workspace_id`, so no separate one), `(userId)`, `(workspaceId, workspacePaperId)` |
+| `chat_message`  | `id`, `workspaceId`, `userId`, `chatId`, `role` (`USER`, `ASSISTANT`), `text` (the question, or the answer's points joined by blank lines: what the next prompt sends as history), `points` (jsonb, ASSISTANT only), `grounded` (ASSISTANT only: false is "No source found"), `status` (`READY`, `FAILED`), `createdAt`               | `UNIQUE(workspaceId, id)`; composite FK `(workspace_id, chat_id)` → `paper_chat`, Cascade; `CHECK` on `role` and `status`; index `(chatId, createdAt)`. A `FAILED` answer is kept so the chat shows it and is never sent back to the model                                                                                                                                                                                        |
+| `chat_citation` | `id`, `workspaceId`, `userId`, `messageId`, `workspacePaperId`, `chunkId` (null once the chunk is re-made), `sectionNumber`, `paragraphId`, `position` (order within the message), `createdAt`                                                                                                                                        | Composite FKs `(workspace_id, message_id)` → `chat_message`, Cascade, and `(workspace_id, workspace_paper_id)` → `workspace_paper`, Cascade; `chunk_id` → `paper_chunk`, SetNull; indexes on `messageId`, `workspacePaperId`, `chunkId`                                                                                                                                                                                           |
+
+Retrieval for a question is exact search over the paper's `paper_chunk` rows (`ORDER BY embedding <=> $vector LIMIT 8`, no vector index: schema-review §7), written as raw SQL that names `workspace_id` and `workspace_paper_id` itself.
+
 **`SessionPrep`** — questions and reading plan for a club session.
 
 - Columns: `id`, `workspaceId`, `sessionId` (FK → ClubSession, Cascade), `promptVersion`, `overview` text, `questions` jsonb (`text` plus an optional cited section), `readingGuide` jsonb, `model`, `generatedAt`.
@@ -285,62 +311,62 @@ Notation: `||--o{` is one-to-many, `||--o|` is one-to-zero-or-one, `}o--o{` is m
 
 Every table is in the phase of the task that builds it (`backlog/`): **Core** is Sprints 1 to 5 and the minimum bar, **W4** is the paper chat (PROJECT_CONTEXT.md §9), and **Stretch** is built only when no Core task is ready. A Stretch table stays in the diagrams below so the design is complete, but nothing Core depends on it. §7.0 draws only the Core tables.
 
-| Table                    | Phase   | Task         |
-| :----------------------- | :------ | :----------- |
-| `User`                   | Core    | built        |
-| `ResearcherProfile`      | Core    | task-10      |
-| `Affiliation`            | Core    | built        |
-| `Organization`           | Core    | built        |
-| `OrganizationUnit`       | Core    | built        |
-| `OrganizationAdmin`      | Core    | built        |
-| `Achievement`            | Core    | task-12      |
-| `Connection`             | Core    | task-11      |
-| `ResearcherInterest`     | Core    | task-25      |
-| `Subtopic`               | Core    | task-25      |
-| `Topic`                  | Core    | task-25      |
-| `StoredFile`             | Core    | built        |
-| `WorkspacePaper`         | Core    | task-17      |
-| `Workspace`              | Core    | task-3       |
-| `Membership`             | Core    | task-3       |
-| `JoinRequest`            | Core    | task-13      |
-| `Invitation`             | Core    | task-14      |
-| `ClubRating`             | Core    | task-16      |
-| `EmailPreference`        | Core    | task-77      |
-| `EmailConsentEvent`      | Core    | task-77      |
-| `WorkspaceSubtopic`      | Core    | task-25      |
-| `ClubSession`            | Core    | task-32      |
-| `Paper`                  | Core    | task-17      |
-| `PaperAuthor`            | Core    | task-17      |
-| `PaperSubtopic`          | Core    | task-25      |
-| `PaperChunk`             | Core    | task-20      |
-| `PaperRating`            | Core    | task-34      |
-| `PaperNote`              | Core    | task-31      |
-| `Collection`             | Core    | task-33      |
-| `CollectionPaper`        | Core    | task-33      |
-| `Notification`           | Core    | task-52      |
-| `AuditLog`               | Core    | task-12      |
-| `PaperSummary`           | Core    | task-22      |
-| `AiRun`                  | Core    | built        |
-| `PaperChat`              | W4      | task-27      |
-| `ChatMessage`            | W4      | task-27      |
-| `ChatCitation`           | W4      | task-27      |
-| `CollaboratorSuggestion` | Stretch | task-46      |
-| `SessionAttendee`        | Stretch | task-44      |
-| `SessionPrep`            | Stretch | task-46      |
-| `Post`                   | Stretch | task-41      |
-| `PostAttachment`         | Stretch | task-59      |
-| `PostComment`            | Stretch | task-59      |
-| `PostReaction`           | Stretch | task-59      |
-| `SavedPost`              | Stretch | task-59      |
-| `PostTopic`              | Stretch | task-46      |
-| `PublicPaperSummary`     | Stretch | task-53      |
-| `FeedDigest`             | Stretch | task-46      |
-| `Recommendation`         | Stretch | task-42      |
-| `RecommendationFeedback` | Stretch | task-42      |
-| `McpClient`              | Stretch | cut, task-63 |
-| `McpToolSetting`         | Stretch | cut, task-63 |
-| `McpToken`               | Stretch | cut, task-63 |
-| `McpWorkspaceGrant`      | Stretch | cut, task-63 |
+| Table                    | Phase   | Task            |
+| :----------------------- | :------ | :-------------- |
+| `User`                   | Core    | built           |
+| `ResearcherProfile`      | Core    | task-10         |
+| `Affiliation`            | Core    | built           |
+| `Organization`           | Core    | built           |
+| `OrganizationUnit`       | Core    | built           |
+| `OrganizationAdmin`      | Core    | built           |
+| `Achievement`            | Core    | task-12         |
+| `Connection`             | Core    | task-11         |
+| `ResearcherInterest`     | Core    | task-25         |
+| `Subtopic`               | Core    | task-25         |
+| `Topic`                  | Core    | task-25         |
+| `StoredFile`             | Core    | built           |
+| `WorkspacePaper`         | Core    | task-17         |
+| `Workspace`              | Core    | task-3          |
+| `Membership`             | Core    | task-3          |
+| `JoinRequest`            | Core    | task-13         |
+| `Invitation`             | Core    | task-14         |
+| `ClubRating`             | Core    | task-16         |
+| `EmailPreference`        | Core    | task-77         |
+| `EmailConsentEvent`      | Core    | task-77         |
+| `WorkspaceSubtopic`      | Core    | task-25         |
+| `ClubSession`            | Core    | task-32         |
+| `Paper`                  | Core    | task-17         |
+| `PaperAuthor`            | Core    | task-17         |
+| `PaperSubtopic`          | Core    | task-25         |
+| `PaperChunk`             | Core    | task-20         |
+| `PaperRating`            | Core    | task-34         |
+| `PaperNote`              | Core    | task-31         |
+| `Collection`             | Core    | task-33         |
+| `CollectionPaper`        | Core    | task-33         |
+| `Notification`           | Core    | task-52         |
+| `AuditLog`               | Core    | task-12         |
+| `PaperSummary`           | Core    | task-22         |
+| `AiRun`                  | Core    | built           |
+| `PaperChat`              | W4      | built (task-27) |
+| `ChatMessage`            | W4      | built (task-27) |
+| `ChatCitation`           | W4      | built (task-27) |
+| `CollaboratorSuggestion` | Stretch | task-46         |
+| `SessionAttendee`        | Stretch | task-44         |
+| `SessionPrep`            | Stretch | task-46         |
+| `Post`                   | Stretch | task-41         |
+| `PostAttachment`         | Stretch | task-59         |
+| `PostComment`            | Stretch | task-59         |
+| `PostReaction`           | Stretch | task-59         |
+| `SavedPost`              | Stretch | task-59         |
+| `PostTopic`              | Stretch | task-46         |
+| `PublicPaperSummary`     | Stretch | task-53         |
+| `FeedDigest`             | Stretch | task-46         |
+| `Recommendation`         | Stretch | task-42         |
+| `RecommendationFeedback` | Stretch | task-42         |
+| `McpClient`              | Stretch | cut, task-63    |
+| `McpToolSetting`         | Stretch | cut, task-63    |
+| `McpToken`               | Stretch | cut, task-63    |
+| `McpWorkspaceGrant`      | Stretch | cut, task-63    |
 
 `OrganizationUnit` and `OrganizationAdmin` are Core as flat units with organization-wide or per-unit admins; nesting units under units (`parentId`, `depth`) and an admin covering the units below theirs are Stretch (task-45).
 
@@ -889,7 +915,9 @@ erDiagram
     uuid workspacePaperId FK
     text mode
     text promptVersion
-    jsonb blocks
+    text model
+    text status "GENERATING, READY, FAILED"
+    jsonb blocks "null until READY"
   }
   PaperChat {
     uuid id PK
@@ -897,22 +925,30 @@ erDiagram
     uuid userId FK
     text scope "NEW column: PAPER, LIBRARY"
     uuid workspacePaperId FK "null when LIBRARY"
+    text title
+    text memory "rolling summary of older turns"
   }
   ChatMessage {
     uuid id PK
     uuid workspaceId FK
+    uuid userId "the chat's author"
     uuid chatId FK
     text role "USER, ASSISTANT"
-    text body
+    text text "question, or the points joined"
+    jsonb points "ASSISTANT only"
     bool grounded "NEW column"
+    text status "READY, FAILED"
   }
   ChatCitation {
     uuid id PK
     uuid workspaceId FK
+    uuid userId "the chat's author"
     uuid messageId FK
     uuid workspacePaperId FK "NEW column"
+    uuid chunkId FK "SetNull"
     text sectionNumber
     text paragraphId
+    int position
   }
   FeedDigest {
     uuid id PK "NEW"
@@ -1269,12 +1305,14 @@ These rules apply to every table in this document and in the spec. They come fro
 | `post`                    | `post_workspace_visibility_check`: `(visibility = 'WORKSPACE') = (workspace_id IS NOT NULL)`                                                                                                                      |
 | `post`                    | `post_one_attachment_check`: `attachment_type` is null and no `attached_*_id` is set, or it names the one `attached_*_id` that is set                                                                             |
 | `post`                    | `post_visibility_check`, `post_category_check`, `post_attachment_type_check`: allowed values                                                                                                                      |
-| `paper_chat`              | `paper_chat_scope_check`: `(scope = 'PAPER') = (workspace_paper_id IS NOT NULL)`                                                                                                                                  |
+| `paper_chat`              | `paper_chat_scope_check`: `scope IN ('PAPER', 'LIBRARY')`; `paper_chat_scope_paper_check`: `(scope = 'PAPER') = (workspace_paper_id IS NOT NULL)`                                                                 |
+| `chat_message`            | `chat_message_role_check`: `USER`, `ASSISTANT`; `chat_message_status_check`: `READY`, `FAILED`                                                                                                                    |
 | `collaborator_suggestion` | `collaborator_suggestion_not_self_check`: `user_id <> suggested_user_id`                                                                                                                                          |
 | `organization_unit`       | `organization_unit_depth_check`: `depth BETWEEN 0 AND 3`; `organization_unit_kind_check`                                                                                                                          |
 | `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                                                                                               |
 | `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_kind_check` (CLUB or LAB; the personal checks were dropped in task-63)                                            |
 | `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check` |
+| `paper_summary`           | `paper_summary_mode_check`, `paper_summary_status_check`, `paper_summary_ready_blocks_check` (task-22)                                                                                                            |
 | `ai_run`                  | `ai_run_feature_check`, plus the `kind` and `source` checks on `public_paper_summary`, `recommendation` and `mcp_token`                                                                                           |
 | `email_consent_event`     | `email_consent_event_category_check`, `email_consent_event_source_check`: allowed values (task-77)                                                                                                                |
 | `club_updates_email`      | `club_updates_email_status_check`: PENDING, SENT, EMPTY (task-78)                                                                                                                                                 |
