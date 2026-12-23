@@ -12,6 +12,9 @@ import { LibrarySearchService } from './library-search.service';
 import { PapersController } from './papers.controller';
 import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
 import { PapersService } from './papers.service';
+import { AskService } from './ask/ask.service';
+import { PaperChatsService } from './ask/chats.service';
+import { ReadingService } from './reading/reading.service';
 import {
   PAPER_INDEX_DEAD_QUEUE,
   PAPER_INDEX_QUEUE,
@@ -55,6 +58,9 @@ import {
   controllers: [PapersController],
   providers: [
     PapersService,
+    ReadingService,
+    AskService,
+    PaperChatsService,
     LibrarySearchService,
     PaperLookupProcessor,
     PaperIndexProcessor,
