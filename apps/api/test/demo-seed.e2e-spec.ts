@@ -11,6 +11,7 @@ import type {
   WorkspacePaperListResponse,
 } from '@repo/contracts';
 import type { PrismaClient } from '@repo/db';
+import { EMBEDDING_MODEL } from '../src/ai/ai.constants';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
 import { SessionService } from '../src/auth/session.service';
@@ -28,6 +29,7 @@ describe('Demo on the seeded data (e2e)', () => {
   const FIRST = 'beirut-ai-reading-club';
   const SECOND = 'biomed-journal-club';
   const LAB = 'aub-ai-lab';
+  let requestId: string | undefined;
 
   const as = (who: string) => {
     const agent = request.agent(app.getHttpServer());
@@ -77,6 +79,10 @@ describe('Demo on the seeded data (e2e)', () => {
   }, 60_000);
 
   afterAll(async () => {
+    // The notice to the admin outlives the visitor who caused it
+    await prisma.notification.deleteMany({
+      where: { idempotencyKey: { startsWith: `join-request:${requestId}:` } },
+    });
     await prisma.user.delete({ where: { id: ids.visitor } });
     await prisma.$disconnect();
     await app.close();
@@ -127,6 +133,7 @@ describe('Demo on the seeded data (e2e)', () => {
       await as('layla').get(`/workspaces/${ids[FIRST]}/members`).expect(200)
     ).body as MemberListResponse;
     const waiting = members.joinRequests.find((r) => r.user.id === ids.visitor);
+    requestId = waiting?.id;
     await as('layla')
       .patch(`/workspaces/${ids[FIRST]}/join-requests/${waiting?.id}`)
       .send({ decision: 'APPROVE' })
@@ -146,6 +153,11 @@ describe('Demo on the seeded data (e2e)', () => {
       const sum = club.clubRatings.reduce((total, r) => total + r.stars, 0);
       expect(club.ratingCount).toBe(club.clubRatings.length);
       expect(club.ratingSum).toBe(sum);
+      for (const part of ['clarity', 'activity', 'mentorship'] as const) {
+        const given = club.clubRatings.flatMap((r) => r[part] ?? []);
+        expect(club[`${part}Count`]).toBe(given.length);
+        expect(club[`${part}Sum`]).toBe(given.reduce((a, b) => a + b, 0));
+      }
       const raters = club.clubRatings.map((r) => r.userId);
       expect(raters).not.toContain(club.founderId);
       for (const admin of admins) expect(raters).not.toContain(admin.userId);
@@ -167,9 +179,17 @@ describe('Demo on the seeded data (e2e)', () => {
           .expect(200)
       ).body as PaperReaderResponse;
       expect(sections.length).toBeGreaterThan(5);
-      await prisma.paperChunk.findFirstOrThrow({
-        where: { workspaceId: ids[club], workspacePaperId: paper?.id },
-      });
+      // The credit its licence asks for
+      expect(sections.at(-1)?.heading).toBe('Source and licence');
+      expect(JSON.stringify(sections.at(-1))).toContain('CC BY 4.0');
+      // Every chunk has its vector, or search would miss it
+      const chunks = await prisma.$queryRaw<{ all: number; ready: number }[]>`
+        SELECT count(*)::int AS all, count(embedding)::int AS ready
+        FROM "public"."paper_chunk"
+        WHERE workspace_paper_id = ${paper?.id}::uuid
+          AND embedding_model = ${EMBEDDING_MODEL}`;
+      expect(chunks[0]!.all).toBeGreaterThan(5);
+      expect(chunks[0]!.ready).toBe(chunks[0]!.all);
     }
   });
 

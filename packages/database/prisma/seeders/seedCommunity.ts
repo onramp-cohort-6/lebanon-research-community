@@ -81,7 +81,7 @@ export async function seedConnections(prisma: PrismaClient) {
           ? new Date(requestedAt.getTime() + DAY / 2)
           : null,
       },
-      update: {}, // keep whatever the pair became while trying it
+      update: {}, // an answered request is kept; a removed one comes back
     });
   }
   console.log(`Seeded ${CONNECTIONS.length} connections`);

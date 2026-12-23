@@ -68,6 +68,21 @@ async function catalogEntry(prisma: PrismaClient, paper: DemoPaper) {
   return id;
 }
 
+/**
+ * The credit CC BY asks for, as the reader's last section. Marked like the
+ * references, so it never reaches search or an AI prompt.
+ */
+export const creditSection = (paper: DemoPaper) => ({
+  number: '',
+  heading: 'Source and licence',
+  isReferences: true,
+  paragraphs: [
+    `${paper.title}, by ${paper.authors.join(', ')}. ${paper.sourceUrl}`,
+    `Shared under ${paper.licence.name}: ${paper.licence.url}`,
+    'Changes made: the text was extracted from the PDF; figures and page layout are left out. The authors do not endorse CedarScholar.',
+  ].map((text, i) => ({ id: `s${paper.sections.length}p${i}`, text })),
+});
+
 /** One club's copy with its chunks, whole or not at all. */
 async function addCopy(
   prisma: PrismaClient,
@@ -86,7 +101,7 @@ async function addCopy(
         indexSource: 'ARXIV_PDF',
         indexedChunks: paper.chunks.length,
         totalChunks: paper.chunks.length,
-        readerText: paper.sections,
+        readerText: [...paper.sections, creditSection(paper)],
       },
       select: { id: true },
     });
