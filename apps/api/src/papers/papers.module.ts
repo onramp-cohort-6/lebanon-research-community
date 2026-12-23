@@ -8,6 +8,7 @@ import {
   FakePaperPdfSource,
   HttpPaperPdfSource,
 } from './indexing/paper-pdf-source';
+import { LibrarySearchService } from './library-search.service';
 import { PapersController } from './papers.controller';
 import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
 import { PapersService } from './papers.service';
@@ -56,6 +57,7 @@ import {
   providers: [
     PapersService,
     ReadingService,
+    LibrarySearchService,
     PaperLookupProcessor,
     PaperIndexProcessor,
     PaperIndexService,

@@ -40,3 +40,15 @@ export const EMBED_GROUP = 100;
 export const LOOKUP_WAITS = 30;
 export const LOOKUP_WAIT_MS = 3_000;
 export const INDEX_PROMPT_VERSION = 'paper-index-v1';
+
+// Search by meaning (task-21)
+export const LIBRARY_SEARCH_PROMPT_VERSION = 'library-search-v1';
+export const LIBRARY_SEARCH_RESULTS = 10; // papers
+/**
+ * Passages less similar than this (cosine) are not shown, so a question the
+ * library cannot answer gets an empty state instead of ten poor results.
+ * Set from one real paper: questions it answers scored 0.656 and up, others
+ * 0.624 and down. Check it on more papers with the closest similarity that
+ * LibrarySearchService logs. It belongs to EMBEDDING_MODEL.
+ */
+export const LIBRARY_SEARCH_MIN_SIMILARITY = 0.64;
