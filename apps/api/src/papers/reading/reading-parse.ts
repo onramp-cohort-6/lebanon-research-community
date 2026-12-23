@@ -1,4 +1,9 @@
-import type { AiMode, Citation, SummaryPoint } from '@repo/contracts';
+import {
+  readingPointEventSchema,
+  type AiMode,
+  type Citation,
+  type SummaryPoint,
+} from '@repo/contracts';
 import type { ReaderSection } from '../indexing/paper-text';
 import { READING_HEADINGS } from './reading-prompts';
 
@@ -93,7 +98,12 @@ export function toPoint(
     citations.push(found);
   }
   if (mode === 'SUMMARY' && citations.length === 0) return null;
-  return { heading, point: { text, citations } };
+  // The shape the stream and the cache promise, checked by the shared schema
+  const checked = readingPointEventSchema.safeParse({
+    heading,
+    point: { text, citations },
+  });
+  return checked.success ? checked.data : null;
 }
 
 /** The points grouped under their headings, in the mode's order. */

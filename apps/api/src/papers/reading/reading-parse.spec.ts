@@ -1,3 +1,4 @@
+import type { Citation } from '@repo/contracts';
 import type { ReaderSection } from '../indexing/paper-text';
 import {
   LineSplitter,
@@ -108,6 +109,14 @@ describe('toPoint', () => {
   it('drops a SUMMARY point with no valid citation', () => {
     expect(toPoint(raw({ cite: ['s9p9'] }), paragraphs, 'SUMMARY')).toBeNull();
     expect(toPoint(raw({ cite: undefined }), paragraphs, 'SUMMARY')).toBeNull();
+  });
+
+  it('drops a point the shared schema refuses', () => {
+    // A paragraph index entry gone wrong: no section number
+    const broken = new Map([
+      ['s1p1', { paragraphId: 's1p1' } as unknown as Citation],
+    ]);
+    expect(toPoint(raw(), broken, 'SUMMARY')).toBeNull();
   });
 
   it('keeps an uncited point in the other modes', () => {

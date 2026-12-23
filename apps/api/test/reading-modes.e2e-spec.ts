@@ -10,6 +10,7 @@ import type { PrismaClient } from '@repo/db';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
 import { AI_PROVIDER } from '../src/ai/ai.constants';
+import type { ChatEvent, ChatRequest } from '../src/ai/ai-provider';
 import { FAKE_CUT_SHORT_MARKER, FakeAiProvider } from '../src/ai/fake.provider';
 import { READING_PROMPT_VERSION } from '../src/papers/reading/reading-prompts';
 import { SessionService } from '../src/auth/session.service';
@@ -152,13 +153,15 @@ describe('AI reading modes (e2e)', () => {
   const readingCalls = () =>
     FakeAiProvider.chatRequests.filter((r) => r.system.includes('<paper>'));
 
+  const fake = new FakeAiProvider();
+
   beforeAll(async () => {
     // Never Gemini, even with a key in the environment: no test calls a model
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(AI_PROVIDER)
-      .useValue(new FakeAiProvider())
+      .useValue(fake)
       .compile();
     app = moduleFixture.createNestApplication();
     setupApp(app);
@@ -442,6 +445,23 @@ describe('AI reading modes (e2e)', () => {
     const mode = 'GAPS';
     // GAPS of paper A was made by the AC 3 test: use a fresh paper
     const paperId = await paperIn('A', 'early');
+    // The model stops after its first complete point until the browser has
+    // gone, so the close lands in the middle of the generation
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const plain = new FakeAiProvider(); // the same answers, unpaused
+    jest.spyOn(fake, 'streamChat').mockImplementationOnce(async function* (
+      request: ChatRequest,
+    ): AsyncGenerator<ChatEvent> {
+      let paused = false;
+      for await (const event of plain.streamChat(request)) {
+        yield event;
+        if (!paused && event.type === 'text' && event.text.includes('\n')) {
+          paused = true;
+          await gate;
+        }
+      }
+    });
     await new Promise<void>((resolve, reject) => {
       const req = http.get(
         {
@@ -460,6 +480,9 @@ describe('AI reading modes (e2e)', () => {
       req.on('error', () => undefined); // the destroy
       setTimeout(() => reject(new Error('no first piece')), 10_000);
     });
+    // Gone while the answer is still being written
+    expect((await rowOf(paperId, mode))?.status).toBe('GENERATING');
+    release();
     let status = '';
     for (let i = 0; i < 100 && status !== 'READY'; i++) {
       status = (await rowOf(paperId, mode))?.status ?? '';

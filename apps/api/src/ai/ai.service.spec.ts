@@ -27,12 +27,15 @@ const request = {
 
 // The scoped helpers run their callback on a client with the same mocks, so a
 // test sees every ai_run write whichever scope it went through
-function scopedPrisma(aiRun: { create: jest.Mock; count?: jest.Mock }) {
+function scopedPrisma(
+  aiRun: { create: jest.Mock; count?: jest.Mock },
+  membership: { count: jest.Mock } = { count: jest.fn().mockResolvedValue(1) },
+) {
   return {
     aiRun,
     forWorkspace: jest.fn(
       (_workspaceId: string, _userId: string, work: (tx: unknown) => unknown) =>
-        work({ aiRun }),
+        work({ aiRun, membership }),
     ),
     forUser: jest.fn((_userId: string, work: (tx: unknown) => unknown) =>
       work({ aiRun }),
@@ -60,6 +63,7 @@ describe('AiService', () => {
   let workspaceFound: jest.Mock;
   let workspaceLimit: jest.Mock;
   let usedThisMonth: jest.Mock;
+  let memberRows: jest.Mock;
 
   async function serviceWith(provider: AiProvider) {
     create = jest.fn().mockResolvedValue({});
@@ -67,8 +71,9 @@ describe('AiService', () => {
     workspaceFound = jest.fn().mockResolvedValue({ id: 'workspace-1' });
     workspaceLimit = jest.fn().mockResolvedValue({ aiMonthlyLimit: 1000 });
     usedThisMonth = jest.fn().mockResolvedValue(0);
+    memberRows = jest.fn().mockResolvedValue(1);
     const prismaStub = {
-      ...scopedPrisma({ create, count: usedThisMonth }),
+      ...scopedPrisma({ create, count: usedThisMonth }, { count: memberRows }),
       user: { findFirst: userFound },
       workspace: { findFirst: workspaceFound, findUnique: workspaceLimit },
     };
@@ -386,6 +391,22 @@ describe('AiService', () => {
 
     expect(rows()).toHaveLength(3);
     expect(rows()[2]).toMatchObject({ userId: null, workspaceId: null });
+  });
+
+  it('refuses a club call by someone who has left the club, before the model is called', async () => {
+    const provider = new FakeAiProvider();
+    const ai = await serviceWith(provider);
+    memberRows.mockResolvedValue(0);
+    const before = FakeAiProvider.chatRequests.length;
+
+    await expect(collect(ai.streamChat(context, request))).rejects.toThrow(
+      'You are no longer a member of this club.',
+    );
+    await expect(ai.embed(context, ['text'], 'query')).rejects.toThrow(
+      'You are no longer a member of this club.',
+    );
+    expect(FakeAiProvider.chatRequests.length).toBe(before);
+    expect(rows()).toEqual([]); // a refused call is not metered
   });
 
   it('writes a club call in the scope of the workspace and the user', async () => {

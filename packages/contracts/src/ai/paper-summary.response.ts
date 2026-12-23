@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dateSchema } from '../common';
 import { aiModeSchema } from './ai-mode.schema';
-import { citationSchema } from './citation.schema';
+import { summaryPointSchema } from './summary-point.schema';
 
 // GET /workspaces/:id/papers/:paperId/ai/:mode for private copies, and
 // GET /papers/:id/ai/:mode for public papers.
@@ -17,12 +17,6 @@ import { citationSchema } from './citation.schema';
 // 403/404 and the rate limiter's 429) are the usual JSON; a monthly quota
 // refusal, a wait that runs out, a cut-short answer and a failed generation
 // arrive as an `error` event.
-export const summaryPointSchema = z.object({
-  text: z.string(),
-  citations: z.array(citationSchema),
-});
-export type SummaryPoint = z.infer<typeof summaryPointSchema>;
-
 export const paperSummaryResponseSchema = z.object({
   mode: aiModeSchema,
   cached: z.boolean(),
