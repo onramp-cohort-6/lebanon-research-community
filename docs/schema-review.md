@@ -54,7 +54,7 @@ Keep the materialized view for `institution_leaderboard`, which is refreshed nig
 
 "Ask this paper" retrieves from one paper, about 50–150 chunks. An exact search, `WHERE workspace_paper_id = $1 ORDER BY embedding <=> $2 LIMIT 8`, on a btree index over `(workspace_id, workspace_paper_id)` is fast and exact.
 
-HNSW with a `workspace_id` filter post-filters its candidates, so a small workspace can get back fewer than _k_ results. Add the HNSW index only when workspace-wide semantic search ships. Turn on pgvector 0.8 iterative scans (`SET hnsw.iterative_scan = relaxed_order`) at the same time.
+HNSW with a `workspace_id` filter post-filters its candidates, so a small workspace can get back fewer than _k_ results. Add the HNSW index only when workspace-wide semantic search ships. Turn on pgvector 0.8 iterative scans (`SET hnsw.iterative_scan = relaxed_order`) at the same time. _Update (task-21): workspace search shipped as an exact comparison within the club instead; the measurements are in ARCHITECTURE.md, Decision Log, 2026-12-21._
 
 Future trigger: semantic search across a workspace's whole library.
 
