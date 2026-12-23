@@ -1,10 +1,11 @@
 ---
 id: TASK-49
 title: 'Club settings: edit details and join policy'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T12:41:05Z'
-updated_date: '2026-12-07T13:19:42Z'
+updated_date: '2026-12-23T12:19:32Z'
 labels:
   - backend
   - frontend
