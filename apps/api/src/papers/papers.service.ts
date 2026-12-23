@@ -329,13 +329,24 @@ export class PapersService {
   /**
    * Fills a catalog entry from Crossref or arXiv (the lookup job). Returns
    * the status written. A service failure is thrown, so the job retries;
-   * `lastAttempt` records it as FAILED instead.
+   * `lastAttempt` records it as FAILED instead, and so does a result that
+   * cannot be saved, so a paper never stays PENDING for the sweep to
+   * retry forever.
    */
   async lookup(paperId: string, lastAttempt: boolean): Promise<string> {
     const paper = await this.prisma.paper.findUnique({
       where: { id: paperId },
     });
-    if (!paper || paper.lookupStatus === 'FOUND') return 'SKIPPED';
+    // FOUND and NOT_FOUND are final: a sweep job that raced a finished
+    // lookup does not ask Crossref or arXiv again. FAILED is retried when the
+    // paper is added again.
+    if (
+      !paper ||
+      paper.lookupStatus === 'FOUND' ||
+      paper.lookupStatus === 'NOT_FOUND'
+    ) {
+      return 'SKIPPED';
+    }
     const id: PaperIdentifier = paper.doi
       ? { kind: 'DOI', value: paper.doi }
       : { kind: 'ARXIV', value: paper.arxivId! }; // paper_identifier_check
@@ -362,26 +373,40 @@ export class PapersService {
       return 'NOT_FOUND';
     }
     // The catalog is public, so this runs outside any workspace
-    await this.prisma.$transaction([
-      this.prisma.paperAuthor.deleteMany({ where: { paperId } }),
-      this.prisma.paperAuthor.createMany({
-        data: details.authors.map((name, position) => ({
-          paperId,
-          position,
-          name: name.slice(0, 300),
-        })),
-      }),
-      this.prisma.paper.update({
+    try {
+      await this.prisma.$transaction([
+        this.prisma.paperAuthor.deleteMany({ where: { paperId } }),
+        this.prisma.paperAuthor.createMany({
+          data: details.authors.map((name, position) => ({
+            paperId,
+            position,
+            name: name.slice(0, 300),
+          })),
+        }),
+        this.prisma.paper.update({
+          where: { id: paperId },
+          data: {
+            title: details.title.slice(0, MAX_TITLE_LENGTH),
+            abstract: details.abstract,
+            year: details.year,
+            venue: details.venue,
+            lookupStatus: 'FOUND',
+          },
+        }),
+      ]);
+    } catch (error) {
+      // A value Postgres refuses (a NUL character in an abstract) fails the
+      // same way every time: give up on the last attempt, as for a lookup
+      this.logger.warn(
+        `lookup ${id.kind} ${id.value} could not be saved${lastAttempt ? ', giving up' : ', will retry'}: ${String(error)}`,
+      );
+      if (!lastAttempt) throw error;
+      await this.prisma.paper.update({
         where: { id: paperId },
-        data: {
-          title: details.title.slice(0, MAX_TITLE_LENGTH),
-          abstract: details.abstract,
-          year: details.year,
-          venue: details.venue,
-          lookupStatus: 'FOUND',
-        },
-      }),
-    ]);
+        data: { lookupStatus: 'FAILED' },
+      });
+      return 'FAILED';
+    }
     this.logger.log(
       `lookup ${id.kind} ${id.value}: found "${details.title.slice(0, 80)}", ${details.authors.length} authors`,
     );
@@ -390,8 +415,9 @@ export class PapersService {
 
   /**
    * Queues the lookup again for catalog entries still PENDING after a while,
-   * oldest first (the scheduled sweep, task-74). Returns how many the queue
-   * took; one whose lookup is still waiting or running is not run twice.
+   * oldest first (the scheduled sweep, task-74). Returns how many were sent
+   * to the queue: BullMQ quietly keeps the job already there for a paper whose
+   * lookup is still waiting or running, so the count can include those.
    */
   async requeueStuckLookups(batchSize = 200): Promise<number> {
     // paper is the public catalog: no workspace and no row-level security
@@ -410,7 +436,7 @@ export class PapersService {
     }
     if (stuck.length > 0) {
       this.logger.log(
-        `sweep queued ${queued} of ${stuck.length} stuck lookups`,
+        `sweep sent ${queued} of ${stuck.length} stuck lookups to the queue (one already waiting there is kept, not added twice)`,
       );
     }
     return queued;

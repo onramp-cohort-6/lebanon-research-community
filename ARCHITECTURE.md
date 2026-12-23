@@ -235,4 +235,4 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-20 — Email templates are React Email components in packages/emails — one branded layout, HTML and text from the same component, a preview server (task-77)
 - 2026-12-20 — A notification is written in the transaction of the action that causes it, through app.notify, and its email is a job with a 5-minute sweeper — nothing is lost when Redis is down and nothing is sent twice by a re-run (task-52)
 - 2026-12-20 — The club updates email is one daily summary at 08:00 Beirut, built per person from the clubs they are in at send time — fewer emails, and nothing from a club they left (task-78)
-- 2026-12-22 — A sweep every 5 minutes re-queues paper lookups PENDING for over 5 minutes — a lookup lost when Redis was down is retried, and the job id keeps it from running twice (task-74)
+- 2026-12-22 — A sweep every 5 minutes re-queues paper lookups PENDING for over 5 minutes — a lookup lost when Redis was down is retried, and the job id keeps a second copy out of the queue while its lookup is waiting or running; a FOUND or NOT_FOUND paper is not looked up again (task-74)
