@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:52:06Z'
-updated_date: '2026-12-23T12:19:19Z'
+updated_date: '2026-12-23T13:37:48Z'
 labels:
   - infra
   - backend
@@ -29,8 +29,8 @@ Guide (DevOps): a seeding script that works from a clean database with realistic
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Runs from an empty database in one command
-- [ ] #2 Lebanese institutions, two or more clubs and a lab, researchers with verified achievements, ratings
+- [x] #1 Runs from an empty database in one command
+- [x] #2 Lebanese institutions, two or more clubs and a lab, researchers with verified achievements, ratings
 - [ ] #3 Papers are already indexed, so the demo never waits
 - [ ] #4 Every demo step works on the seeded data
 <!-- AC:END -->
@@ -38,11 +38,17 @@ Guide (DevOps): a seeding script that works from a clean database with realistic
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+AC 3 and 4 wait for the demo papers' vectors: they need a GEMINI_API_KEY and one run of npm run demo:papers -- embed. Until then papers open and summarise, but search and Ask find nothing in them.
+<!-- SECTION:NOTES:END -->
