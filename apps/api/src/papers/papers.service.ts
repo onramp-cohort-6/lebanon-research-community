@@ -42,14 +42,16 @@ export interface PaperLookupJob {
   paperId: string; // a public catalog row, no workspace
 }
 
-const paperInclude = {
+export const paperInclude = {
   workspace: { select: { id: true, slug: true, name: true } },
   paper: { include: { authors: { orderBy: { position: 'asc' } } } },
   addedBy: { select: { id: true, name: true } },
 } satisfies Prisma.WorkspacePaperInclude;
 
 // The reader's text can be hundreds of KB a paper: only the reader loads it
-const paperOmit = { readerText: true } satisfies Prisma.WorkspacePaperOmit;
+export const paperOmit = {
+  readerText: true,
+} satisfies Prisma.WorkspacePaperOmit;
 
 type PaperRow = Prisma.WorkspacePaperGetPayload<{
   include: typeof paperInclude;
@@ -59,7 +61,7 @@ type PaperRow = Prisma.WorkspacePaperGetPayload<{
 const isUniqueViolation = (error: unknown) =>
   (error as { code?: string }).code === 'P2002';
 
-function toResponse(row: PaperRow): WorkspacePaperResponse {
+export function toResponse(row: PaperRow): WorkspacePaperResponse {
   const paper = row.paper;
   return {
     id: row.id,

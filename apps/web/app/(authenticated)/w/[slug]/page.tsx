@@ -17,6 +17,7 @@ import { Invitations } from '@/components/members/invitations';
 import { JoinRequestQueue } from '@/components/members/join-request-queue';
 import { MemberList } from '@/components/members/member-list';
 import { AddPaperDialog } from '@/components/add-paper-dialog';
+import { LibrarySearch } from '@/components/library-search';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { LibraryAsk } from '@/components/ai/library-ask';
 
@@ -39,11 +40,13 @@ function Library({
         </div>
       )}
       {papers?.length ? (
-        <ul className="divide-y divide-gray-200 overflow-hidden rounded-3xl border border-border bg-card">
-          {papers.map((p) => (
-            <PaperRow key={p.id} paper={p} />
-          ))}
-        </ul>
+        <LibrarySearch workspaceId={workspaceId}>
+          <ul className="divide-y divide-gray-200 overflow-hidden rounded-3xl border border-border bg-card">
+            {papers.map((p) => (
+              <PaperRow key={p.id} paper={p} />
+            ))}
+          </ul>
+        </LibrarySearch>
       ) : (
         <StatePanel title="No papers yet">
           {canAdd
