@@ -124,8 +124,54 @@ describe('GeminiAiProvider.streamChat', () => {
     ).toEqual([
       { type: 'text', text: 'Hello ' },
       { type: 'text', text: 'there' },
-      { type: 'done', usage: { inputTokens: 12, outputTokens: 8 } },
+      {
+        type: 'done',
+        usage: { inputTokens: 12, outputTokens: 8 },
+        complete: true,
+      },
     ]);
+  });
+
+  it('passes the output cap and the temperature to Gemini', async () => {
+    const generateContentStream = jest
+      .fn()
+      .mockResolvedValue(
+        chunks({ text: 'ok', candidates: [{ finishReason: 'STOP' }] }),
+      );
+    await events(
+      geminiWith({ generateContentStream }).streamChat({
+        ...request,
+        maxOutputTokens: 100,
+        temperature: 0.2,
+      }),
+    );
+    expect(generateContentStream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({
+          maxOutputTokens: 100,
+          temperature: 0.2,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it.each([
+    ['STOP', true],
+    ['MAX_TOKENS', false],
+    ['RECITATION', false],
+    [undefined, false], // no finish reason at all
+  ])('reports complete for finish reason %s: %s', async (reason, complete) => {
+    const generateContentStream = jest.fn().mockResolvedValue(
+      chunks(
+        { text: 'Hello ' },
+        { text: 'there', candidates: reason ? [{ finishReason: reason }] : [] },
+        { candidates: [{ content: {} }] }, // a later chunk with no reason keeps the last one
+      ),
+    );
+    const seen = await events(
+      geminiWith({ generateContentStream }).streamChat(request),
+    );
+    expect(seen.at(-1)).toMatchObject({ type: 'done', complete });
   });
 
   it.each(['SAFETY', 'PROHIBITED_CONTENT', 'SPII', 'BLOCKLIST'])(
