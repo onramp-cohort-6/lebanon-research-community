@@ -4,6 +4,7 @@ title: Monitoring with Prometheus and Grafana (local, optional profile)
 status: To Do
 assignee: []
 created_date: '2026-12-21T14:57:54Z'
+updated_date: '2026-12-23T06:56:59Z'
 labels:
   - backend
   - infra
@@ -25,9 +26,9 @@ Metrics worth showing are the app's own: AI spend per club, papers stuck in inde
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The API exposes Prometheus metrics with prom-client on a separate internal port (not the public API port), never behind the auth guard or the rate limit, and not published outside the Docker network
-- [ ] #2 Metrics: requests by route and status with a response-time histogram; BullMQ waiting and failed jobs per queue (mail, notifications, club-updates, paper-index, its dead-letter queue); rate-limit refusals; route labels use the route pattern, never ids, so cardinality stays bounded
-- [ ] #3 docker-compose.yml runs Prometheus and Grafana under an optional 'monitoring' profile; npm run setup and the README quick start (and its CI job) do not start them
-- [ ] #4 Grafana's data sources and one dashboard are provisioned from files in the repo: traffic, error rate, p95 latency, queue backlogs, and AI cost per club and per feature read from ai_run in Postgres through a read-only role
+- [ ] #2 Metrics: requests by route and status with a response-time histogram; BullMQ waiting and failed jobs for every queue (mail, notifications, club-updates, paper-lookup, paper-index and its dead-letter queue, files, ranking); rate-limit refusals; route labels use the route pattern, never ids, so cardinality stays bounded
+- [ ] #3 docker-compose.yml runs Prometheus and Grafana under an optional 'monitoring' profile, for the full Docker setup (the 'app' profile): Prometheus scrapes the API container inside the Docker network. Under npm run dev the API still serves metrics, on localhost only, and the monitoring profile is not supported; the README says so. npm run setup and the README quick start (and its CI job) do not start them
+- [ ] #4 Grafana's data sources and one dashboard are provisioned from files in the repo: traffic, error rate, p95 latency, queue backlogs, and AI cost per club and per feature read from ai_run in Postgres through a read-only role. ai_run has forced row-level security and only cedar_app may read it today, so a migration adds the role and its own SELECT policy on ai_run (read only, no other table), and the panel reads totals per club and feature, never user ids
 - [ ] #5 Two alert rules exist and are documented: a 5xx rate above a threshold, and a growing paper-index dead-letter queue
 - [ ] #6 No metric carries personal data (no emails, names or user ids as labels)
 - [ ] #7 A unit test checks the metrics endpoint's output; the README and ARCHITECTURE.md (with a Decision Log line) say how to start it and what each panel means
