@@ -5,12 +5,10 @@
  * can be exercised before the backend lands.
  */
 import {
-  aiModeSchema,
   askPaperRequestSchema,
   type AskPaperResponse,
   type ConnectionAnswerRequest,
   type ConnectionStateResponse,
-  type PaperSummaryResponse,
 } from '@repo/contracts';
 import { ApiError } from '../api';
 import * as db from './fixtures';
@@ -158,38 +156,6 @@ const routes: [string, string, Handler][] = [
         }
         r.connectionStatus = 'NONE';
       }),
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/papers/:pid/ai/:mode',
-    ({ params }): PaperSummaryResponse => {
-      const paper = findPaper(params.wid ?? '', params.pid ?? '');
-      const mode = parse(aiModeSchema, params.mode);
-      if (paper.index.status !== 'INDEXED') {
-        throw new ApiError(409, 'AI help opens once the paper is indexed.');
-      }
-      const blocks =
-        paper.id === db.id(301)
-          ? db.attentionSummaries[mode]
-          : [
-              {
-                heading: 'Overview',
-                points: [
-                  {
-                    text: 'Demo data only includes AI output for “Attention Is All You Need”.',
-                    citations: [{ sectionNumber: '1', paragraphId: 'g1' }],
-                  },
-                ],
-              },
-            ];
-      return {
-        mode,
-        cached: mode !== 'GAPS',
-        generatedAt: '2026-12-03T09:12:00.000Z',
-        blocks,
-      };
-    },
   ],
 
   [

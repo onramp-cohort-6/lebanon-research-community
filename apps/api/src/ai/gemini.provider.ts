@@ -127,13 +127,17 @@ export class GeminiAiProvider implements AiProvider {
           role: m.role,
           parts: [{ text: m.text }],
         })),
-        config: { systemInstruction: request.system },
+        config: {
+          systemInstruction: request.system,
+          maxOutputTokens: request.maxOutputTokens,
+        },
       }),
     );
 
     let inputTokens: number | undefined;
     let outputTokens: number | undefined;
     let written = '';
+    let lastReason: FinishReason | undefined;
     try {
       for await (const chunk of stream) {
         if (chunk.promptFeedback?.blockReason) {
@@ -149,6 +153,7 @@ export class GeminiAiProvider implements AiProvider {
             `Gemini stopped the answer: ${reason}`,
           );
         }
+        if (reason) lastReason = reason;
         const meta = chunk.usageMetadata;
         if (meta?.promptTokenCount !== undefined) {
           inputTokens = meta.promptTokenCount;
@@ -176,6 +181,7 @@ export class GeminiAiProvider implements AiProvider {
           ),
         outputTokens: outputTokens ?? estimateTokens(written),
       },
+      complete: lastReason === FinishReason.STOP,
     };
   }
 
