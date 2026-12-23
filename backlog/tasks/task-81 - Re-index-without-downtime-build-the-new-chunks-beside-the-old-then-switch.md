@@ -4,9 +4,10 @@ title: 'Re-index without downtime: build the new chunks beside the old, then swi
 status: To Do
 assignee: []
 created_date: '2026-12-21T09:16:21Z'
+updated_date: '2026-12-23T06:56:07Z'
 labels:
   - backend
-milestone: m-3
+milestone: m-5
 dependencies: []
 priority: medium
 type: feature
