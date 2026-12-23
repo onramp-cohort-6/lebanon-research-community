@@ -8,9 +8,10 @@ import type {
   ClubListRequest,
   ClubListResponse,
   ClubRatingCreateRequest,
+  ClubUpdateRequest,
   JoinRequestCreateRequest,
 } from '@repo/contracts';
-import { apiDelete, apiPost, apiPut, type ApiError } from '@/lib/api';
+import { apiDelete, apiPatch, apiPost, apiPut, type ApiError } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
 export function useClubs(filters: ClubListRequest = {}) {
@@ -84,5 +85,20 @@ export function useClub(slug: string) {
     [slug, mutate, refreshLists],
   );
 
-  return { club: data, error, isLoading, join, cancelJoin, rate };
+  /** An admin edits the settings; send only the ones that change (task-49). */
+  const id = data?.id;
+  const update = useCallback(
+    async (body: ClubUpdateRequest) => {
+      const updated = await apiPatch<ClubDetailResponse>(
+        `/workspaces/${id}`,
+        body,
+      );
+      await mutate(updated, { revalidate: false });
+      refreshLists();
+      return updated;
+    },
+    [id, mutate, refreshLists],
+  );
+
+  return { club: data, error, isLoading, join, cancelJoin, rate, update };
 }
