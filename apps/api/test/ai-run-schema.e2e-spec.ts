@@ -12,6 +12,7 @@ import { ownerPrisma } from './owner-prisma';
 describe('AI metering and pgvector (database)', () => {
   let prisma: PrismaService;
   let ai: AiService;
+  let fake: FakeAiProvider;
   const run = Date.now().toString(36);
   // Undefined until created: teardown deletes only what this run made
   let userId: string | undefined;
@@ -43,6 +44,7 @@ describe('AI metering and pgvector (database)', () => {
     }).compile();
     prisma = moduleRef.get(PrismaService);
     ai = moduleRef.get(AiService);
+    fake = moduleRef.get<FakeAiProvider>(AI_PROVIDER);
 
     userId = (
       await prisma.user.create({
@@ -113,7 +115,22 @@ describe('AI metering and pgvector (database)', () => {
   });
 
   it('keeps the cost, with no user and no workspace, when its user is gone before the insert', async () => {
-    const goneUserId = '01900000-0000-7000-8000-000000000000'; // never created
+    // A member when the call starts, deleted while the model answers
+    const goneUserId = (
+      await prisma.user.create({
+        data: { email: `ai-gone-${run}@ai-run-test.example` },
+      })
+    ).id;
+    await ownerPrisma().membership.create({
+      data: { workspaceId: workspaceId!, userId: goneUserId, role: 'MEMBER' },
+    });
+    const plain = new FakeAiProvider(); // the same vectors
+    jest
+      .spyOn(fake, 'embed')
+      .mockImplementationOnce(async (texts: string[]) => {
+        await prisma.user.delete({ where: { id: goneUserId } });
+        return plain.embed(texts);
+      });
     await ai.embed(
       {
         feature: 'SEMANTIC_SEARCH',
@@ -130,6 +147,38 @@ describe('AI metering and pgvector (database)', () => {
     // Row-level security (task-26) shows a club's rows only to a member, and
     // a deleted user is none: the row is kept for the cost, without the club
     expect(kept).toMatchObject({ userId: null, workspaceId: null });
+  });
+
+  it('refuses a club call by someone who is not a member, before the model', async () => {
+    const outsider = (
+      await prisma.user.create({
+        data: { email: `ai-out-${run}@ai-run-test.example` },
+      })
+    ).id;
+    const calls = jest.spyOn(fake, 'embed');
+    calls.mockClear();
+    try {
+      await expect(
+        ai.embed(
+          {
+            feature: 'SEMANTIC_SEARCH',
+            promptVersion: `out-${run}`,
+            userId: outsider,
+            workspaceId,
+          },
+          ['a question from someone outside the club'],
+          'query',
+        ),
+      ).rejects.toThrow('You are no longer a member of this club.');
+      expect(calls).not.toHaveBeenCalled();
+      expect(
+        await ownerPrisma().aiRun.count({
+          where: { promptVersion: `out-${run}` },
+        }),
+      ).toBe(0);
+    } finally {
+      await prisma.user.delete({ where: { id: outsider } });
+    }
   });
 
   it('refuses a feature not in the contracts list', async () => {

@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
@@ -175,14 +176,28 @@ export class AiService {
     const monthStart = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
     );
-    const used = await this.prisma.forWorkspace(
+    const { member, used } = await this.prisma.forWorkspace(
       workspaceId,
       context.userId as string, // requireActingUser ran first
-      (tx) =>
-        tx.aiRun.count({
+      async (tx) => ({
+        // Checked with every call, not only when the request came in: a job
+        // or a retry that runs after the person left the club must not call
+        // the model with the club's data (row-level security would also hide
+        // the club's usage from them, so the quota would read zero)
+        member: await tx.membership.count({
+          where: { userId: context.userId as string },
+        }),
+        used: await tx.aiRun.count({
           where: { workspaceId, status: 'OK', createdAt: { gte: monthStart } },
         }),
+      }),
     );
+    if (member === 0) {
+      this.logger.warn(
+        `${context.feature}: user ${context.userId} is no longer in workspace ${workspaceId}`,
+      );
+      throw new ForbiddenException('You are no longer a member of this club.');
+    }
     if (used >= workspace.aiMonthlyLimit) {
       const nextMonth = new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
