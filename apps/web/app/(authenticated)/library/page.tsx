@@ -40,7 +40,7 @@ function SavedPosts() {
           href="/home"
           className="rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background"
         >
-          Go to the feed
+          Go to the home page
         </Link>
       }
     >
