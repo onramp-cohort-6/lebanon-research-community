@@ -14,14 +14,14 @@ Every author is listed in the paper's file. **Changes made:** the text was extra
 ## Files
 
 - `<arXiv id>.json`: details, licence, the PDF's SHA-256, the reader's sections and the chunks.
-- `<arXiv id>.vectors.json`: the embedding of each chunk. **Not made yet**: it needs a `GEMINI_API_KEY`.
+- `<arXiv id>.vectors.json`: the embedding of each chunk, made with `gemini-embedding-001`.
 
-To make the vectors, put the team's key in `apps/api/.env`, start the services, run `npm run demo:papers -- embed` once (one metered call for all papers, well under a cent), commit the new files, then run `npm run db:seed`, which fills them in on a database already seeded. The command refuses to run without a key: the fake provider's vectors would never match a real question.
+The vectors only need making again when the papers, the chunking or the embedding model change: put the team's key in `apps/api/.env`, start the services, run `npm run demo:papers -- embed` once (one metered call for all papers, well under a cent), commit the new files, then run `npm run db:seed`, which fills them in on a database already seeded. The command refuses to run without a key: the fake provider's vectors would never match a real question.
 
 ## What works without a key
 
-| Feature                           | No key (fake AI)                                                                           | With a key                  |
-| --------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------- |
-| Opening and reading a paper       | Works                                                                                      | Works                       |
-| Plain English, Summary, Technical | Streams placeholder text                                                                   | Real answers                |
-| Library search and Ask on a paper | Nothing found, even once the vectors ship: a fake question vector does not match real ones | Works once the vectors ship |
+| Feature                           | No key (fake AI)                                               | With a key   |
+| --------------------------------- | -------------------------------------------------------------- | ------------ |
+| Opening and reading a paper       | Works                                                          | Works        |
+| Plain English, Summary, Technical | Streams placeholder text                                       | Real answers |
+| Library search and Ask on a paper | Nothing found: a fake question vector does not match real ones | Works        |

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T11:52:06Z'
-updated_date: '2026-12-23T13:37:48Z'
+updated_date: '2026-12-23T14:04:20Z'
 labels:
   - infra
   - backend
@@ -31,8 +31,8 @@ Guide (DevOps): a seeding script that works from a clean database with realistic
 <!-- AC:BEGIN -->
 - [x] #1 Runs from an empty database in one command
 - [x] #2 Lebanese institutions, two or more clubs and a lab, researchers with verified achievements, ratings
-- [ ] #3 Papers are already indexed, so the demo never waits
-- [ ] #4 Every demo step works on the seeded data
+- [x] #3 Papers are already indexed, so the demo never waits
+- [x] #4 Every demo step works on the seeded data
 <!-- AC:END -->
 
 ## Definition of Done
@@ -50,5 +50,5 @@ Guide (DevOps): a seeding script that works from a clean database with realistic
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-AC 3 and 4 wait for the demo papers' vectors: they need a GEMINI_API_KEY and one run of npm run demo:papers -- embed. Until then papers open and summarise, but search and Ask find nothing in them.
+The vectors are real (gemini-embedding-001, 74 chunks, half a US cent). Checked with a real key on the seeded clubs: search finds the right paper, an off-topic search finds nothing, Ask answers with citations, another club gets 404. Plain English and Summary were checked with the fake AI only. Without a key, search and Ask find nothing in these papers.
 <!-- SECTION:NOTES:END -->
