@@ -13,6 +13,7 @@ import {
   type ClubUpdateRequest,
 } from '@repo/contracts';
 import { ApiError } from '@/lib/api';
+import { kindLabel } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { ClubFormFields } from '@/components/club-form-fields';
 import {
@@ -90,18 +91,17 @@ export function ClubSettingsDialog({
         <form onSubmit={handleSubmit(submit)} className="space-y-5">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">
-              Settings
+              {kindLabel[club.kind]} settings
             </DialogTitle>
             <DialogDescription>
               A new name keeps the same web address, so old links still work.
             </DialogDescription>
           </DialogHeader>
           <ClubFormFields form={form} />
-          {dirtyFields.joinPolicy && (
-            <p role="status" className="text-sm text-gray-600">
-              Requests already waiting and invitations already sent stay valid.
-            </p>
-          )}
+          <p className="text-sm text-gray-600">
+            If you change who can join, requests already waiting and invitations
+            already sent stay valid.
+          </p>
           <DialogFooter>
             <Button
               type="button"

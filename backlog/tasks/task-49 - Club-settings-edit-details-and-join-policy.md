@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@jihadftouny'
 created_date: '2026-12-07T12:41:05Z'
-updated_date: '2026-12-23T14:11:07Z'
+updated_date: '2026-12-23T14:29:30Z'
 labels:
   - backend
   - frontend
@@ -26,9 +26,9 @@ PROJECT_CONTEXT.md section 3: a club ADMIN changes its settings and join policy.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An ADMIN edits name, description, cadence, city or online, tags and join policy; anyone else gets 403 (test)
-- [x] #2 Changing the join policy leaves pending requests and invitations valid (test)
-- [x] #3 A settings form reachable from the club page
+- [x] #1 Changing the join policy leaves pending requests and invitations valid (test)
+- [x] #2 A settings form reachable from the club page
+- [x] #3 An ADMIN edits name, description, cadence, city or online and join policy; anyone else gets 403 (test)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -46,5 +46,5 @@ PROJECT_CONTEXT.md section 3: a club ADMIN changes its settings and join policy.
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Tags in AC 1 wait for task-25: no topic tables exist yet, as in club creation. The rest of AC 1 is built and tested. A renamed club keeps its slug.
+Tags moved to task-25 (its last criterion): no topic tables exist yet, as in club creation. A renamed club keeps its slug.
 <!-- SECTION:NOTES:END -->

@@ -37,10 +37,13 @@ export function ClubFormFields({
           id="club-name"
           placeholder="Beirut ML Reading Group"
           aria-invalid={!!errors.name}
+          aria-describedby={errors.name ? 'club-name-error' : undefined}
           {...register('name')}
         />
         {errors.name && (
-          <p className="text-sm text-error">{errors.name.message}</p>
+          <p id="club-name-error" className="text-sm text-error">
+            {errors.name.message}
+          </p>
         )}
       </div>
       <div className="space-y-2">
@@ -50,10 +53,15 @@ export function ClubFormFields({
           rows={3}
           placeholder="What do you read, and who is it for?"
           aria-invalid={!!errors.description}
+          aria-describedby={
+            errors.description ? 'club-description-error' : undefined
+          }
           {...register('description')}
         />
         {errors.description && (
-          <p className="text-sm text-error">{errors.description.message}</p>
+          <p id="club-description-error" className="text-sm text-error">
+            {errors.description.message}
+          </p>
         )}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -63,10 +71,13 @@ export function ClubFormFields({
             id="club-cadence"
             placeholder="Weekly, Thursdays"
             aria-invalid={!!errors.cadence}
+            aria-describedby={errors.cadence ? 'club-cadence-error' : undefined}
             {...register('cadence')}
           />
           {errors.cadence && (
-            <p className="text-sm text-error">{errors.cadence.message}</p>
+            <p id="club-cadence-error" className="text-sm text-error">
+              {errors.cadence.message}
+            </p>
           )}
         </div>
         <div className="space-y-2">
@@ -75,10 +86,13 @@ export function ClubFormFields({
             id="club-city"
             placeholder="Beirut"
             aria-invalid={!!errors.city}
+            aria-describedby={errors.city ? 'club-city-error' : undefined}
             {...register('city')}
           />
           {errors.city && (
-            <p className="text-sm text-error">{errors.city.message}</p>
+            <p id="club-city-error" className="text-sm text-error">
+              {errors.city.message}
+            </p>
           )}
         </div>
       </div>
