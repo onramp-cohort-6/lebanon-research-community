@@ -337,6 +337,42 @@ describe('Ask this paper (e2e)', () => {
     expect(await prisma.chatMessage.count({ where: { chatId } })).toBe(4);
   });
 
+  it('takes one question at a time per chat, so each answer stays with its question', async () => {
+    const first = await stream('mona', 'A', ids['paper-a']!, {
+      question: QUESTION,
+    });
+    const chatId = chatIdOf(first);
+    // A question still waiting for its answer (another tab, a double click)
+    const waiting = await prisma.chatMessage.create({
+      data: {
+        workspaceId: ids.A!,
+        userId: ids.mona!,
+        chatId,
+        role: 'USER',
+        text: 'a question still being answered',
+      },
+    });
+    const before = askCalls().length;
+    const refused = await ask('mona', 'A', ids['paper-a']!, {
+      question: FOLLOW_UP,
+      chatId,
+    }).expect(409);
+    // ask() reads the body as text, for the stream
+    expect(
+      (JSON.parse(refused.body as string) as { message: string }).message,
+    ).toBe('Wait for the answer to your last question, then ask the next one.');
+    expect(askCalls().length).toBe(before);
+    expect(await prisma.chatMessage.count({ where: { chatId } })).toBe(3);
+
+    // Left unanswered by a crash five minutes ago: it no longer blocks the chat
+    await prisma.$executeRaw`UPDATE chat_message SET created_at = now() - interval '6 minutes' WHERE id = ${waiting.id}::uuid`;
+    const events = await stream('mona', 'A', ids['paper-a']!, {
+      question: FOLLOW_UP,
+      chatId,
+    });
+    expect(events.at(-1)!.event).toBe('done');
+  });
+
   it('remembers the older turns of a long chat as a summary, and the next prompt starts with it', async () => {
     const first = await stream('mira', 'A', ids['paper-a']!, {
       question: QUESTION,

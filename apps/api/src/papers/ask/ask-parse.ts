@@ -1,4 +1,8 @@
-import type { Citation, SummaryPoint } from '@repo/contracts';
+import {
+  summaryPointSchema,
+  type Citation,
+  type SummaryPoint,
+} from '@repo/contracts';
 import type { ReaderSection } from '../indexing/paper-text';
 import { MAX_POINT_CHARS, parseJsonLine } from '../reading/reading-parse';
 
@@ -65,5 +69,7 @@ export function toAskPoint(
     citations.push(citation);
     chunkIds.push(passage.id);
   }
-  return { point: { text, citations }, chunkIds };
+  // The shape the stream and the saved chat promise, checked by the shared schema
+  const point = summaryPointSchema.safeParse({ text, citations });
+  return point.success ? { point: point.data, chunkIds } : null;
 }

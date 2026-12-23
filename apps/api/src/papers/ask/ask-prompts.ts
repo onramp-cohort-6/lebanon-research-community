@@ -5,6 +5,7 @@ import type { Passage } from './ask-parse';
 import {
   ASK_MAX_OUTPUT_TOKENS,
   MEMORY_MAX_OUTPUT_TOKENS,
+  ASK_TEMPERATURE,
 } from './ask.constants';
 
 // The prompts of Ask this paper and of the conversation memory (task-27). Pure
@@ -66,6 +67,7 @@ export function buildAskPrompt(input: {
       },
     ],
     maxOutputTokens: ASK_MAX_OUTPUT_TOKENS,
+    temperature: ASK_TEMPERATURE,
   };
 }
 
@@ -96,5 +98,6 @@ export function buildMemoryPrompt(
       },
     ],
     maxOutputTokens: MEMORY_MAX_OUTPUT_TOKENS,
+    temperature: ASK_TEMPERATURE,
   };
 }

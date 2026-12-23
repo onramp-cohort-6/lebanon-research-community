@@ -20,13 +20,22 @@ export const MEMORY_MAX_OUTPUT_TOKENS = 512;
 
 /**
  * Messages of a chat (question and answer each count) sent verbatim as
- * history: every message the summary does not cover yet, up to HISTORY_MAX.
- * Past HISTORY_MAX, all but the last HISTORY_WINDOW are folded into the
- * summary in one call, so a chat makes one summary call every six exchanges,
- * not one per answer, and a failed summary loses nothing.
+ * history: every message the summary does not cover yet. Past HISTORY_MAX,
+ * all but the last HISTORY_WINDOW are folded into the summary in one call, so
+ * a chat makes one summary call every six exchanges, not one per answer.
+ * Until that summary is saved the messages stay in the window, so a slow or
+ * failed summary drops nothing; HISTORY_HARD_MAX only bounds a chat whose
+ * summaries keep failing.
  */
 export const HISTORY_WINDOW = 10;
 export const HISTORY_MAX = 20;
+export const HISTORY_HARD_MAX = 60;
+
+/** A question with no answer after this long is a crashed run: it no longer blocks the chat. */
+export const ASK_TURN_STALE_MS = 5 * 60_000;
+
+/** Factual answers and summaries: little randomness. */
+export const ASK_TEMPERATURE = 0.2;
 
 /** A chat's title is its first question cut at a word before this length. */
 export const CHAT_TITLE_MAX = 80;

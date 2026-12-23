@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -280,6 +280,27 @@ function ChatPicker({
   );
 }
 
+/** A list or a chat that failed to load, with a way to try again. */
+function LoadProblem({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex items-center justify-between gap-3 rounded-md bg-warning-light p-3 text-sm text-gray-800"
+    >
+      <span>{message}</span>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <RotateCw className="h-3.5 w-3.5" /> Try again
+      </Button>
+    </div>
+  );
+}
+
 function AskView({
   workspaceId,
   paperId,
@@ -290,27 +311,38 @@ function AskView({
   onCite: (c: Citation) => void;
 }) {
   const { ask, pending } = useAsk(workspaceId, paperId);
-  const { chats } = usePaperChats(workspaceId, paperId);
+  const {
+    chats,
+    error: chatsError,
+    reload: reloadChats,
+  } = usePaperChats(workspaceId, paperId);
   const deleteChat = useDeletePaperChat(workspaceId, paperId);
   // null: a chat not started yet (the next question starts it)
   const [chatId, setChatId] = useState<string | null>(null);
-  const { chat, isLoading: chatLoading } = usePaperChat(
-    workspaceId,
-    paperId,
-    chatId,
-  );
+  const {
+    chat,
+    error: chatError,
+    isLoading: chatLoading,
+    reload: reloadChat,
+  } = usePaperChat(workspaceId, paperId, chatId);
   const [problem, setProblem] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     reset,
+    getValues,
     formState: { errors },
   } = useForm<AskPaperRequest>({
     resolver: zodResolver(askPaperRequestSchema),
   });
   const busy = pending !== null;
+  // Set at once, before the pending answer renders: the Enter key and a
+  // suggestion click must not send a second question in the same moment
+  const sending = useRef(false);
 
   const send = async (question: string) => {
+    if (sending.current) return true; // the first one is still on its way
+    sending.current = true;
     setProblem(null);
     try {
       const id = await ask({ question, chatId: chatId ?? undefined });
@@ -324,13 +356,19 @@ function AskView({
           : 'The answer could not be generated. Try again.',
       );
       return false;
+    } finally {
+      sending.current = false;
     }
     return true;
   };
   const onSubmit = async (data: AskPaperRequest) => {
+    if (sending.current) return;
     const question = data.question;
     reset();
-    if (!(await send(question))) reset({ question });
+    // Put the question back, unless the member has typed a new one meanwhile
+    if (!(await send(question)) && !getValues('question')) {
+      reset({ question });
+    }
   };
 
   const onDelete = async (id: string) => {
@@ -344,7 +382,8 @@ function AskView({
 
   const messages = chat?.messages ?? [];
   const lastMessage = messages.at(-1);
-  const empty = messages.length === 0 && !pending && !chatLoading;
+  // A chat that could not load is not an empty one: no suggestions then
+  const empty = messages.length === 0 && !pending && !chatLoading && !chatError;
 
   return (
     <div className="space-y-4">
@@ -362,6 +401,18 @@ function AskView({
         }}
         onDelete={(id) => void onDelete(id)}
       />
+      {chatsError && (
+        <LoadProblem
+          message="Your saved chats could not be loaded."
+          onRetry={reloadChats}
+        />
+      )}
+      {chatError && (
+        <LoadProblem
+          message="This chat could not be opened."
+          onRetry={reloadChat}
+        />
+      )}
       {empty && (
         <div className="space-y-2">
           <p className="text-sm text-gray-600">Try one of these:</p>

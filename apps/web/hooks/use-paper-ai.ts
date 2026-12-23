@@ -16,6 +16,7 @@ import {
   type SummaryPoint,
 } from '@repo/contracts';
 import { API_URL, ApiError, apiDelete, fetcher } from '@/lib/api';
+import { useUser } from './use-auth';
 
 type Blocks = PaperSummaryResponse['blocks'];
 
@@ -167,10 +168,17 @@ export function usePaperChats(
   workspaceId: string | undefined,
   paperId: string,
 ) {
-  const { data, error, isLoading } = useSWR<PaperChatListResponse, ApiError>(
-    workspaceId ? chatsKey(workspaceId, paperId) : null,
+  const userId = useUserId();
+  const { data, error, isLoading, mutate } = useSWR<
+    PaperChatListResponse,
+    ApiError
+  >(
+    workspaceId && userId
+      ? chatKey(userId, chatsKey(workspaceId, paperId))
+      : null,
+    fetchChat,
   );
-  return { chats: data, error, isLoading };
+  return { chats: data, error, isLoading, reload: () => void mutate() };
 }
 
 /** One saved chat with its messages; null `chatId` is a chat not started yet. */
@@ -179,14 +187,19 @@ export function usePaperChat(
   paperId: string,
   chatId: string | null,
 ) {
-  const { data, error, isLoading } = useSWR<PaperChatResponse, ApiError>(
-    workspaceId && chatId
-      ? `${chatsKey(workspaceId, paperId)}/${chatId}`
+  const userId = useUserId();
+  const { data, error, isLoading, mutate } = useSWR<
+    PaperChatResponse,
+    ApiError
+  >(
+    workspaceId && chatId && userId
+      ? chatKey(userId, `${chatsKey(workspaceId, paperId)}/${chatId}`)
       : null,
+    fetchChat,
     // Focus must not reload it mid-answer: the new question is already saved
     { revalidateOnFocus: false },
   );
-  return { chat: data, error, isLoading };
+  return { chat: data, error, isLoading, reload: () => void mutate() };
 }
 
 /** Deletes one of the caller's chats and refreshes the list. */
@@ -195,18 +208,27 @@ export function useDeletePaperChat(
   paperId: string,
 ) {
   const { mutate } = useSWRConfig();
+  const userId = useUserId();
   return useCallback(
     async (chatId: string) => {
       const key = chatsKey(workspaceId ?? '', paperId);
       await apiDelete(`${key}/${chatId}`);
-      await mutate(key);
+      if (userId) await mutate(chatKey(userId, key));
     },
-    [workspaceId, paperId, mutate],
+    [workspaceId, paperId, userId, mutate],
   );
 }
 
 const chatsKey = (workspaceId: string, paperId: string) =>
   `/workspaces/${workspaceId}/papers/${paperId}/chats`;
+
+/**
+ * A chat's cache key carries the signed-in user, so a tab that outlives a
+ * sign-in as someone else never shows the previous person's chats from cache.
+ */
+const chatKey = (userId: string, url: string) => [url, userId] as const;
+const fetchChat = <T>([url]: readonly [string, string]) => fetcher<T>(url);
+const useUserId = () => useUser({ redirectOnUnauthenticated: false }).user?.id;
 
 /** The answer being written: what has streamed so far. */
 export interface AskPending {
@@ -237,6 +259,7 @@ function parseFrame(frame: string): { event: string; data: string } | null {
  */
 export function useAsk(workspaceId: string | undefined, paperId: string) {
   const { mutate } = useSWRConfig();
+  const userId = useUserId();
   const [pending, setPending] = useState<AskPending | null>(null);
   const controller = useRef<AbortController | null>(null);
 
@@ -244,14 +267,23 @@ export function useAsk(workspaceId: string | undefined, paperId: string) {
 
   const ask = useCallback(
     async (body: AskPaperRequest): Promise<string | null> => {
-      if (!workspaceId) return null;
+      if (!workspaceId || !userId) return null;
       controller.current?.abort();
       const abort = new AbortController();
       controller.current = abort;
       const key = chatsKey(workspaceId, paperId);
-      // Fetched and stored, so the chat is on screen the moment the stream's pending answer goes
-      const refreshChat = (url: string) =>
-        mutate(url, fetcher<PaperChatResponse>(url));
+      // Fetched and stored, so the chat is on screen the moment the stream's
+      // pending answer goes. The answer is saved by then: a failed refresh
+      // must not look like a failed question (the chat id is still returned)
+      const refresh = async (chatId: string | null) => {
+        const url = chatId ? `${key}/${chatId}` : null;
+        await Promise.all([
+          mutate(chatKey(userId, key)),
+          url
+            ? mutate(chatKey(userId, url), fetcher<PaperChatResponse>(url))
+            : null,
+        ]).catch(() => undefined); // the chat shows a reload button instead
+      };
       setPending({ question: body.question, points: [] });
       try {
         const res = await fetch(
@@ -297,25 +329,19 @@ export function useAsk(workspaceId: string | undefined, paperId: string) {
               }
             } else if (frame.event === 'done' || frame.event === 'error') {
               // The saved chat has the answer (or the failure): show that
-              await Promise.all([
-                mutate(key),
-                chatId ? refreshChat(`${key}/${chatId}`) : null,
-              ]);
+              await refresh(chatId);
               return chatId;
             }
           }
         }
         // The stream ended with no done or error: show what was saved
-        await Promise.all([
-          mutate(key),
-          chatId ? refreshChat(`${key}/${chatId}`) : null,
-        ]);
+        await refresh(chatId);
         return chatId;
       } finally {
         if (controller.current === abort) setPending(null);
       }
     },
-    [workspaceId, paperId, mutate],
+    [workspaceId, paperId, userId, mutate],
   );
   return { ask, pending };
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { summaryPointSchema } from './paper-summary.response';
+import { summaryPointSchema } from './summary-point.schema';
 
 // The `point` event of the ask stream (task-27): one point of the answer
 export const askPointEventSchema = z.object({ point: summaryPointSchema });

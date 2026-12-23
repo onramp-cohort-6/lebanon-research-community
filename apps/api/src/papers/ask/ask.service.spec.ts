@@ -59,6 +59,8 @@ function setup(
     passages?: Passage[];
     answer?: () => AsyncGenerator<string>;
     embedError?: Error;
+    // The chat's last message before this question; default: an answer
+    last?: { role: string; createdAt: Date } | null;
   } = {},
 ) {
   const paper =
@@ -88,6 +90,13 @@ function setup(
         Promise.resolve({ id: `new-${args.data.role}` }),
       ),
       findMany: jest.fn().mockResolvedValue(messages),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          options.last === undefined
+            ? { role: 'ASSISTANT', createdAt: new Date() }
+            : options.last,
+        ),
     },
     chatCitation: {
       createMany: jest
@@ -214,6 +223,37 @@ describe('AskService.ask: the chat', () => {
     );
     expect(tx.paperChat.create).not.toHaveBeenCalled();
     expect(tx.paperChat.findFirst).toHaveBeenCalled();
+    // The chat row is locked for the turn
+    const lock = (tx.$queryRaw.mock.calls[0] as unknown as [string[]])[0].join(
+      '?',
+    );
+    expect(lock).toContain('FOR UPDATE');
+  });
+
+  it('refuses a second question while the first is still being answered', async () => {
+    const { service, tx, streamChat } = setup({
+      last: { role: 'USER', createdAt: new Date() },
+    });
+    await expect(
+      service.ask(scope, 'p1', { question: 'And why?', chatId: 'chat-1' }),
+    ).rejects.toThrow(
+      'Wait for the answer to your last question, then ask the next one.',
+    );
+    expect(tx.chatMessage.create).not.toHaveBeenCalled();
+    expect(streamChat).not.toHaveBeenCalled();
+  });
+
+  it('lets a question through when the one before it was left unanswered by a crash', async () => {
+    const { service, tx } = setup({
+      last: { role: 'USER', createdAt: new Date(Date.now() - 10 * 60_000) },
+    });
+    await collect(
+      await service.ask(scope, 'p1', {
+        question: 'And why?',
+        chatId: 'chat-1',
+      }),
+    );
+    expect(tx.chatMessage.create).toHaveBeenCalled();
   });
 });
 
@@ -455,6 +495,11 @@ describe('AskService.ask: the conversation memory', () => {
       ...unknown[],
     ];
     expect(strings.join('?')).toContain('IS NOT DISTINCT FROM'); // the guard against an older run
+    expect(
+      streamChat.mock.calls.filter(([, r]) =>
+        r.system.includes('Memory format'),
+      ),
+    ).toHaveLength(1);
     expect(values).toContain('A summary.');
     expect(values).toContain('a5'); // 22 messages: all but the last 10 folded in, through a5
   });
@@ -464,6 +509,38 @@ describe('AskService.ask: the conversation memory', () => {
     await collect(await service.ask(scope, 'p1', { question: 'What is it?' }));
     await settle();
     expect(streamChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes one summary at a time per chat, before paying for a second', async () => {
+    const { service, tx, streamChat } = setup();
+    tx.chatMessage.findMany.mockResolvedValue([
+      ...twenty(),
+      msg('q10', 'USER', 'question 10'),
+      msg('a10', 'ASSISTANT', 'answer 10'),
+    ]);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    streamChat.mockImplementation(() =>
+      (async function* () {
+        await gate;
+        yield 'A summary.';
+      })(),
+    );
+    const internal = service as unknown as {
+      remember: (s: typeof scope, chatId: string) => Promise<void>;
+    };
+    const remember = (s: typeof scope, chatId: string) =>
+      internal.remember(s, chatId);
+    // Two answers finish while the first summary is still being written
+    const first = remember(scope, 'chat-1');
+    const second = remember(scope, 'chat-1');
+    await settle();
+    release();
+    await Promise.all([first, second]);
+    expect(streamChat).toHaveBeenCalledTimes(1);
+    // Released afterwards: a later answer can summarize again
+    await remember(scope, 'chat-1');
+    expect(streamChat).toHaveBeenCalledTimes(2);
   });
 
   it('a failed summary only logs: the answer was already sent', async () => {

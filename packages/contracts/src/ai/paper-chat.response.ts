@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { dateSchema } from '../common';
-import { summaryPointSchema } from './paper-summary.response';
+import { summaryPointSchema } from './summary-point.schema';
 
 // GET /workspaces/:id/papers/:paperId/chats/:chatId: a saved chat. A USER
 // message has `text`; an ASSISTANT one has `points`, `grounded` and a status

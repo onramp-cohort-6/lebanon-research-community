@@ -16,6 +16,7 @@ import { EMBEDDING_MODEL } from '../../ai/ai.constants';
 import { AiService, type AiCallContext } from '../../ai/ai.service';
 import type { WorkspaceScope } from '../../auth/guards/workspace.guard';
 import { PrismaService } from '../../database/prisma.service';
+import type { WorkspaceTx } from '../../database/workspace-scope';
 import type { ReaderSection } from '../indexing/paper-text';
 import { EventQueue } from '../reading/event-queue';
 import { LineSplitter, paragraphIndex } from '../reading/reading-parse';
@@ -38,6 +39,7 @@ import {
   ASK_MIN_SIMILARITY,
   ASK_PASSAGE_LIMIT,
   ASK_PROMPT_VERSION,
+  ASK_TURN_STALE_MS,
   MEMORY_PROMPT_VERSION,
   NOT_COVERED_TEXT,
   NO_POINTS,
@@ -71,6 +73,8 @@ interface Turn {
 @Injectable()
 export class AskService {
   private readonly logger = new Logger(AskService.name);
+  /** Chats whose summary this process is writing: one at a time per chat. */
+  private readonly remembering = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -135,6 +139,7 @@ export class AskService {
               },
             });
         if (!chat) throw new NotFoundException('Chat not found.');
+        if (body.chatId) await this.oneTurnAtATime(tx, scope, chat.id);
         await tx.chatMessage.create({
           data: {
             workspaceId: scope.workspaceId,
@@ -181,6 +186,38 @@ export class AskService {
     // Detached on purpose: it finishes and saves even if nobody reads the queue
     void this.answer(turn.turn, queue);
     return queue;
+  }
+
+  /**
+   * A chat takes one question at a time: its row is locked until this
+   * transaction ends, and a question still waiting for its answer refuses the
+   * next one. Answers are saved in the order they finish, and history pairs a
+   * question with the message after it, so two questions in flight could pair
+   * an answer with the wrong question. A question left unanswered for
+   * ASK_TURN_STALE_MS (its run crashed) no longer blocks the chat.
+   */
+  private async oneTurnAtATime(
+    tx: WorkspaceTx,
+    scope: WorkspaceScope,
+    chatId: string,
+  ) {
+    await tx.$queryRaw`
+      SELECT "id" FROM "public"."paper_chat"
+      WHERE "workspace_id" = ${scope.workspaceId}::uuid AND "id" = ${chatId}::uuid
+      FOR UPDATE`;
+    const last = await tx.chatMessage.findFirst({
+      where: { chatId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { role: true, createdAt: true },
+    });
+    if (
+      last?.role === 'USER' &&
+      Date.now() - last.createdAt.getTime() < ASK_TURN_STALE_MS
+    ) {
+      throw new ConflictException(
+        'Wait for the answer to your last question, then ask the next one.',
+      );
+    }
   }
 
   private context(scope: WorkspaceScope): AiCallContext {
@@ -398,6 +435,11 @@ export class AskService {
    * older one.
    */
   private async remember(scope: WorkspaceScope, chatId: string) {
+    // Claimed before any model call, so a second answer finishing meanwhile
+    // does not pay for the same summary; across API instances the write's
+    // check below still keeps only one
+    if (this.remembering.has(chatId)) return;
+    this.remembering.add(chatId);
     try {
       const { workspaceId, userId } = scope;
       const state = await this.prisma.forWorkspace(
@@ -455,6 +497,8 @@ export class AskService {
       this.logger.warn(
         `chat ${chatId} memory not updated: ${errorText(error)}`,
       );
+    } finally {
+      this.remembering.delete(chatId);
     }
   }
 }

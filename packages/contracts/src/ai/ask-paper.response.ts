@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { summaryPointSchema } from './paper-summary.response';
+import { summaryPointSchema } from './summary-point.schema';
 
 // The `done` event of POST /workspaces/:id/papers/:paperId/ask (task-27), which
 // answers as Server-Sent Events:

@@ -130,6 +130,7 @@ export class GeminiAiProvider implements AiProvider {
         config: {
           systemInstruction: request.system,
           maxOutputTokens: request.maxOutputTokens,
+          temperature: request.temperature,
         },
       }),
     );

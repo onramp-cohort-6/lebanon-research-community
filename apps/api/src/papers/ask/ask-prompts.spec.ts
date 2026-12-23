@@ -65,6 +65,7 @@ describe('buildAskPrompt', () => {
     expect(last).toMatch(/^<passages>\n\[s2p3–s2p5\][\s\S]*\n<\/passages>/);
     expect(last).toContain('Question: and its limitations?');
     expect(request.maxOutputTokens).toBe(2_048);
+    expect(request.temperature).toBe(0.2); // a factual answer
   });
 
   it('neutralizes passage and paper tags inside a passage, a heading and the question', () => {
@@ -99,6 +100,7 @@ describe('buildMemoryPrompt', () => {
     expect(text).toContain('Member: what is the method?');
     expect(text).toContain('Assistant: Attention only.');
     expect(request.maxOutputTokens).toBe(512);
+    expect(request.temperature).toBe(0.2);
   });
 
   it('has no summary line when there is none, and cannot be closed from inside', () => {

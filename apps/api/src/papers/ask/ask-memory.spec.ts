@@ -75,7 +75,8 @@ describe('planMemory', () => {
     expect(plan.toSummarize.map((m) => m.text)).toEqual(
       messages.slice(0, 12).map((m) => m.text),
     );
-    expect(plan.window).toHaveLength(20);
+    // Until that summary is saved, the window still holds all 22
+    expect(plan.window).toEqual(messages);
   });
 
   it('after a summary, sends only what it does not cover, and waits for 20 more', () => {
@@ -91,9 +92,18 @@ describe('planMemory', () => {
     expect(planMemory(past, messages[11]!.id).toSummarize).toHaveLength(12);
   });
 
-  it('never drops a message when a summary failed: the window holds every uncovered one up to 20', () => {
-    const messages = chat(10); // the summary never ran
-    expect(planMemory(messages, null).window).toHaveLength(20);
+  it('never drops a message when a summary failed: the window holds every uncovered one', () => {
+    const messages = chat(11); // 22 messages, the summary failed
+    const plan = planMemory(messages, null);
+    expect(plan.window).toHaveLength(22);
+    expect(plan.window[0]!.text).toBe('q1'); // the first exchange is still there
+    expect(plan.toSummarize).toHaveLength(12); // and the next answer tries again
+  });
+
+  it('bounds a chat whose summaries keep failing at 60 messages', () => {
+    const messages = chat(40); // 80 messages, no summary ever saved
+    const plan = planMemory(messages, null);
+    expect(plan.window).toEqual(messages.slice(-60));
   });
 
   it('counts READY messages only: failed turns never reach the trigger', () => {
