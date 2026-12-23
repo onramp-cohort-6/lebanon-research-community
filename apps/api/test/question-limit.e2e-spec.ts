@@ -218,6 +218,21 @@ describe('AI question limit and usage (e2e)', () => {
     expect((await lastEvent('mona', 'A')).data.remainingQuestions).toBe(18);
   });
 
+  it('counts the questions left when the answer finishes, not when it was asked (AC 6)', async () => {
+    jest.spyOn(provider, 'embed').mockImplementationOnce(async (texts) => {
+      // Another question in a second chat, while this one is being answered
+      await questions.take(scopeOf('mona', 'A'));
+      return new FakeAiProvider().embed(texts);
+    });
+    expect((await lastEvent('mona', 'A')).data.remainingQuestions).toBe(18);
+  });
+
+  it('still finishes the answer when the questions left cannot be counted', async () => {
+    const place = await questions.take(scopeOf('mona', 'A'));
+    jest.spyOn(redis, 'eval').mockRejectedValueOnce(new Error('redis down'));
+    await expect(questions.left(scopeOf('mona', 'A'), place)).resolves.toBe(19);
+  });
+
   it('does not count a failed AI call, or a question refused before it (AC 2)', async () => {
     jest
       .spyOn(provider, 'embed')

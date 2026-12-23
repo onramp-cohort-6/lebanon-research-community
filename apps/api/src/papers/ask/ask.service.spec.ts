@@ -126,6 +126,7 @@ function setup(
   );
   const questions = {
     take: jest.fn().mockResolvedValue({ id: 'q1', remaining: 7 }),
+    left: jest.fn().mockResolvedValue(6),
     giveBack: jest.fn().mockResolvedValue(undefined),
   };
   const service = new AskService(
@@ -196,7 +197,7 @@ describe('AskService.ask: the hourly question limit (task-28)', () => {
     const { service, questions } = setup();
     const events = await collect(await service.ask(scope, 'p1', { question }));
     expect(questions.take).toHaveBeenCalledWith(scope);
-    expect(events.at(-1)).toMatchObject({ remainingQuestions: 7 });
+    expect(events.at(-1)).toMatchObject({ remainingQuestions: 6 });
     expect(questions.giveBack).not.toHaveBeenCalled();
   });
 

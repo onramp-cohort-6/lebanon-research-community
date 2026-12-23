@@ -366,6 +366,10 @@ export class AskService {
     queue: EventQueue<AskEvent>,
   ) {
     const messageId = await this.save(turn, points, grounded, 'READY');
+    const remainingQuestions = await this.questions.left(
+      turn.scope,
+      turn.place,
+    );
     this.logger.log(
       `ask in chat ${turn.chatId} answered: ${points.length} points, ${points.reduce((n, p) => n + p.point.citations.length, 0)} citations, grounded ${grounded}`,
     );
@@ -375,7 +379,7 @@ export class AskService {
       messageId,
       points: points.map((p) => p.point),
       grounded,
-      remainingQuestions: turn.place.remaining,
+      remainingQuestions,
     });
     queue.end();
     await this.remember(turn.scope, turn.chatId);

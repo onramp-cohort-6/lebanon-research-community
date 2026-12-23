@@ -543,7 +543,8 @@ function AskView({
         </p>
         {remaining !== null && (
           <p className="text-xs text-gray-500" aria-live="polite">
-            {plural(remaining, 'question')} left this hour in this club.
+            After your last answer: {plural(remaining, 'question')} left this
+            hour in this club.
           </p>
         )}
       </form>

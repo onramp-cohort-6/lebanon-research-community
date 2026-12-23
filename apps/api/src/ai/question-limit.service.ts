@@ -27,10 +27,16 @@ redis.call('ZADD', KEYS[1], now, ARGV[3])
 redis.call('PEXPIRE', KEYS[1], window)
 return {1, tonumber(ARGV[1]) - used - 1}`;
 
+/** Counts the questions still inside the window, without taking a place. */
+const USED = `
+local time = redis.call('TIME')
+local now = time[1] * 1000 + math.floor(time[2] / 1000)
+return redis.call('ZCOUNT', KEYS[1], '(' .. (now - tonumber(ARGV[1])), '+inf')`;
+
 /** A question counted against the hour; give it back if the AI fails. */
 export interface QuestionPlace {
   id: string;
-  remaining: number; // questions left this hour, after this one
+  remaining: number; // questions left this hour when it was taken
 }
 
 /**
@@ -68,6 +74,28 @@ export class QuestionLimitService {
       `You have asked ${QUESTIONS_PER_HOUR} questions in this club in the last hour. You can ask again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
       seconds,
     );
+  }
+
+  /**
+   * The questions left now: others may have been asked, given back or aged out
+   * since this one was taken. Never throws: an answer already written is worth
+   * more than an exact number, so without Redis it is the number at the start.
+   */
+  async left(scope: WorkspaceScope, place: QuestionPlace): Promise<number> {
+    try {
+      const used = (await this.redis.eval(
+        USED,
+        1,
+        keyOf(scope),
+        HOUR_MS,
+      )) as number;
+      return Math.max(QUESTIONS_PER_HOUR - used, 0);
+    } catch (error) {
+      this.logger.warn(
+        `could not count the questions left of user ${scope.userId}: ${String(error)}`,
+      );
+      return place.remaining;
+    }
   }
 
   /** A failed try does not count. Never throws: the member still gets the error that caused it. */

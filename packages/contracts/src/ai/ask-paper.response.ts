@@ -17,7 +17,8 @@ export const askPaperResponseSchema = z.object({
   points: z.array(summaryPointSchema),
   // False: no passage of the paper was close enough ("No source found")
   grounded: z.boolean(),
-  // Questions the member can still ask in this club this hour (task-28)
+  // Questions the member could still ask in this club this hour when the
+  // answer finished (task-28)
   remainingQuestions: z.number().int(),
 });
 export type AskPaperResponse = z.infer<typeof askPaperResponseSchema>;

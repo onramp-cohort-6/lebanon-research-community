@@ -262,7 +262,7 @@ export function useAsk(workspaceId: string | undefined, paperId: string) {
   const { mutate } = useSWRConfig();
   const userId = useUserId();
   const [pending, setPending] = useState<AskPending | null>(null);
-  // Questions left this hour in the club, known after the first answer
+  // Questions left this hour in the club when the last answer finished
   const [remaining, setRemaining] = useState<number | null>(null);
   const controller = useRef<AbortController | null>(null);
 
