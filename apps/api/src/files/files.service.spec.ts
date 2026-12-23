@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { FilesService } from './files.service';
 import { PrismaService } from '../database/prisma.service';
@@ -237,21 +237,51 @@ describe('FilesService', () => {
   });
 
   it('cleanup removes each abandoned file and keeps going after a failure', async () => {
-    prisma.$queryRaw.mockResolvedValue([
-      { id: 'a', objectKey: 'k/a', ownerId: 'owner-a' },
-      { id: 'b', objectKey: 'k/b', ownerId: 'owner-b' },
-    ]);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    prisma.$queryRaw
+      .mockResolvedValueOnce([
+        { id: 'a', objectKey: 'k/a', ownerId: 'owner-a' },
+        { id: 'b', objectKey: 'paper-pdfs/b.pdf', ownerId: 'owner-b' },
+        { id: 'c', objectKey: 'paper-pdfs/c.pdf', ownerId: 'owner-c' },
+      ])
+      .mockResolvedValue([{ claimed: true }]);
     storage.delete.mockRejectedValueOnce(new Error('timeout'));
 
-    await expect(service.cleanupAbandoned()).resolves.toBe(1);
-    expect(prisma.storedFile.deleteMany).toHaveBeenCalledTimes(1);
-    expect(prisma.storedFile.deleteMany).toHaveBeenCalledWith({
-      where: { id: 'b' },
-    });
+    await expect(service.cleanupAbandoned()).resolves.toBe(2);
+    expect(storage.delete.mock.calls).toEqual([
+      ['k/a'],
+      ['paper-pdfs/b.pdf'],
+      ['paper-pdfs/c.pdf'],
+    ]);
+    // The file whose object could not be deleted keeps its row, to be retried
+    expect(prisma.storedFile.deleteMany.mock.calls).toEqual([
+      [{ where: { id: 'b' } }],
+      [{ where: { id: 'c' } }],
+    ]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Could not remove file a'),
+    );
     // Each row is removed by its owner, the case row-level security allows
     expect(prisma.forUser).toHaveBeenCalledWith(
       'owner-b',
       expect.any(Function),
     );
+    warn.mockRestore();
+  });
+
+  it('cleanup leaves a file it could not claim (attached since it was listed)', async () => {
+    prisma.$queryRaw
+      .mockResolvedValueOnce([
+        { id: 'a', objectKey: 'paper-pdfs/a.pdf', ownerId: 'owner-a' },
+        { id: 'b', objectKey: 'paper-pdfs/b.pdf', ownerId: 'owner-b' },
+      ])
+      .mockResolvedValueOnce([{ claimed: false }])
+      .mockResolvedValueOnce([{ claimed: true }]);
+
+    await expect(service.cleanupAbandoned()).resolves.toBe(1);
+    expect(storage.delete.mock.calls).toEqual([['paper-pdfs/b.pdf']]);
+    expect(prisma.storedFile.deleteMany.mock.calls).toEqual([
+      [{ where: { id: 'b' } }],
+    ]);
   });
 });

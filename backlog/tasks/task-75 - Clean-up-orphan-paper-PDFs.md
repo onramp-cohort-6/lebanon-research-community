@@ -1,15 +1,24 @@
 ---
 id: TASK-75
 title: Clean up paper PDFs no paper points at
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-20T11:00:00Z'
+updated_date: '2026-12-22T21:34:48Z'
 labels:
   - library
 milestone: m-2
 dependencies:
   - TASK-17
 ordinal: 75000
+field_updated_at:
+  status: '2026-12-22T20:07:59.473Z'
+  assignee: '2026-12-22T20:07:59.473Z'
+workflow_history:
+  - at: '2026-12-22T20:07:59Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -20,19 +29,19 @@ If storage.delete throws while a draft is removed, the draft row is already gone
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 cleanupAbandoned also removes READY PAPER_PDF files with no workspace_paper, older than a grace period
-- [ ] #2 A PDF still attached to a paper, or just uploaded, is never removed
-- [ ] #3 A unit test covers both cases
+- [x] #1 cleanupAbandoned also removes READY PAPER_PDF files with no workspace_paper, older than a grace period
+- [x] #2 A PDF still attached to a paper, or just uploaded, is never removed
+- [x] #3 A unit test covers both cases
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
-- [ ] #8 Approved by a teammate before merge
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #8 Approved by a teammate before merge
 <!-- DOD:END -->

@@ -8,6 +8,9 @@ import { PaperIndexService, type PaperIndexJob } from './paper-index.service';
 import * as textModule from './paper-text';
 import { FakePaperPdfSource, type PaperPdfSource } from './paper-pdf-source';
 
+// These tests parse real PDFs: under a full parallel run they can pass Jest's 5 s default (task-89)
+jest.setTimeout(30_000);
+
 const job: PaperIndexJob = {
   workspaceId: 'ws-1',
   workspacePaperId: 'wp-1',
