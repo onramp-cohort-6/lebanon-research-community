@@ -7,6 +7,9 @@ import {
 } from './pdf-text';
 import { buildPdf } from './test-pdf';
 
+// These tests parse real PDFs: under a full parallel run they can pass Jest's 5 s default (task-89)
+jest.setTimeout(30_000);
+
 const upright = (str: string, size: number) => ({
   str,
   transform: [size, 0, 0, size, 56, 700],
