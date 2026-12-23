@@ -3,7 +3,8 @@ import type {
   PaperIndexJob,
   PaperIndexService,
 } from './indexing/paper-index.service';
-import { PaperIndexProcessor } from './papers.processor';
+import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
+import type { PaperLookupJob, PapersService } from './papers.service';
 
 const data: PaperIndexJob = {
   workspaceId: 'ws-1',
@@ -67,5 +68,22 @@ describe('PaperIndexProcessor', () => {
       'Indexing failed after 3 tries. Try again later.',
       true,
     );
+  });
+});
+
+describe('PaperLookupProcessor', () => {
+  it('runs the sweep for a scheduled sweep job, not a lookup (task-74)', async () => {
+    const papers = {
+      lookup: jest.fn(),
+      requeueStuckLookups: jest.fn().mockResolvedValue(3),
+    };
+    const processor = new PaperLookupProcessor(
+      papers as unknown as PapersService,
+    );
+
+    await expect(
+      processor.process({ name: 'sweep', data: {} } as Job<PaperLookupJob>),
+    ).resolves.toBe('queued 3');
+    expect(papers.lookup).not.toHaveBeenCalled();
   });
 });
