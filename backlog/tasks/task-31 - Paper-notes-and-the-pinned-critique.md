@@ -1,9 +1,11 @@
 ---
 id: TASK-31
 title: Paper notes and the pinned critique
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T11:52:08Z'
+updated_date: '2026-12-23T12:20:02Z'
 labels:
   - backend
   - frontend
