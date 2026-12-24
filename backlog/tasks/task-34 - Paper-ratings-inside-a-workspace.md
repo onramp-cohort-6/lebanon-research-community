@@ -1,9 +1,14 @@
 ---
 id: TASK-34
 title: Paper ratings inside a workspace
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:52:13Z'
+updated_date: '2026-12-24T08:29:15Z'
+field_updated_at:
+  status: '2026-12-24T08:29:15.984Z'
+  assignee: '2026-12-24T08:29:15.984Z'
 labels:
   - backend
   - frontend
@@ -13,6 +18,10 @@ dependencies:
 priority: low
 type: feature
 ordinal: 34000
+workflow_history:
+  - at: '2026-12-24T08:29:15Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
