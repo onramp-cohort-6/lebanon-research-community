@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import {
   askChatEventSchema,
+  askPaperResponseSchema,
   askPointEventSchema,
   paperSummaryResponseSchema,
   readingErrorEventSchema,
@@ -261,6 +262,8 @@ export function useAsk(workspaceId: string | undefined, paperId: string) {
   const { mutate } = useSWRConfig();
   const userId = useUserId();
   const [pending, setPending] = useState<AskPending | null>(null);
+  // Questions left this hour in the club when the last answer finished
+  const [remaining, setRemaining] = useState<number | null>(null);
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
@@ -297,6 +300,8 @@ export function useAsk(workspaceId: string | undefined, paperId: string) {
           },
         );
         if (!res.ok || !res.body) {
+          // The number from the last answer is out of date: the message says it
+          if (res.status === 429) setRemaining(null);
           const error = (await res.json().catch(() => null)) as {
             message?: string;
           } | null;
@@ -328,6 +333,8 @@ export function useAsk(workspaceId: string | undefined, paperId: string) {
                 setPending((p) => p && { ...p, points: [...p.points, point] });
               }
             } else if (frame.event === 'done' || frame.event === 'error') {
+              const parsed = askPaperResponseSchema.safeParse(data);
+              if (parsed.success) setRemaining(parsed.data.remainingQuestions);
               // The saved chat has the answer (or the failure): show that
               await refresh(chatId);
               return chatId;
@@ -343,5 +350,5 @@ export function useAsk(workspaceId: string | undefined, paperId: string) {
     },
     [workspaceId, paperId, userId, mutate],
   );
-  return { ask, pending };
+  return { ask, pending, remaining };
 }

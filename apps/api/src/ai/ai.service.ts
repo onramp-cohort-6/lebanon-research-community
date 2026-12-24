@@ -5,9 +5,11 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
-import type { AiFeature } from '@repo/contracts';
+import type { AiFeature, AiUsageResponse } from '@repo/contracts';
 import type { Prisma } from '@repo/db';
+import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import {
   AI_PROVIDER,
@@ -172,10 +174,7 @@ export class AiService {
       select: { aiMonthlyLimit: true },
     });
     if (!workspace) return; // gone: the call fails or records without it
-    const now = new Date();
-    const monthStart = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
-    );
+    const month = currentMonth();
     const { member, used } = await this.prisma.forWorkspace(
       workspaceId,
       context.userId as string, // requireActingUser ran first
@@ -188,7 +187,7 @@ export class AiService {
           where: { userId: context.userId as string },
         }),
         used: await tx.aiRun.count({
-          where: { workspaceId, status: 'OK', createdAt: { gte: monthStart } },
+          where: { workspaceId, status: 'OK', createdAt: { gte: month.start } },
         }),
       }),
     );
@@ -199,17 +198,54 @@ export class AiService {
       throw new ForbiddenException('You are no longer a member of this club.');
     }
     if (used >= workspace.aiMonthlyLimit) {
-      const nextMonth = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
-      );
       this.logger.warn(
         `${context.feature}: workspace ${workspaceId} reached its monthly AI limit (${used}/${workspace.aiMonthlyLimit})`,
       );
       throw new HttpException(
-        `This workspace used its ${workspace.aiMonthlyLimit} AI calls for this month. They renew on ${nextMonth.toISOString().slice(0, 10)}.`,
+        `This workspace used its ${workspace.aiMonthlyLimit} AI calls for this month. They renew on ${month.end.toISOString().slice(0, 10)}.`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+  }
+
+  /**
+   * What the quota has counted this month, per feature, the most used first:
+   * the same successful calls checkMonthlyLimit counts.
+   */
+  async usage({
+    workspaceId,
+    userId,
+  }: WorkspaceScope): Promise<AiUsageResponse> {
+    const month = currentMonth();
+    const { workspace, rows } = await this.prisma.forWorkspace(
+      workspaceId,
+      userId,
+      async (tx) => ({
+        workspace: await tx.workspace.findFirst({
+          select: { aiMonthlyLimit: true },
+        }),
+        rows: await tx.aiRun.groupBy({
+          by: ['feature'],
+          where: { workspaceId, status: 'OK', createdAt: { gte: month.start } },
+          _count: { _all: true },
+        }),
+      }),
+    );
+    // Deleted between the guard's check and this read
+    if (!workspace) throw new NotFoundException('Workspace not found.');
+    const byFeature = rows
+      .map((row) => ({
+        feature: row.feature as AiFeature, // ai_run_feature_check
+        count: row._count._all,
+      }))
+      .sort((a, b) => b.count - a.count);
+    return {
+      periodStart: month.start.toISOString(),
+      periodEnd: month.end.toISOString(),
+      used: byFeature.reduce((sum, f) => sum + f.count, 0),
+      limit: workspace.aiMonthlyLimit,
+      byFeature,
+    };
   }
 
   private async record(
@@ -335,6 +371,14 @@ function requireActingUser(context: AiCallContext) {
       'An AI call inside a workspace needs the user it acts for (task-26).',
     );
   }
+}
+
+/** The calendar month (UTC) the quota counts in; `end` is when it renews. */
+function currentMonth(): { start: Date; end: Date } {
+  const now = new Date();
+  const first = (month: number) =>
+    new Date(Date.UTC(now.getUTCFullYear(), month, 1));
+  return { start: first(now.getUTCMonth()), end: first(now.getUTCMonth() + 1) };
 }
 
 /** Cost in millionths of a dollar; zero on the fake provider's models too. */

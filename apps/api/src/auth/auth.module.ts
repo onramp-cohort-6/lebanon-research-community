@@ -1,7 +1,6 @@
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import Redis from 'ioredis';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './guards/auth.guard';
@@ -15,9 +14,10 @@ import { API_RATE_LIMITS, apiRateLimits } from './rate-limit.constants';
 import { RateLimitService } from './rate-limit.service';
 import { SessionService } from './session.service';
 import { MailModule } from '../mail/mail.module';
+import { RedisModule } from '../redis/redis.module';
 
 @Module({
-  imports: [ConfigModule, MailModule],
+  imports: [ConfigModule, MailModule, RedisModule],
   providers: [
     AuthService,
     SessionService,
@@ -27,12 +27,6 @@ import { MailModule } from '../mail/mail.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
         apiRateLimits(config.get<number>('API_RATE_LIMIT_PER_IP')),
-    },
-    {
-      provide: 'REDIS_CLIENT',
-      useFactory: () => {
-        return new Redis(process.env.REDIS_URL);
-      },
     },
     // Global guards run in the order they are listed here.
     // Per IP, before the session lookup
