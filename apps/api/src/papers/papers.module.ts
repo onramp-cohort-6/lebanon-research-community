@@ -9,6 +9,7 @@ import {
   FakePaperPdfSource,
   HttpPaperPdfSource,
 } from './indexing/paper-pdf-source';
+import { KeywordSearchService } from './keyword-search.service';
 import { LibrarySearchService } from './library-search.service';
 import { PaperReadsController } from './paper-reads.controller';
 import { PaperReadsService } from './paper-reads.service';
@@ -63,6 +64,7 @@ import {
   controllers: [PapersController, PaperReadsController],
   providers: [
     PapersService,
+    KeywordSearchService,
     PaperReadsService,
     ReadingService,
     AskService,

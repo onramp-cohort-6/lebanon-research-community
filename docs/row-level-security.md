@@ -21,7 +21,8 @@ and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
 `invitation` (its own migration, D12), and
 `paper_chunk` (migration `20261220150000_paper_chunks`, task-20), and
 `paper_chat`, `chat_message`, `chat_citation` (migration `chat`, task-27, D11),
-and `paper_read` (migration `paper_read`, task-18, D11).
+`paper_note` (migration `paper_note`, task-31), and
+`paper_read` (migration `paper_read`, task-18, D11).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
@@ -182,6 +183,12 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
   same club sees nothing, and a member who left the club loses their chats.
   Composite foreign keys tie messages and citations to a chat and a paper of
   the same workspace.
+- `paper_note` (task-31): the D5 rule, and a `PRIVATE` note is read by its
+  author only, moderators and admins included. A member writes in their own
+  name and changes their own notes; a moderator (`app.is_moderator()`) also
+  changes a shared one, to delete or pin it. That a moderator does not edit the
+  words stays in the app. No DELETE policy: the app blanks a note, it never
+  removes the row.
 - `club_session`: written by a member in scope (the app checks the moderator
   role). Read in scope by a member, or with no scope across the clubs the user
   belongs to: `GET /me/sessions` runs in `forUser`.
@@ -238,7 +245,7 @@ rules reach outside the club's members:
 - The API and workers' `DATABASE_URL` uses `cedar_app`. The migration and seed
   jobs keep the owner's URL. `TEST_OWNER_DATABASE_URL` exists only for e2e
   fixtures: the server never has it.
-- The `SECURITY DEFINER` functions in `app` (`is_member`, `is_admin`,
+- The `SECURITY DEFINER` functions in `app` (`is_member`, `is_admin`, `is_moderator`,
   `is_member_of`, `club_rating_totals`, `abandoned_files`, `club_updates_for`) run as the owner.
   Locally and in CI the owner is a superuser, which RLS does not bind. On a
   managed database whose owner is not a superuser, `FORCE` binds it too, so
