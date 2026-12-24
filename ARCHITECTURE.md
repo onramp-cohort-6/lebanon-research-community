@@ -99,6 +99,7 @@ A person's own ordered lists of public catalog papers (task-33). They belong to 
 - `POST /me/collections`: `CollectionCreateRequest`, returns the `CollectionResponse` (201). At most 50 lists a user (400).
 - `GET /me/collections/:id`: `CollectionDetailResponse`, the papers in the list's order, each with its copies in the clubs the caller is in. Unknown or another user's list: 404.
 - `DELETE /me/collections/:id`: `CollectionDeleteResponse`; 400 for the default list.
+- `DELETE /me/collections/:id/papers/:paperId`: 204, takes the paper out of that list, the default one too; 404 when it is not in it or the list is not the caller's.
 - `PUT /me/collections/:id/order`: `CollectionOrderRequest` (every paper of the list once), returns the `CollectionDetailResponse`; 400 otherwise.
 - `PUT /papers/:id/collections`: `PaperSaveRequest`, sets exactly which of the caller's lists hold the paper and returns `PaperSaveResponse`; a list it is added to gets it at the end. 404 for an unknown paper or a list that is not the caller's.
 

@@ -28,9 +28,10 @@ export default function ReadingListPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { collection, error, isLoading, remove, reorder } = useCollection(id);
+  const { collection, error, isLoading, remove, reorder, removePaper } =
+    useCollection(id);
   const [confirming, setConfirming] = useState(false);
-  const [moving, setMoving] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   if (error) return <ErrorPanel error={error} />;
   if (isLoading || !collection)
@@ -48,13 +49,13 @@ export default function ReadingListPage({
     }
   };
 
-  // One move at a time, so two orders cannot cross on the way
+  // One change at a time, so two orders cannot cross on the way
   const move = async (index: number, by: -1 | 1) => {
     const order = collection.papers.map((p) => p.id);
     const [paperId] = order.splice(index, 1);
     if (!paperId) return;
     order.splice(index + by, 0, paperId);
-    setMoving(true);
+    setBusy(true);
     try {
       await reorder(order);
     } catch (e) {
@@ -62,7 +63,20 @@ export default function ReadingListPage({
         e instanceof ApiError ? e.message : 'The order was not saved.',
       );
     } finally {
-      setMoving(false);
+      setBusy(false);
+    }
+  };
+
+  const drop = async (paperId: string) => {
+    setBusy(true);
+    try {
+      await removePaper(paperId);
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError ? e.message : 'The paper was not removed.',
+      );
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -104,8 +118,9 @@ export default function ReadingListPage({
               paper={p}
               first={i === 0}
               last={i === collection.papers.length - 1}
-              disabled={moving}
+              disabled={busy}
               onMove={(by) => move(i, by)}
+              onRemove={() => drop(p.id)}
             />
           ))}
         </ol>

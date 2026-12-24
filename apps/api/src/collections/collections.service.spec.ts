@@ -66,6 +66,30 @@ describe('CollectionsService', () => {
     });
   });
 
+  describe('removePaper', () => {
+    it('removes the paper and touches the list', async () => {
+      tx.collectionPaper.deleteMany.mockResolvedValue({ count: 1 });
+
+      await service.removePaper('u1', 'c1', 'p1');
+
+      expect(tx.collectionPaper.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'u1', collectionId: 'c1', paperId: 'p1' },
+      });
+      expect(tx.collection.updateMany.mock.calls[0]).toMatchObject([
+        { where: { id: 'c1', userId: 'u1' } },
+      ]);
+    });
+
+    it('answers 404 when nothing was removed, and touches nothing', async () => {
+      tx.collectionPaper.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.removePaper('u1', 'c1', 'p1')).rejects.toThrow(
+        'This paper is not in this reading list.',
+      );
+      expect(tx.collection.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('save', () => {
     beforeEach(() => {
       tx.paper.findFirst.mockResolvedValue({ id: 'p1' });

@@ -216,6 +216,24 @@ describe('Reading lists (e2e)', () => {
     expect(paperIds(await open('owner', list.id))).toEqual([papers[0]]);
   });
 
+  it('removes a paper from a list, once, and only for its owner', async () => {
+    const list = await create('owner', 'Remove');
+    const [a, b] = papers as [string, string];
+    await save('owner', a, [list.id]).expect(200);
+    await save('owner', b, [list.id]).expect(200);
+    const path = `/me/collections/${list.id}/papers/${a}`;
+
+    await as('other').delete(path).expect(404);
+    expect(paperIds(await open('owner', list.id))).toEqual([a, b]);
+
+    await as('owner').delete(path).expect(204);
+    expect(paperIds(await open('owner', list.id))).toEqual([b]);
+    const again = await as('owner').delete(path).expect(404);
+    expect(again.body).toMatchObject({
+      message: 'This paper is not in this reading list.',
+    });
+  });
+
   it('answers 404 for a paper that does not exist', async () => {
     const res = await save('owner', randomUUID(), []).expect(404);
     expect(res.body).toMatchObject({ message: 'Paper not found.' });

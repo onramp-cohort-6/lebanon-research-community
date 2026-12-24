@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -58,6 +59,16 @@ export class CollectionsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<CollectionDeleteResponse> {
     return this.service.remove(user.id, id);
+  }
+
+  @Delete('me/collections/:id/papers/:paperId')
+  @HttpCode(204)
+  removePaper(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('paperId', ParseUUIDPipe) paperId: string,
+  ): Promise<void> {
+    return this.service.removePaper(user.id, id, paperId);
   }
 
   @Put('me/collections/:id/order')

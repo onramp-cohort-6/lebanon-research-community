@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, X } from 'lucide-react';
 import type { CollectionPaper } from '@repo/contracts';
 import { authorLine, timeAgo } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 
 /**
- * One paper of a reading list, with its move buttons. It opens in a club the
- * reader is in, else at its source.
+ * One paper of a reading list, with its move and remove buttons. It opens in a
+ * club the reader is in, else at its source.
  */
 export function CollectionPaperRow({
   paper,
@@ -14,12 +14,14 @@ export function CollectionPaperRow({
   last,
   disabled,
   onMove,
+  onRemove,
 }: {
   paper: CollectionPaper;
   first: boolean;
   last: boolean;
   disabled: boolean;
   onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
 }) {
   const [copy] = paper.workspaceCopies;
   const source = paper.arxivId
@@ -87,6 +89,16 @@ export function CollectionPaperRow({
           onClick={() => onMove(1)}
         >
           <ArrowDown className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Remove from this list"
+          title="Remove from this list"
+          disabled={disabled}
+          onClick={onRemove}
+        >
+          <X className="h-4 w-4" />
         </Button>
       </div>
     </li>

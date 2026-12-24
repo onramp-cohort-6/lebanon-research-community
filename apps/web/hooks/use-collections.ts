@@ -96,7 +96,38 @@ export function useCollection(id: string) {
     [data, id, mutate, refresh],
   );
 
-  return { collection: data, error, isLoading, remove, reorder };
+  /** Drops the row at once; a refusal puts it back. */
+  const removePaper = useCallback(
+    async (paperId: string) => {
+      if (!data) return;
+      const papers = data.papers.filter((p) => p.id !== paperId);
+      try {
+        await mutate(
+          async () => {
+            await apiDelete<void>(`/me/collections/${id}/papers/${paperId}`);
+            return { ...data, paperCount: papers.length, papers };
+          },
+          {
+            optimisticData: { ...data, paperCount: papers.length, papers },
+            rollbackOnError: true,
+            revalidate: false,
+          },
+        );
+      } finally {
+        void refresh(); // after a refusal too: the list changed somewhere else
+      }
+    },
+    [data, id, mutate, refresh],
+  );
+
+  return {
+    collection: data,
+    error,
+    isLoading,
+    remove,
+    reorder,
+    removePaper,
+  };
 }
 
 export function setPaperCollections(paperId: string, collectionIds: string[]) {

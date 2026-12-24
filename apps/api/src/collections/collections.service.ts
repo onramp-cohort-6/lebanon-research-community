@@ -163,6 +163,26 @@ export class CollectionsService {
     return this.withCopies(userId, found);
   }
 
+  async removePaper(
+    userId: string,
+    id: string,
+    paperId: string,
+  ): Promise<void> {
+    await this.prisma.forUser(userId, async (tx) => {
+      // Another user's list matches nothing either: row-level security
+      const removed = await tx.collectionPaper.deleteMany({
+        where: { userId, collectionId: id, paperId },
+      });
+      if (removed.count === 0) {
+        throw new NotFoundException('This paper is not in this reading list.');
+      }
+      await tx.collection.updateMany({
+        where: { id, userId },
+        data: { updatedAt: new Date() },
+      });
+    });
+  }
+
   /** Sets exactly which of the caller's lists hold the paper. */
   save(
     userId: string,
