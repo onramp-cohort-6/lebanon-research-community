@@ -1,9 +1,14 @@
 ---
 id: TASK-9
 title: 'Architecture doc: the four sections the guide asks for'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:39Z'
+updated_date: '2026-12-24T11:02:46Z'
+field_updated_at:
+  status: '2026-12-24T11:02:46.034Z'
+  assignee: '2026-12-24T11:02:46.034Z'
 labels:
   - docs
 milestone: m-0
@@ -11,6 +16,10 @@ dependencies: []
 priority: medium
 type: docs
 ordinal: 9000
+workflow_history:
+  - at: '2026-12-24T11:02:46Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
