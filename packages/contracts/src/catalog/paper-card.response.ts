@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { dateSchema } from '../common';
 
-// A public catalog paper, as attached to posts, listed in collections and
-// returned by search. viewer* fields describe the calling user.
+// A public catalog paper, as listed in collections and returned by search. viewer* fields describe the calling user.
 export const paperCardResponseSchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -16,7 +15,6 @@ export const paperCardResponseSchema = z.object({
   arxivId: z.string().nullable(),
   publishedAt: dateSchema,
   citationCount: z.number().int().nullable(),
-  postCount: z.number().int(), // public posts that attach this paper
   viewerCollectionIds: z.array(z.uuid()), // empty = not in any reading list
   // Private copies the caller can open with AI help
   workspaceCopies: z.array(

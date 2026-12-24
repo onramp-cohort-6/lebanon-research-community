@@ -4,17 +4,15 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { usePaperSearch } from '@/hooks/use-feed';
-import { usePosts } from '@/hooks/use-posts';
 import { useResearchers } from '@/hooks/use-researchers';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PaperListItem } from '@/components/paper-list-item';
-import { PostCard } from '@/components/post-card';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { ShowMore } from '@/components/connection-person-row';
 
-const TABS = ['papers', 'posts', 'people'] as const;
+const TABS = ['papers', 'people'] as const;
 type Tab = (typeof TABS)[number];
 
 function Results() {
@@ -22,21 +20,19 @@ function Results() {
   const params = useSearchParams();
   const q = params.get('q')?.trim() ?? '';
   const raw = params.get('tab');
-  const tab: Tab = raw === 'posts' || raw === 'people' ? raw : 'papers';
+  const tab: Tab = raw === 'people' ? raw : 'papers';
   const papers = usePaperSearch({ q }, q.length > 0);
-  const posts = usePosts({ q });
   const people = useResearchers({ q }, q.length > 0);
 
   const counts: Record<Tab, number | undefined> = {
     papers: papers.papers?.length,
-    posts: q ? posts.posts?.length : undefined,
     people: q ? people.total : undefined,
   };
 
   if (!q) {
     return (
       <StatePanel kind="no-results" title="Search CedarScholar">
-        Type in the search box at the top to find papers, posts and researchers.
+        Type in the search box at the top to find papers and researchers.
       </StatePanel>
     );
   }
@@ -95,28 +91,7 @@ function Results() {
             ))}
           </div>
         ) : (
-          <div className="space-y-2 text-center">
-            {empty('papers')}
-            <Link
-              href="/papers"
-              className="text-sm font-medium text-cedar-700 hover:underline"
-            >
-              Try describing it with AI search
-            </Link>
-          </div>
-        ))}
-
-      {tab === 'posts' &&
-        (posts.isLoading && !posts.posts ? (
-          loading
-        ) : posts.posts?.length ? (
-          <div className="space-y-4">
-            {posts.posts.map((p) => (
-              <PostCard key={p.id} post={p} />
-            ))}
-          </div>
-        ) : (
-          empty('posts')
+          empty('papers')
         ))}
 
       {tab === 'people' &&

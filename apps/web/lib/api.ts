@@ -1,9 +1,8 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 /**
- * When true, endpoints that the API does not implement yet are answered by
- * lib/mock-api in the browser. Auth is never mocked. Remove an endpoint from
- * the mock router as soon as the real one ships.
+ * When true, the public paper catalog is answered by lib/mock-api in the
+ * browser until the API has it (task-50). Everything else is real.
  */
 const USE_MOCKS = process.env.NEXT_PUBLIC_API_MOCKS === 'true';
 
@@ -26,7 +25,7 @@ async function request<T>(
 ): Promise<T> {
   if (USE_MOCKS) {
     const { mockRequest, NOT_MOCKED } = await import('./mock-api');
-    const mocked = await mockRequest(method, endpoint, data);
+    const mocked = mockRequest(method, endpoint);
     if (mocked !== NOT_MOCKED) return mocked as T;
   }
 

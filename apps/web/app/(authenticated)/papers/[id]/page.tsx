@@ -4,15 +4,11 @@ import Link from 'next/link';
 import { use } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { usePaperDetail } from '@/hooks/use-paper-detail';
-import { usePosts } from '@/hooks/use-posts';
-import { compactNumber, plural, timeAgo } from '@/lib/format';
+import { compactNumber, timeAgo } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton, ShareButton } from '@/components/paper-actions';
 import { PaperTile } from '@/components/paper-card';
-import { PostCard } from '@/components/post-card';
-import { PublicPaperAi } from '@/components/public-paper-ai';
-import { KeyTerms } from '@/components/ai/key-terms';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { ErrorPanel } from '@/components/state-panel';
 
@@ -23,7 +19,6 @@ export default function PaperPage({
 }) {
   const { id } = use(params);
   const { paper, error, isLoading } = usePaperDetail(id);
-  const { posts } = usePosts({ paperId: id });
 
   if (error) return <ErrorPanel error={error} />;
   if (isLoading || !paper) {
@@ -135,9 +130,6 @@ export default function PaperPage({
             </p>
           </section>
 
-          <PublicPaperAi paper={paper} />
-          <KeyTerms paperId={paper.id} />
-
           <section aria-label="Abstract">
             <details className="group rounded-2xl border border-border bg-card p-4">
               <summary className="cursor-pointer list-none font-semibold marker:hidden">
@@ -150,23 +142,6 @@ export default function PaperPage({
                 {paper.abstract}
               </p>
             </details>
-          </section>
-
-          <section aria-labelledby="discussed" className="space-y-4">
-            <h2 id="discussed">
-              Discussed in {plural(posts?.length ?? paper.postCount, 'post')}
-            </h2>
-            {posts?.length ? (
-              <div className="space-y-4">
-                {posts.map((p) => (
-                  <PostCard key={p.id} post={p} hideAttachment />
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No one has posted about this paper yet.
-              </p>
-            )}
           </section>
 
           {paper.similar.length > 0 && (

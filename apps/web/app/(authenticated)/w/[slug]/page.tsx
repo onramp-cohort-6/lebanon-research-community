@@ -19,7 +19,6 @@ import { MemberList } from '@/components/members/member-list';
 import { AddPaperDialog } from '@/components/add-paper-dialog';
 import { LibrarySearch } from '@/components/library-search';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
-import { LibraryAsk } from '@/components/ai/library-ask';
 
 function Library({
   workspaceId,
@@ -98,7 +97,7 @@ function Members({
   );
 }
 
-const TABS = ['library', 'ask', 'sessions', 'members'] as const;
+const TABS = ['library', 'sessions', 'members'] as const;
 
 export default function WorkspacePage({
   params,
@@ -154,18 +153,11 @@ export default function WorkspacePage({
       <Tabs defaultValue={initialTab}>
         <TabsList className="mb-4 bg-muted">
           <TabsTrigger value="library">Library</TabsTrigger>
-          <TabsTrigger value="ask">Ask AI</TabsTrigger>
           <TabsTrigger value="sessions">Sessions</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
         </TabsList>
         <TabsContent value="library">
           <Library workspaceId={workspace.id} canAdd={isModerator} />
-        </TabsContent>
-        <TabsContent value="ask">
-          <LibraryAsk
-            workspaceId={workspace.id}
-            workspaceSlug={workspace.slug}
-          />
         </TabsContent>
         <TabsContent value="sessions">
           <ClubSessions workspaceId={workspace.id} canManage={isModerator} />
