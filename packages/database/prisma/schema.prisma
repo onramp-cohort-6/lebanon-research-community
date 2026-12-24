@@ -241,6 +241,7 @@ model Organization {
   affiliations Affiliation[]
   workspaces   Workspace[]
   achievements Achievement[]
+  ranking      InstitutionRanking?
 
   @@index([status], map: "organization_status_idx")
   @@index([parentId], map: "organization_parent_id_idx")
@@ -562,6 +563,21 @@ model Achievement {
   @@index([reviewedById], map: "achievement_reviewed_by_id_idx")
   @@index([unitId, organizationId], map: "achievement_unit_id_organization_id_idx")
   @@map("achievement")
+  @@schema("public")
+}
+
+// The institution leaderboard (task-35): verified achievements in the last 12
+// months, rewritten every night. Only organizations with at least one are here.
+model InstitutionRanking {
+  organizationId String   @id(map: "institution_ranking_pkey") @map("organization_id") @db.Uuid
+  verifiedCount  Int      @map("verified_count") // CHECK institution_ranking_verified_count_check: above 0
+  rank           Int // CHECK institution_ranking_rank_check: above 0; ties share a rank
+  computedAt     DateTime @default(now()) @map("computed_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([rank], map: "institution_ranking_rank_idx")
+  @@map("institution_ranking")
   @@schema("public")
 }
 
