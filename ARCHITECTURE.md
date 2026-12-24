@@ -74,6 +74,9 @@ Each workspace keeps its own library (task-17, PROJECT_CONTEXT.md 4.5). `Paper` 
 - `POST /workspaces/:workspaceId/papers/:paperId/reindex`: Retry, 202 with the paper back in `QUEUED` under a new indexing run; 503 if the queue cannot take the job, with the paper back in `FAILED`. Any member, only for a paper whose indexing `FAILED` (409 otherwise), so nobody can re-run a healthy paper and spend the club's AI calls; under the AI rate limit (task-20).
 - `DELETE /workspaces/:workspaceId/papers/:paperId`: 204; a draft's PDF is deleted with it.
 - `GET /workspaces/:workspaceId/papers/search?q=`: `LibraryKeywordSearchRequest` (2 to 200 characters), returns `LibraryKeywordSearchResponse`: up to 20 papers, best match first, each with a snippet in plain-text pieces that say which are matches (no HTML), or `snippet: null` when only the title or authors matched. Any member; no AI call (see "Keyword search" below, task-24).
+- `GET /workspaces/:workspaceId/papers/:paperId/rating`: `PaperRatingResponse` (`average`, `count`, `mine`): the plain mean of the club's ratings to one decimal (null when there are none) and the caller's own stars. Any member; 404 for a paper not in the club (task-34).
+- `PUT /workspaces/:workspaceId/papers/:paperId/rating`: `PaperRatingSetRequest` (`stars`, 1 to 5), creates or replaces the caller's one rating of the paper in one statement and returns `PaperRatingResponse`.
+- `DELETE /workspaces/:workspaceId/papers/:paperId/rating`: 204, also when the caller had not rated; 404 for a paper not in the club.
 
 A paper PDF is uploaded with `purpose: PAPER_PDF` and its `workspaceId` (`POST /files/uploads`, moderators and admins only) and opens only for that workspace's members.
 
@@ -310,3 +313,4 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-23 — "Continue reading" has its own table, `paper_read` (one row per member and paper), instead of being derived from chats or notes — opening a paper is its own fact, and most readers never ask or write anything (task-18)
 - 2026-12-23 — Opening a paper is recorded by its own `PUT .../read`, not by `GET .../text` — the web app repeats that GET on its own (window focus), and a GET should not write (task-18)
 - 2026-12-23 — Home is no feed: my reading, my clubs, clubs to join, sessions and recently verified achievements — posts are a stretch goal (task-41), and home called endpoints that do not exist (task-18)
+- 2026-12-24 — A paper's rating in a club is the plain mean, with no Bayesian score (that ranks clubs), and every member can read the club's rows while writing only their own (RLS) — the average is computed on read, so there are no counters to keep in step (task-34)

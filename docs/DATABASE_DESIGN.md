@@ -781,10 +781,13 @@ erDiagram
     vector embedding "HNSW, queried with workspaceId"
   }
   PaperRating {
-    uuid workspacePaperId PK "FK WorkspacePaper"
-    uuid userId PK "FK User"
+    uuid id PK
     uuid workspaceId FK
-    int score
+    uuid workspacePaperId FK "unique with userId"
+    uuid userId FK "User"
+    int stars "1 to 5"
+    timestamptz createdAt
+    timestamptz updatedAt
   }
   PaperNote {
     uuid id PK
@@ -800,6 +803,8 @@ erDiagram
     timestamptz deletedAt
   }
 ```
+
+> **Built (2026-12-24, task-34):** `paper_rating`, migration `20261224083301_paper_rating`: unique `(workspace_paper_id, user_id)`, composite foreign key `(workspace_id, workspace_paper_id)` to `workspace_paper`, indexes on `workspace_id` and `user_id`, `paper_rating_stars_check`. RLS: members of the club read its ratings, each writes only their own. The average is computed on read.
 
 ### 7.3 Posts, reading lists and notifications
 

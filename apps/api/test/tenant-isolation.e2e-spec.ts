@@ -259,6 +259,7 @@ describe('Tenant isolation (e2e)', () => {
       'POST /workspaces/:workspaceId/papers/:paperId/ask': {
         question: WORDS,
       },
+      'PUT /workspaces/:workspaceId/papers/:paperId/rating': { stars: 1 },
       'POST /workspaces/:workspaceId/sessions': sessionBody(),
       'PATCH /workspaces/:workspaceId/sessions/:sessionId': sessionBody(),
       'POST /workspaces/:workspaceId/invitations': {
@@ -821,6 +822,7 @@ describe('Tenant isolation (e2e)', () => {
     expect(await prisma.paperChat.count(where)).toBe(1);
     expect(await prisma.chatMessage.count(where)).toBe(2);
     expect(await prisma.paperSummary.count(where)).toBe(1);
+    expect(await prisma.paperRating.count(where)).toBe(0);
     expect(
       (await prisma.paperNote.findMany(where))
         .map((n) => `${n.visibility} ${n.body} ${n.pinnedAt !== null}`)

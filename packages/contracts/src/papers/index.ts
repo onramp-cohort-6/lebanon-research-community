@@ -7,6 +7,8 @@ export * from './library-keyword-search.request';
 export * from './library-keyword-search.response';
 export * from './library-search.request';
 export * from './library-search.response';
+export * from './paper-rating-set.request';
+export * from './paper-rating.response';
 export * from './paper-note.schema';
 export * from './paper-note-create.request';
 export * from './paper-note-update.request';
