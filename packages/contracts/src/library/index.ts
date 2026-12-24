@@ -5,3 +5,5 @@ export * from './collection-create.request';
 export * from './paper-save.request';
 export * from './paper-save.response';
 export * from './collection-delete.response';
+export * from './collection-paper.schema';
+export * from './collection-order.request';

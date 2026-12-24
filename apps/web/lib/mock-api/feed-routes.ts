@@ -1,11 +1,7 @@
 import {
-  collectionCreateRequestSchema,
-  paperSaveRequestSchema,
   postCommentCreateRequestSchema,
   postCreateRequestSchema,
   postReactionRequestSchema,
-  type CollectionDetailResponse,
-  type CollectionResponse,
   type PaperCardResponse,
   type PaperDetailResponse,
   type PaperFeedResponse,
@@ -32,12 +28,6 @@ function findPaper(paperId: string) {
   return paper;
 }
 
-function collectionIdsFor(paperId: string) {
-  return Object.entries(feed.collectionPapers)
-    .filter(([, ids]) => ids.includes(paperId))
-    .map(([cid]) => cid);
-}
-
 export function toCard(p: (typeof feed.feedPapers)[number]): PaperCardResponse {
   // Copy only card fields; the abstract is detail-only
   const card = { ...p } as Partial<typeof p>;
@@ -50,7 +40,7 @@ export function toCard(p: (typeof feed.feedPapers)[number]): PaperCardResponse {
         x.attachment?.type === 'PAPER' &&
         x.attachment.paperId === p.id,
     ).length,
-    viewerCollectionIds: collectionIdsFor(p.id),
+    viewerCollectionIds: [], // reading lists are the real API's (task-33)
     workspaceCopies: (feed.workspaceCopies[p.id] ?? []).filter((c) =>
       memberSlugs().has(c.workspaceSlug),
     ),
@@ -122,27 +112,6 @@ function institutionsOf(p: feed.StoredPost) {
 }
 
 const SINCE = { day: 1, week: 7, month: 30 } as const;
-
-// ---------------------------------------------------------------- collections
-
-function toCollection(
-  c: (typeof feed.collections)[number],
-): CollectionResponse {
-  const ids = feed.collectionPapers[c.id] ?? [];
-  return {
-    ...c,
-    paperCount: ids.length,
-    preview: ids
-      .slice(0, 3)
-      .map((pid) => ({ id: pid, topic: findPaper(pid).topic })),
-  };
-}
-
-function findCollection(collectionId: string) {
-  const c = feed.collections.find((x) => x.id === collectionId);
-  if (!c) throw new ApiError(404, 'Collection not found.');
-  return c;
-}
 
 export const feedRoutes: [string, string, Handler][] = [
   ['GET', '/topics', () => ({ topics: feed.topics })],
@@ -223,28 +192,6 @@ export const feedRoutes: [string, string, Handler][] = [
         overview,
         similar,
       };
-    },
-  ],
-
-  [
-    'PUT',
-    '/papers/:id/collections',
-    ({ params, body }) => {
-      const p = findPaper(params.id ?? '');
-      const { collectionIds } = parse(paperSaveRequestSchema, body);
-      collectionIds.forEach(findCollection);
-      for (const c of feed.collections) {
-        const ids = feed.collectionPapers[c.id] ?? [];
-        const has = ids.includes(p.id);
-        const want = collectionIds.includes(c.id);
-        if (want && !has) {
-          feed.collectionPapers[c.id] = [p.id, ...ids];
-          c.updatedAt = new Date().toISOString();
-        }
-        if (!want && has)
-          feed.collectionPapers[c.id] = ids.filter((x) => x !== p.id);
-      }
-      return { collectionIds: collectionIdsFor(p.id) };
     },
   ],
 
@@ -449,70 +396,5 @@ export const feedRoutes: [string, string, Handler][] = [
         .map(toPost),
       nextCursor: null,
     }),
-  ],
-
-  // ---- reading lists
-  [
-    'GET',
-    '/me/collections',
-    () => ({
-      collections: [...feed.collections]
-        .sort(
-          (a, b) =>
-            Number(b.isDefault) - Number(a.isDefault) ||
-            String(b.updatedAt).localeCompare(String(a.updatedAt)),
-        )
-        .map(toCollection),
-    }),
-  ],
-
-  [
-    'POST',
-    '/me/collections',
-    ({ body }): CollectionResponse => {
-      const input = parse(collectionCreateRequestSchema, body);
-      if (
-        feed.collections.some(
-          (c) => c.name.toLowerCase() === input.name.toLowerCase(),
-        )
-      ) {
-        throw new ApiError(409, 'You already have a list with that name.');
-      }
-      const created = {
-        id: db.id(nextId++),
-        name: input.name,
-        description: input.description ?? null,
-        isDefault: false,
-        updatedAt: new Date().toISOString(),
-      };
-      feed.collections.push(created);
-      feed.collectionPapers[created.id] = [];
-      return toCollection(created);
-    },
-  ],
-
-  [
-    'GET',
-    '/me/collections/:id',
-    ({ params }): CollectionDetailResponse => {
-      const c = findCollection(params.id ?? '');
-      const papers = (feed.collectionPapers[c.id] ?? []).map((pid) =>
-        toCard(findPaper(pid)),
-      );
-      return { ...toCollection(c), papers };
-    },
-  ],
-
-  [
-    'DELETE',
-    '/me/collections/:id',
-    ({ params }) => {
-      const c = findCollection(params.id ?? '');
-      if (c.isDefault)
-        throw new ApiError(400, 'The Reading list cannot be deleted.');
-      feed.collections.splice(feed.collections.indexOf(c), 1);
-      delete feed.collectionPapers[c.id];
-      return { deleted: true };
-    },
   ],
 ];
