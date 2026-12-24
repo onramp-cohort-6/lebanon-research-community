@@ -5,6 +5,7 @@ import {
   type ChatRequest,
 } from '../../ai/ai-provider';
 import type { AiService } from '../../ai/ai.service';
+import type { QuestionLimitService } from '../../ai/question-limit.service';
 import type { WorkspaceScope } from '../../auth/guards/workspace.guard';
 import type { PrismaService } from '../../database/prisma.service';
 import type { ReaderSection } from '../indexing/paper-text';
@@ -123,14 +124,20 @@ function setup(
         yield line('It is slow.', ['s1p1']);
       },
   );
+  const questions = {
+    take: jest.fn().mockResolvedValue({ id: 'q1', remaining: 7 }),
+    left: jest.fn().mockResolvedValue(6),
+    giveBack: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new AskService(
     prisma as unknown as PrismaService,
     {
       embed,
       streamChat,
     } as unknown as AiService,
+    questions as unknown as QuestionLimitService,
   );
-  return { service, tx, embed, streamChat };
+  return { service, tx, embed, streamChat, questions };
 }
 
 /** The detached memory update runs after the stream ends: give it time. */
@@ -180,6 +187,68 @@ describe('AskService.ask: before the stream', () => {
       userId: 'u1',
     });
     expect(tx.chatMessage.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('AskService.ask: the hourly question limit (task-28)', () => {
+  const question = 'What is it?';
+
+  it('counts an answered question and says how many are left', async () => {
+    const { service, questions } = setup();
+    const events = await collect(await service.ask(scope, 'p1', { question }));
+    expect(questions.take).toHaveBeenCalledWith(scope);
+    expect(events.at(-1)).toMatchObject({ remainingQuestions: 6 });
+    expect(questions.giveBack).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing and asks no model once no question is left', async () => {
+    const { service, questions, tx, embed } = setup();
+    const refusal = new Error('no question left');
+    questions.take.mockRejectedValue(refusal);
+    await expect(service.ask(scope, 'p1', { question })).rejects.toBe(refusal);
+    expect(tx.paperChat.create).not.toHaveBeenCalled();
+    expect(embed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a paper that is not there', { paper: null }],
+    [
+      'a paper still being read',
+      { paper: { indexStatus: 'INDEXING', readerText: sections } },
+    ],
+  ])('gives the question back for %s', async (_name, options) => {
+    const { service, questions } = setup(options);
+    await expect(service.ask(scope, 'p1', { question })).rejects.toThrow();
+    expect(questions.giveBack).toHaveBeenCalledWith(scope, 'q1');
+  });
+
+  it.each([
+    ['the embedding fails', { embedError: new Error('down') }],
+    [
+      'the answer stops half way',
+      {
+        answer: async function* () {
+          await Promise.resolve();
+          yield line('Half an answer.', ['s1p1']);
+          throw new AiProviderError('ERROR', ANSWER_CUT_SHORT);
+        },
+      },
+    ],
+    [
+      'no point is usable',
+      {
+        answer: async function* () {
+          await Promise.resolve();
+          yield 'not json\n';
+        },
+      },
+    ],
+  ])('gives the question back when %s', async (_name, options) => {
+    const { service, questions } = setup(options);
+    const events = await collect(await service.ask(scope, 'p1', { question }));
+    expect(events.at(-1)!.type).toBe('error');
+    expect(questions.giveBack).toHaveBeenCalledTimes(1);
+    expect(questions.giveBack).toHaveBeenCalledWith(scope, 'q1');
   });
 });
 

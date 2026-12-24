@@ -1,12 +1,11 @@
 /**
  * Mock AI and personalisation endpoints: public paper summaries, plain-words
- * search, the weekly digest, and recommendations. The real
- * versions call the model (summaries, digest) or the embedding index (search).
+ * search, and recommendations. The real
+ * versions call the model (summaries) or the embedding index (search).
  */
 import {
   aiModeSchema,
   paperSemanticSearchRequestSchema,
-  type FeedDigestResponse,
   type PaperSemanticSearchResponse,
   type PaperSummaryResponse,
   type RecommendationListResponse,
@@ -142,21 +141,6 @@ function semanticScore(p: Seed, q: string[]) {
   return { score, best };
 }
 
-const digest: FeedDigestResponse['points'] = [
-  {
-    text: 'Arabic NLP is busy: AraBERT is back in discussion as a dialect baseline, and a Levantine NLP workshop at AUB is taking short papers until 15 January.',
-    postIds: [db.id(1101), db.id(1105)],
-  },
-  {
-    text: 'Two verified achievements from your network: a 40-year sea-surface warming record (CNRS-L) and a new grant for heat-stable perovskite coatings (UOB).',
-    postIds: [db.id(1104), db.id(1110)],
-  },
-  {
-    text: 'Funding and openings: CNRS-L’s 2027 grant call closes 28 February, and Rana Khoury is hiring a funded MSc student at LAU.',
-    postIds: [db.id(1109), db.id(1106)],
-  },
-];
-
 export const aiRoutes: [string, string, Handler][] = [
   [
     'GET',
@@ -212,16 +196,6 @@ export const aiRoutes: [string, string, Handler][] = [
         paper: toCard(findPaper(db.id(id))),
         reason,
       })),
-    }),
-  ],
-
-  [
-    'GET',
-    '/me/digest',
-    (): FeedDigestResponse => ({
-      generatedAt: hoursAgo(6),
-      basedOnPostCount: 14,
-      points: digest,
     }),
   ],
 ];

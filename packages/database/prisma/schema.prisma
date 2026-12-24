@@ -75,7 +75,9 @@ model User {
   notifications          Notification[]
   paperChats             PaperChat[]
   paperNotes             PaperNote[]
+  paperReads             PaperRead[]
   clubUpdatesEmails      ClubUpdatesEmail[]
+  paperRatings           PaperRating[]
 
   @@map("user_account")
   @@schema("public")
@@ -401,7 +403,9 @@ model Workspace {
   papers        WorkspacePaper[]
   paperChats    PaperChat[]
   paperNotes    PaperNote[]
+  paperReads    PaperRead[]
   files         StoredFile[]
+  paperRatings  PaperRating[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
   @@index([founderId], map: "workspace_founder_id_idx")
@@ -527,6 +531,30 @@ model ClubRating {
   @@schema("public")
 }
 
+/// A member's one rating of a paper in their club's library (task-34): 1 to 5
+/// stars. Every member reads the club's ratings (for the average) and writes
+/// only their own (RLS on user_id).
+model PaperRating {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  workspacePaperId String   @map("workspace_paper_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  stars            Int // CHECK paper_rating_stars_check: 1 to 5
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Composite, so a rating can only be of a paper of its own workspace (AGENTS.md)
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_rating_workspace_paper_fkey")
+
+  @@unique([workspacePaperId, userId], map: "paper_rating_workspace_paper_id_user_id_key") // one per member per paper
+  @@index([workspaceId], map: "paper_rating_workspace_id_idx")
+  @@index([userId], map: "paper_rating_user_id_idx")
+  @@map("paper_rating")
+  @@schema("public")
+}
+
 // ---------------------------------------------------------------- achievements
 
 // One line of a researcher's record: a publication, grant, award, patent,
@@ -562,6 +590,7 @@ model Achievement {
   @@index([userId], map: "achievement_user_id_idx") // the ledger
   @@index([reviewedById], map: "achievement_reviewed_by_id_idx")
   @@index([unitId, organizationId], map: "achievement_unit_id_organization_id_idx")
+  // Partial index achievement_recently_verified_idx on (reviewed_at DESC) WHERE status = 'VERIFIED', for the home page (task-18)
   @@map("achievement")
   @@schema("public")
 }
@@ -647,16 +676,38 @@ model WorkspacePaper {
   chunks    PaperChunk[]
   summaries PaperSummary[]
   chats     PaperChat[]
+  reads     PaperRead[]
   citations ChatCitation[]
+  ratings   PaperRating[]
   notes     PaperNote[]
 
   @@unique([workspaceId, paperId], map: "workspace_paper_workspace_id_paper_id_key") // one copy of a paper per workspace
   @@unique([workspaceId, pdfFileId], map: "workspace_paper_workspace_id_pdf_file_id_key") // one paper per PDF
-  @@unique([workspaceId, id], map: "workspace_paper_workspace_id_id_key") // target of paper_chunk's composite FK
+  @@unique([workspaceId, id], map: "workspace_paper_workspace_id_id_key") // target of the composite FKs (paper_chunk, paper_rating...)
   @@index([workspaceId, createdAt(sort: Desc)], map: "workspace_paper_workspace_id_created_at_idx") // the library, newest first
   @@index([paperId], map: "workspace_paper_paper_id_idx")
   @@index([addedById], map: "workspace_paper_added_by_id_idx")
   @@map("workspace_paper")
+  @@schema("public")
+}
+
+// When a member last opened a paper of the club (task-18): "Continue reading"
+// on their home page. One row per member and paper, private to that member.
+model PaperRead {
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  workspacePaperId String   @map("workspace_paper_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3) // first opened
+  lastReadAt       DateTime @default(now()) @map("last_read_at") @db.Timestamptz(3)
+
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // Composite, so a row can only be about a paper of its own workspace (AGENTS.md)
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_read_workspace_paper_fkey")
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, workspacePaperId, userId], map: "paper_read_pkey") // leads with the composite FK, so it needs no other index
+  @@index([userId, lastReadAt(sort: Desc)], map: "paper_read_user_id_last_read_at_idx") // my reading, newest first
+  @@map("paper_read")
   @@schema("public")
 }
 
@@ -895,6 +946,7 @@ model PaperChunk {
   firstParagraphId String                       @map("first_paragraph_id") // reader paragraph ids, e.g. "s2p3"
   lastParagraphId  String                       @map("last_paragraph_id")
   text             String
+  searchText       Unsupported("tsvector")?     @default(dbgenerated()) @map("search_text") // GENERATED from section_heading and text (raw SQL): the words keyword search matches (task-24)
   tokenCount       Int                          @map("token_count") // estimated, about 4 characters a token
   embedding        Unsupported("vector(1536)")? // EMBEDDING_DIMENSIONS in apps/api/src/ai/ai.constants.ts
   embeddingModel   String                       @map("embedding_model") // EMBEDDING_MODEL; a model change re-embeds only stale rows

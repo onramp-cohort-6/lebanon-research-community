@@ -43,9 +43,6 @@ function connect(r: (typeof db.researchers)[number]) {
   r.connectionCount += 1;
 }
 
-const isMine = (item: { workspace: { id: string } }) =>
-  db.myWorkspaces.some((w) => w.id === item.workspace.id);
-
 export function parse<T>(
   schema: {
     safeParse: (
@@ -67,17 +64,6 @@ export function parse<T>(
 }
 
 const routes: [string, string, Handler][] = [
-  [
-    'GET',
-    '/me/reading',
-    () => {
-      const list = db.papers
-        .filter((p) => isMine(p) && p.index.status === 'INDEXED')
-        .slice(0, 4);
-      return { papers: list, total: list.length };
-    },
-  ],
-
   [
     'GET',
     '/researchers/:id',
