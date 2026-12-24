@@ -9,7 +9,7 @@ export const collectionResponseSchema = z.object({
   isDefault: z.boolean(), // the built-in "Reading list"
   paperCount: z.number().int(),
   // Up to three papers for the stacked cover preview
-  preview: z.array(z.object({ id: z.uuid(), topic: z.string() })),
+  preview: z.array(z.object({ id: z.uuid(), title: z.string() })),
   updatedAt: dateSchema,
 });
 export type CollectionResponse = z.infer<typeof collectionResponseSchema>;

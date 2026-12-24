@@ -21,6 +21,7 @@ import { DraftMark } from '@/components/provenance';
 import { IndexStatus } from '@/components/index-status';
 import { AiPanel } from '@/components/ai-panel';
 import { PaperNotes } from '@/components/paper-notes';
+import { ReadingListButton } from '@/components/paper-actions';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 const HIGHLIGHT_MS = 2400;
@@ -213,6 +214,17 @@ export default function PaperReaderPage({
           </span>
           {paper.isDraft && <DraftMark />}
           <IndexStatus index={paper.index} />
+          {reader.paperId && (
+            <div className="ml-auto">
+              <ReadingListButton
+                key={reader.paperId}
+                paper={{
+                  id: reader.paperId,
+                  viewerCollectionIds: reader.viewerCollectionIds,
+                }}
+              />
+            </div>
+          )}
         </div>
         <h1 className="max-w-4xl text-2xl md:text-[28px]">{paper.title}</h1>
         <p className="text-sm text-gray-700">

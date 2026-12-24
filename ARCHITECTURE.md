@@ -91,6 +91,19 @@ Every question and answer is saved in `paper_chat` / `chat_message` / `chat_cita
 
 A session is a club's meeting (task-32): a title, a time, a place, an online link or both, and a host. `GET /workspaces/:workspaceId/sessions` lists a club's upcoming sessions for its members, soonest first, and `GET /me/sessions` the caller's across all their clubs and labs (the home page); both return `ClubSessionListResponse`. Moderators and admins schedule with `POST /workspaces/:workspaceId/sessions` and edit with `PATCH /workspaces/:workspaceId/sessions/:sessionId`, which sends the whole session again; both return `ClubSessionResponse`. The host must be a moderator or admin of the club, and a new time must be in the future. The rules are in `apps/api/src/club-sessions/session-rules.ts`. `focusPaper` is always null until the club library (task-17); RSVP is task-44.
 
+## Reading lists
+
+A person's own ordered lists of public catalog papers (task-33). They belong to the user, not to a workspace: `collection` and `collection_paper` have forced row-level security on `user_id`, and every access goes through `prisma.forUser`. A row carries its owner and points at its list with a composite foreign key `(user_id, collection_id)`, so it can never point at another user's list. Only a `Paper` can be saved: a club's private draft has no catalog entry. Each user has one default list, "Reading list", made the first time it is needed and never deleted.
+
+- `GET /me/collections`: `CollectionListResponse`, the default list first, then the newest updated.
+- `POST /me/collections`: `CollectionCreateRequest`, returns the `CollectionResponse` (201). At most 50 lists a user (400).
+- `GET /me/collections/:id`: `CollectionDetailResponse`, the papers in the list's order, each with its copies in the clubs the caller is in. Unknown or another user's list: 404.
+- `DELETE /me/collections/:id`: `CollectionDeleteResponse`; 400 for the default list.
+- `PUT /me/collections/:id/order`: `CollectionOrderRequest` (every paper of the list once), returns the `CollectionDetailResponse`; 400 otherwise.
+- `PUT /papers/:id/collections`: `PaperSaveRequest`, sets exactly which of the caller's lists hold the paper and returns `PaperSaveResponse`; a list it is added to gets it at the end. 404 for an unknown paper or a list that is not the caller's.
+
+The club reader (`PaperReaderResponse`) carries the public `paperId` (null for a draft) and the caller's `viewerCollectionIds`, for its "Reading list" button.
+
 ## Email
 
 Every email goes through `MailService.enqueue` (task-77): it adds a job to the BullMQ `mail` queue and returns, so nothing in a request waits for SMTP and a failed email never fails the operation. Callers enqueue after their transaction commits. Only the sign-in link passes `{ required: true }`, because there the email is the operation. A worker renders the template from `packages/emails` (React Email: one branded layout, HTML and plain text from the same component; `npm run preview -w @repo/emails` serves a preview on :3003) and sends it over SMTP with nodemailer (`SMTP_URL`: Mailpit locally, any provider in production). A job gets 8 attempts with exponential backoff from 15 s and jitter (about half an hour, so a short mail outage delays an email instead of losing it); production refuses to start with a localhost `API_URL` (the one-click unsubscribe link calls it) or the public development `EMAIL_LINK_SECRET`; a job that runs out of attempts stays in Redis for 7 days as the dead-letter list and logs `mail job <id> (<template>) failed for good` once, which is the line an alert watches for.
@@ -280,3 +293,6 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-23 — Renaming a club keeps its slug, and a settings save sends only the fields that changed — old links keep working, and a page left open does not undo another admin's edit (task-49)
 - 2026-12-23 — The seed ships full papers already indexed, only ones whose arXiv page shows CC BY or CC0, built once by `npm run demo:papers` with the app's own extraction and chunking code — the demo needs no download or indexing, the repo is public, and a test fails when the stored chunks no longer match the code (task-29, open licences decided by Jihad)
 - 2026-12-23 — The demo papers' vectors come from the real embedding model or are left out, never from the fake provider — fake ones would look indexed and match no real question; if they are missing, the seed says so (task-29)
+- 2026-12-24 — A reading list belongs to a user, with row-level security on `user_id` and a composite key from each row to its list — saving is personal, and no bug can put a paper into another person's list (task-33)
+- 2026-12-24 — The default "Reading list" is made on first use with ON CONFLICT, not at sign-up — existing accounts get one without a data migration, and two first requests still make one (task-33)
+- 2026-12-24 — A save locks all of the caller's lists and appends after the last position; a removal leaves a gap — two saves at once get distinct positions with no renumbering (task-33)

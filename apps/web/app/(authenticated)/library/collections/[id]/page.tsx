@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { PaperTile } from '@/components/paper-card';
+import { CollectionPaperRow } from '@/components/collection-paper-row';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 export default function ReadingListPage({
@@ -28,8 +28,9 @@ export default function ReadingListPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { collection, error, isLoading, remove } = useCollection(id);
+  const { collection, error, isLoading, remove, reorder } = useCollection(id);
   const [confirming, setConfirming] = useState(false);
+  const [moving, setMoving] = useState(false);
 
   if (error) return <ErrorPanel error={error} />;
   if (isLoading || !collection)
@@ -44,6 +45,24 @@ export default function ReadingListPage({
       toast.error(
         e instanceof ApiError ? e.message : 'The list could not be deleted.',
       );
+    }
+  };
+
+  // One move at a time, so two orders cannot cross on the way
+  const move = async (index: number, by: -1 | 1) => {
+    const order = collection.papers.map((p) => p.id);
+    const [paperId] = order.splice(index, 1);
+    if (!paperId) return;
+    order.splice(index + by, 0, paperId);
+    setMoving(true);
+    try {
+      await reorder(order);
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError ? e.message : 'The order was not saved.',
+      );
+    } finally {
+      setMoving(false);
     }
   };
 
@@ -78,14 +97,22 @@ export default function ReadingListPage({
       </header>
 
       {collection.papers.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {collection.papers.map((p) => (
-            <PaperTile key={p.id} paper={p} />
+        <ol className="max-w-3xl divide-y divide-border rounded-2xl border border-border bg-card">
+          {collection.papers.map((p, i) => (
+            <CollectionPaperRow
+              key={p.id}
+              paper={p}
+              first={i === 0}
+              last={i === collection.papers.length - 1}
+              disabled={moving}
+              onMove={(by) => move(i, by)}
+            />
           ))}
-        </div>
+        </ol>
       ) : (
         <StatePanel title="This list is empty">
-          Open any paper and choose “Reading list” to add it here.
+          Open a paper in one of your clubs and choose “Reading list” to add it
+          here.
         </StatePanel>
       )}
 

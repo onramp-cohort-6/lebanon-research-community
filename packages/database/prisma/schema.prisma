@@ -76,6 +76,7 @@ model User {
   paperChats             PaperChat[]
   paperNotes             PaperNote[]
   clubUpdatesEmails      ClubUpdatesEmail[]
+  collections            Collection[]
 
   @@map("user_account")
   @@schema("public")
@@ -585,8 +586,9 @@ model Paper {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  authors         PaperAuthor[]
-  workspacePapers WorkspacePaper[]
+  authors          PaperAuthor[]
+  workspacePapers  WorkspacePaper[]
+  collectionPapers CollectionPaper[]
 
   @@map("paper")
   @@schema("public")
@@ -891,5 +893,46 @@ model PaperChunk {
   @@unique([workspacePaperId, position], map: "paper_chunk_workspace_paper_id_position_key")
   @@index([workspaceId], map: "paper_chunk_workspace_id_idx")
   @@map("paper_chunk")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------- reading lists
+
+// A person's own ordered reading list of public catalog papers (task-33). Owned
+// by the user, not by a workspace: row-level security is on user_id. One list
+// per user is the default (partial unique index in the migration).
+model Collection {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String // CHECK collection_name_check: 1 to 80 characters once trimmed
+  description String? // CHECK collection_description_check: at most 300 characters
+  isDefault   Boolean  @default(false) @map("is_default")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  papers CollectionPaper[]
+
+  @@unique([userId, id], map: "collection_user_id_id_key") // target of collection_paper's composite FK
+  @@map("collection")
+  @@schema("public")
+}
+
+model CollectionPaper {
+  userId       String   @map("user_id") @db.Uuid
+  collectionId String   @map("collection_id") @db.Uuid
+  paperId      String   @map("paper_id") @db.Uuid
+  position     Int // order in the list; gaps are allowed after a removal
+  addedAt      DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  // Composite, so a row can never point at another user's list
+  collection Collection @relation(fields: [userId, collectionId], references: [userId, id], onDelete: Cascade, map: "collection_paper_collection_fkey")
+  paper      Paper      @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, paperId], map: "collection_paper_pkey")
+  @@index([userId], map: "collection_paper_user_id_idx")
+  @@index([paperId], map: "collection_paper_paper_id_idx")
+  @@index([collectionId, position], map: "collection_paper_collection_id_position_idx")
+  @@map("collection_paper")
   @@schema("public")
 }

@@ -120,7 +120,8 @@ Retrieval for a question is exact search over the paper's `paper_chunk` rows (`O
 | `ChatMessage`                 | Add `grounded` boolean                                                                                                                                                                                                                         | Records answers where no passage was close enough. The UI labels these "No source found".                                                                                                                                                                                                   |
 | `Post`                        | Add `aiAssisted` boolean; `authorUnitId` (nullable, requires `authorOrganizationId`, same organization); `CHECK`s: exactly one author, unit needs organization, workspace posts need a workspace, at most one attachment; partial feed indexes | Records when the author used AI writing help. A faculty or department posts as itself, shown as "Faculty of Arts and Sciences · AUB" (§8). The rules the diagram states in comments are enforced by the database, and the feed reads public and club posts through their own indexes (§10). |
 | `Achievement`                 | Add `source` (`MANUAL`, `AI_EXTRACTED`), `submittedAt`, `reviewedById` (FK → User, SetNull), `reviewedAt` and `unitId` (nullable, the unit asked to verify); index `(organizationId, status, submittedAt)`                                     | `source` records entries filled from a CV; **the pasted CV text is never stored.** The review columns power the verification queue (oldest first) and its history (who decided, when). Each decision also writes an `AuditLog` row.                                                         |
-| `Collection`                  | Partial unique index `(userId) WHERE isDefault`                                                                                                                                                                                                | One default "Reading list" per user.                                                                                                                                                                                                                                                        |
+| `Collection`                  | Partial unique index `(userId) WHERE isDefault`; `description`; `UNIQUE (userId, id)`                                                                                                                                                          | One default "Reading list" per user. Built (task-33), with forced RLS on `user_id`.                                                                                                                                                                                                         |
+| `CollectionPaper`             | Add `userId` and `position`; composite FK `(userId, collectionId)`; forced RLS                                                                                                                                                                 | A row cannot point at another user's list; papers keep the order their owner chose.                                                                                                                                                                                                         |
 | `OrganizationUnit`            | Add `parentId` (self FK, nullable), `kind`, `shortName`, `depth`; `UNIQUE (id, organizationId)`; parent must be in the same organization                                                                                                       | Faculties and departments are parts of one organization, not organizations of their own, and they nest (§8).                                                                                                                                                                                |
 | `OrganizationAdmin`           | Add `unitId` (nullable: null means the whole organization); surrogate `id` PK; `UNIQUE NULLS NOT DISTINCT (organizationId, userId, unitId)`                                                                                                    | A dean's office can administer its faculty without administering the university (§8).                                                                                                                                                                                                       |
 | `Organization`                | Add `parentId` (self FK, nullable, Restrict) and `depth`                                                                                                                                                                                       | Links one real organization under another, such as a subsidiary under its holding company or a campus under its university system. Faculties and departments stay units (§8).                                                                                                               |
@@ -863,12 +864,17 @@ erDiagram
   Collection {
     uuid id PK
     uuid userId FK
-    text name
+    text name "CHECK: 1 to 80 characters"
+    text description "nullable; CHECK: at most 300 characters"
     bool isDefault "one default per user"
+    timestamptz createdAt
+    timestamptz updatedAt
   }
   CollectionPaper {
-    uuid collectionId PK "FK Collection"
+    uuid collectionId PK "FK (userId, collectionId) to Collection"
     uuid paperId PK "FK Paper"
+    uuid userId "the list's owner, for row-level security"
+    int position "order in the list; gaps allowed"
     timestamptz addedAt
   }
   Notification {
