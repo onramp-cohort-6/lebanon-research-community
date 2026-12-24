@@ -44,7 +44,7 @@ function Results() {
   const loading = <Skeleton className="mt-5 h-40 rounded-2xl" />;
   const empty = (what: string) => (
     <p className="py-10 text-center text-sm text-muted-foreground">
-      No {what} match “{q}”.
+      No {what} match “{q}”. Try fewer or different words.
     </p>
   );
 
@@ -86,7 +86,9 @@ function Results() {
       </div>
 
       {tab === 'papers' &&
-        (papers.isLoading && !papers.papers ? (
+        (papers.error && !papers.papers ? (
+          <ErrorPanel error={papers.error} />
+        ) : papers.isLoading && !papers.papers ? (
           loading
         ) : papers.papers?.length ? (
           <div className="divide-y divide-border">
@@ -107,7 +109,9 @@ function Results() {
         ))}
 
       {tab === 'posts' &&
-        (posts.isLoading && !posts.posts ? (
+        (posts.error && !posts.posts ? (
+          <ErrorPanel error={posts.error} />
+        ) : posts.isLoading && !posts.posts ? (
           loading
         ) : posts.posts?.length ? (
           <div className="space-y-4">

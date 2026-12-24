@@ -1,6 +1,7 @@
-import { AlertTriangle, Inbox, SearchX } from 'lucide-react';
+import { AlertTriangle, Inbox, RotateCw, SearchX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ApiError } from '@/lib/api';
+import { Button } from '@/components/ui/button';
 
 /** Empty, blocked and error states: say what happened and what to do next. */
 export function StatePanel({
@@ -41,6 +42,7 @@ export function StatePanel({
   );
 }
 
+/** What the API said, or our own words when it did not answer at all. */
 export function ErrorPanel({
   error,
   className,
@@ -49,8 +51,12 @@ export function ErrorPanel({
   className?: string;
 }) {
   const status = error instanceof ApiError ? error.status : 0;
+  // A browser's own text ("Failed to fetch") does not help a reader
   const message =
-    error instanceof Error ? error.message : 'The request failed.';
+    error instanceof ApiError
+      ? error.message
+      : 'The server did not answer. Check your connection, then reload the page.';
+  const canReload = status >= 500 || status === 0;
   const title =
     status === 404
       ? 'Not found'
@@ -58,9 +64,23 @@ export function ErrorPanel({
         ? 'You don’t have access'
         : 'This section could not load';
   return (
-    <StatePanel kind="error" title={title} className={className}>
-      {message}{' '}
-      {status >= 500 || status === 0 ? 'Reload the page to try again.' : null}
+    <StatePanel
+      kind="error"
+      title={title}
+      className={className}
+      action={
+        canReload && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => window.location.reload()}
+          >
+            <RotateCw /> Reload the page
+          </Button>
+        )
+      }
+    >
+      {message}
     </StatePanel>
   );
 }
