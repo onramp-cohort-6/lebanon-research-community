@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DraftMark } from '@/components/provenance';
 import { IndexStatus } from '@/components/index-status';
+import { PaperRating } from '@/components/paper-rating';
 import { AiPanel } from '@/components/ai-panel';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
@@ -113,6 +114,7 @@ export default function PaperReaderPage({
           <IndexStatus index={paper.index} />
         </div>
         <h1 className="max-w-4xl text-2xl md:text-[28px]">{paper.title}</h1>
+        <PaperRating workspaceId={workspace.id} paperId={paper.id} />
         <p className="text-sm text-gray-700">
           {authorLine(paper.authors, 4)}
           {paper.venue && (

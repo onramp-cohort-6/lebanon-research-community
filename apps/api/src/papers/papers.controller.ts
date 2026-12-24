@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -15,6 +16,7 @@ import {
   aiModeSchema,
   askPaperRequestSchema,
   paperAddRequestSchema,
+  paperRatingSetRequestSchema,
   type AiMode,
   type AskPaperRequest,
   type PaperChatListResponse,
@@ -23,6 +25,8 @@ import {
   type LibrarySearchRequest,
   type LibrarySearchResponse,
   type PaperAddRequest,
+  type PaperRatingResponse,
+  type PaperRatingSetRequest,
   type PaperReaderResponse,
   type WorkspacePaperListResponse,
   type WorkspacePaperResponse,
@@ -34,6 +38,7 @@ import { ZodValidationPipe } from '../common/pipes';
 import { AskService, type AskEvent } from './ask/ask.service';
 import { PaperChatsService } from './ask/chats.service';
 import { LibrarySearchService } from './library-search.service';
+import { PaperRatingsService } from './paper-ratings.service';
 import { PapersService } from './papers.service';
 import { ReadingService } from './reading/reading.service';
 import {
@@ -52,6 +57,7 @@ export class PapersController {
     private readonly ask: AskService,
     private readonly chats: PaperChatsService,
     private readonly librarySearch: LibrarySearchService,
+    private readonly ratings: PaperRatingsService,
   ) {}
 
   @Get()
@@ -167,6 +173,34 @@ export class PapersController {
     @Param('chatId', ParseUUIDPipe) chatId: string,
   ): Promise<void> {
     return this.chats.remove(scope, paperId, chatId);
+  }
+
+  /** The club's average and the caller's own stars: any member (task-34). */
+  @Get(':paperId/rating')
+  rating(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Param('paperId', ParseUUIDPipe) paperId: string,
+  ): Promise<PaperRatingResponse> {
+    return this.ratings.get(scope, paperId);
+  }
+
+  @Put(':paperId/rating')
+  setRating(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Param('paperId', ParseUUIDPipe) paperId: string,
+    @Body(new ZodValidationPipe(paperRatingSetRequestSchema))
+    body: PaperRatingSetRequest,
+  ): Promise<PaperRatingResponse> {
+    return this.ratings.set(scope, paperId, body.stars);
+  }
+
+  @Delete(':paperId/rating')
+  @HttpCode(204)
+  removeRating(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Param('paperId', ParseUUIDPipe) paperId: string,
+  ): Promise<void> {
+    return this.ratings.remove(scope, paperId);
   }
 
   /** Retry for a paper whose indexing failed: any member (task-20). */

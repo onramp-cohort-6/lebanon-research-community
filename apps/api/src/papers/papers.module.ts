@@ -11,6 +11,7 @@ import {
 } from './indexing/paper-pdf-source';
 import { LibrarySearchService } from './library-search.service';
 import { PapersController } from './papers.controller';
+import { PaperRatingsService } from './paper-ratings.service';
 import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
 import { PapersService } from './papers.service';
 import { AskService } from './ask/ask.service';
@@ -61,6 +62,7 @@ import {
   controllers: [PapersController],
   providers: [
     PapersService,
+    PaperRatingsService,
     ReadingService,
     AskService,
     PaperChatsService,

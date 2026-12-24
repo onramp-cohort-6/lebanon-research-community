@@ -75,6 +75,7 @@ model User {
   notifications          Notification[]
   paperChats             PaperChat[]
   clubUpdatesEmails      ClubUpdatesEmail[]
+  paperRatings           PaperRating[]
 
   @@map("user_account")
   @@schema("public")
@@ -399,6 +400,7 @@ model Workspace {
   papers        WorkspacePaper[]
   paperChats    PaperChat[]
   files         StoredFile[]
+  paperRatings  PaperRating[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
   @@index([founderId], map: "workspace_founder_id_idx")
@@ -524,6 +526,30 @@ model ClubRating {
   @@schema("public")
 }
 
+/// A member's one rating of a paper in their club's library (task-34): 1 to 5
+/// stars. Every member reads the club's ratings (for the average) and writes
+/// only their own (RLS on user_id).
+model PaperRating {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  workspacePaperId String   @map("workspace_paper_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  stars            Int // CHECK paper_rating_stars_check: 1 to 5
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Composite, so a rating can only be of a paper of its own workspace (AGENTS.md)
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_rating_workspace_paper_fkey")
+
+  @@unique([workspacePaperId, userId], map: "paper_rating_workspace_paper_id_user_id_key") // one per member per paper
+  @@index([workspaceId], map: "paper_rating_workspace_id_idx")
+  @@index([userId], map: "paper_rating_user_id_idx")
+  @@map("paper_rating")
+  @@schema("public")
+}
+
 // ---------------------------------------------------------------- achievements
 
 // One line of a researcher's record: a publication, grant, award, patent,
@@ -630,10 +656,11 @@ model WorkspacePaper {
   summaries PaperSummary[]
   chats     PaperChat[]
   citations ChatCitation[]
+  ratings   PaperRating[]
 
   @@unique([workspaceId, paperId], map: "workspace_paper_workspace_id_paper_id_key") // one copy of a paper per workspace
   @@unique([workspaceId, pdfFileId], map: "workspace_paper_workspace_id_pdf_file_id_key") // one paper per PDF
-  @@unique([workspaceId, id], map: "workspace_paper_workspace_id_id_key") // target of paper_chunk's composite FK
+  @@unique([workspaceId, id], map: "workspace_paper_workspace_id_id_key") // target of the composite FKs (paper_chunk, paper_rating...)
   @@index([workspaceId, createdAt(sort: Desc)], map: "workspace_paper_workspace_id_created_at_idx") // the library, newest first
   @@index([paperId], map: "workspace_paper_paper_id_idx")
   @@index([addedById], map: "workspace_paper_added_by_id_idx")

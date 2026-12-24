@@ -5,3 +5,5 @@ export * from './paper-reader.response';
 export * from './paper-add.request';
 export * from './library-search.request';
 export * from './library-search.response';
+export * from './paper-rating-set.request';
+export * from './paper-rating.response';

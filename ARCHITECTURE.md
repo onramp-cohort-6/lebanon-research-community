@@ -53,6 +53,9 @@ Each workspace keeps its own library (task-17, PROJECT_CONTEXT.md 4.5). `Paper` 
 - `DELETE /workspaces/:workspaceId/papers/:paperId/chats/:chatId`: 204, or 404 when it is not the caller's.
 - `POST /workspaces/:workspaceId/papers/:paperId/reindex`: Retry, 202 with the paper back in `QUEUED` under a new indexing run; 503 if the queue cannot take the job, with the paper back in `FAILED`. Any member, only for a paper whose indexing `FAILED` (409 otherwise), so nobody can re-run a healthy paper and spend the club's AI calls; under the AI rate limit (task-20).
 - `DELETE /workspaces/:workspaceId/papers/:paperId`: 204; a draft's PDF is deleted with it.
+- `GET /workspaces/:workspaceId/papers/:paperId/rating`: `PaperRatingResponse` (`average`, `count`, `mine`): the plain mean of the club's ratings to one decimal (null when there are none) and the caller's own stars. Any member; 404 for a paper not in the club (task-34).
+- `PUT /workspaces/:workspaceId/papers/:paperId/rating`: `PaperRatingSetRequest` (`stars`, 1 to 5), creates or replaces the caller's one rating of the paper in one statement and returns `PaperRatingResponse`.
+- `DELETE /workspaces/:workspaceId/papers/:paperId/rating`: 204, also when the caller had not rated; 404 for a paper not in the club.
 
 A paper PDF is uploaded with `purpose: PAPER_PDF` and its `workspaceId` (`POST /files/uploads`, moderators and admins only) and opens only for that workspace's members.
 
@@ -271,3 +274,4 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-22 — The hourly file cleanup also removes paper PDFs no paper points at, after the same 24 h grace — a PDF left behind when its storage delete failed does not stay forever. Each file is first claimed under a row lock (`app.claim_abandoned_file`), and adding a PDF reads it `FOR SHARE`, so a PDF attached while the job runs is kept (task-75)
 - 2026-12-23 — The seed ships full papers already indexed, only ones whose arXiv page shows CC BY or CC0, built once by `npm run demo:papers` with the app's own extraction and chunking code — the demo needs no download or indexing, the repo is public, and a test fails when the stored chunks no longer match the code (task-29, open licences decided by Jihad)
 - 2026-12-23 — The demo papers' vectors come from the real embedding model or are left out, never from the fake provider — fake ones would look indexed and match no real question; if they are missing, the seed says so (task-29)
+- 2026-12-24 — A paper's rating in a club is the plain mean, with no Bayesian score (that ranks clubs), and every member can read the club's rows while writing only their own (RLS) — the average is computed on read, so there are no counters to keep in step (task-34)
