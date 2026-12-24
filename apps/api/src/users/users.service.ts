@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { AuthService } from '../auth/auth.service';
 import { FilesService } from '../files/files.service';
+import { subtopicIds } from '../topics/subtopic-slugs';
 import type { MeUpdateBody, UserResponse } from '@repo/contracts';
 
 @Injectable()
@@ -52,6 +53,7 @@ export class UsersService {
    * marks the account as onboarded; no workspace is created (a user's own
    * papers are reading lists, task-63). An organizationId becomes the primary
    * affiliation; the previous primary stays as a secondary affiliation.
+   * `interests` replaces the whole set; left out, the set is kept.
    */
   async updateMe(userId: string, body: MeUpdateBody): Promise<UserResponse> {
     if (body.organizationId) {
@@ -77,8 +79,12 @@ export class UsersService {
     };
 
     const firstSave = current.onboardedAt === null;
+    const interests =
+      body.interests && (await subtopicIds(this.prisma, body.interests));
 
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.forUser(userId, async (tx) => {
+      // First: it locks the user's row, so two saves cannot both add their
+      // interests and end up with more than the limit
       await tx.user.update({
         where: { id: userId },
         data: {
@@ -91,6 +97,12 @@ export class UsersService {
         create: { userId, ...profile },
         update: profile,
       });
+      if (interests) {
+        await tx.researcherInterest.deleteMany({ where: { userId } });
+        await tx.researcherInterest.createMany({
+          data: interests.map((subtopicId) => ({ userId, subtopicId })),
+        });
+      }
       if (body.organizationId) {
         // Clear the old primary first: a partial unique index allows one
         await tx.affiliation.updateMany({

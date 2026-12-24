@@ -5,10 +5,7 @@ status: In Progress
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-07T11:52:01Z'
-updated_date: '2026-12-24T11:27:43Z'
-field_updated_at:
-  status: '2026-12-24T11:27:43.390Z'
-  assignee: '2026-12-24T11:27:43.390Z'
+updated_date: '2026-12-24T11:35:29Z'
 labels:
   - backend
   - frontend
@@ -19,6 +16,9 @@ dependencies:
 priority: medium
 type: feature
 ordinal: 25000
+field_updated_at:
+  status: '2026-12-24T11:27:43.390Z'
+  assignee: '2026-12-24T11:27:43.390Z'
 workflow_history:
   - at: '2026-12-24T11:27:43Z'
     from: To Do
@@ -34,8 +34,8 @@ A two-level tag tree. Profiles, clubs and papers are tagged with subtopics, whic
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Topic and Subtopic seeded with research fields
-- [ ] #2 Profiles, clubs and papers can be tagged
-- [ ] #3 The filters on the community, clubs and library pages use them
+- [ ] #2 Profiles and clubs can be tagged; seeded papers carry tags (new papers are tagged in task-50)
+- [ ] #3 The filters on the community and clubs pages use them (Papers and library filters: task-50)
 - [ ] #4 A profile shows its interests
 - [ ] #5 The create-club and club settings forms can set a club's tags (moved from task-49)
 <!-- AC:END -->

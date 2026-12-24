@@ -1,5 +1,6 @@
 import { PrismaClient } from '../../src/generated/prisma/client';
-import { LIBRARY } from './demoData';
+import { LIBRARY, PAPER_SUBTOPICS } from './demoData';
+import { subtopicIdsOf } from './seedTopics';
 import {
   decodeVector,
   readDemoPapers,
@@ -64,6 +65,14 @@ async function catalogEntry(prisma: PrismaClient, paper: DemoPaper) {
     },
     update: {},
     select: { id: true },
+  });
+  const tags = await subtopicIdsOf(
+    prisma,
+    PAPER_SUBTOPICS[paper.arxivId] ?? [],
+  );
+  await prisma.paperSubtopic.createMany({
+    data: tags.map((subtopicId) => ({ paperId: id, subtopicId })),
+    skipDuplicates: true,
   });
   return id;
 }

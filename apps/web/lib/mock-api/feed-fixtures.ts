@@ -8,7 +8,6 @@ import type {
   PaperCardResponse,
   PostCommentResponse,
   PostResponse,
-  Topic,
 } from '@repo/contracts';
 import { id } from './fixtures';
 
@@ -246,20 +245,6 @@ export const workspaceCopies: Record<
     },
   ],
 };
-
-export const topics: Topic[] = [
-  'machine-learning',
-  'nlp',
-  'computer-vision',
-  'biology',
-  'climate',
-  'materials',
-  'public-health',
-].map((slug) => ({
-  slug,
-  name: slug,
-  paperCount: feedPapers.filter((p) => p.topic === slug).length,
-}));
 
 // ---------------------------------------------------------------- reading lists
 

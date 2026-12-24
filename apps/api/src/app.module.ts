@@ -23,6 +23,7 @@ import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
 import { RankingModule } from './ranking/ranking.module';
 import { ClubUpdatesModule } from './club-updates/club-updates.module';
+import { TopicsModule } from './topics/topics.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -53,6 +54,7 @@ import { validateEnv } from './config/env';
     AiModule,
     RankingModule,
     ClubUpdatesModule,
+    TopicsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

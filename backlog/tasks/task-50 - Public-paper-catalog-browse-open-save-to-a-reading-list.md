@@ -4,7 +4,7 @@ title: 'Public paper catalog: browse, open, save to a reading list'
 status: To Do
 assignee: []
 created_date: '2026-12-07T12:41:06Z'
-updated_date: '2026-12-07T12:54:57Z'
+updated_date: '2026-12-24T11:35:30Z'
 labels:
   - backend
   - frontend
@@ -30,6 +30,8 @@ The Papers page, the paper page and the papers part of the search page call GET 
 - [ ] #3 Save a paper into one of my reading lists
 - [ ] #4 The search page's paper results use keyword search until task-53 is decided
 - [ ] #5 Each card shows its one-sentence plain-English takeaway and the citation count when known (Paper.takeaway, citationCount, DATABASE_DESIGN.md section 3); this task decides where the takeaway comes from (AI when the paper is added, or the seed)
+- [ ] #6 New public papers are tagged with 1–3 subtopics from the fixed list when their details are looked up (Gemini, public title and abstract only)
+- [ ] #7 The Papers page and the club library filter by topic
 <!-- AC:END -->
 
 ## Definition of Done

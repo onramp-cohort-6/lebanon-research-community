@@ -145,8 +145,6 @@ function findCollection(collectionId: string) {
 }
 
 export const feedRoutes: [string, string, Handler][] = [
-  ['GET', '/topics', () => ({ topics: feed.topics })],
-
   // ---- catalog
   [
     'GET',

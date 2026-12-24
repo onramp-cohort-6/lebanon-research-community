@@ -32,6 +32,7 @@ const valuesOf = (club: ClubDetailResponse): ClubCreateRequest => ({
   cadence: club.cadence,
   city: club.city ?? '',
   joinPolicy: club.joinPolicy,
+  subtopics: club.subtopicSlugs,
 });
 
 /** An admin edits the club's settings (task-49). */
@@ -53,12 +54,17 @@ export function ClubSettingsDialog({
   const submit = async (body: ClubCreateBody) => {
     // Only what this admin changed, so a page left open does not undo
     // another admin's edit
+    // A list's dirty flags miss a removal, so the tags are compared whole
+    const tagsChanged =
+      body.subtopics.join() !==
+      (form.formState.defaultValues?.subtopics ?? []).join();
     const changes: ClubUpdateRequest = {
       ...(dirtyFields.name && { name: body.name }),
       ...(dirtyFields.description && { description: body.description }),
       ...(dirtyFields.cadence && { cadence: body.cadence }),
       ...(dirtyFields.city && { city: body.city }),
       ...(dirtyFields.joinPolicy && { joinPolicy: body.joinPolicy }),
+      ...(tagsChanged && { subtopics: body.subtopics }),
     };
     try {
       await update(changes);

@@ -1,18 +1,4 @@
-/** Topic names. Topics are labels only; colour stays in the brand palette. */
-export const TOPICS: Record<string, string> = {
-  'machine-learning': 'Machine learning',
-  nlp: 'Language & NLP',
-  'computer-vision': 'Computer vision',
-  biology: 'Biology & medicine',
-  climate: 'Climate & ocean',
-  materials: 'Materials & energy',
-  'public-health': 'Public health',
-};
-
-export function topicName(slug: string): string {
-  return TOPICS[slug] ?? 'Research';
-}
-
+/** Cover topics. Topic names come from the API (GET /topics). */
 const SUBTOPIC_TOPIC: Record<string, string> = {
   'Machine learning': 'machine-learning',
   'Natural language processing': 'nlp',

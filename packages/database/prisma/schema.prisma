@@ -76,6 +76,7 @@ model User {
   paperChats             PaperChat[]
   paperNotes             PaperNote[]
   clubUpdatesEmails      ClubUpdatesEmail[]
+  interests              ResearcherInterest[]
 
   @@map("user_account")
   @@schema("public")
@@ -401,6 +402,7 @@ model Workspace {
   paperChats    PaperChat[]
   paperNotes    PaperNote[]
   files         StoredFile[]
+  subtopics     WorkspaceSubtopic[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
   @@index([founderId], map: "workspace_founder_id_idx")
@@ -587,6 +589,7 @@ model Paper {
 
   authors         PaperAuthor[]
   workspacePapers WorkspacePaper[]
+  subtopics       PaperSubtopic[]
 
   @@map("paper")
   @@schema("public")
@@ -891,5 +894,90 @@ model PaperChunk {
   @@unique([workspacePaperId, position], map: "paper_chunk_workspace_paper_id_position_key")
   @@index([workspaceId], map: "paper_chunk_workspace_id_idx")
   @@map("paper_chunk")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------- topics
+
+// A two-level tag tree (task-25, PROJECT_CONTEXT.md section 2): a fixed list
+// the seed writes. Profiles, clubs and papers are tagged with subtopics, which
+// the wire names by slug.
+model Topic {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique(map: "topic_slug_key") // CHECK topic_slug_format_check
+  name      String   @unique(map: "topic_name_key")
+  position  Int // display order
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subtopics Subtopic[]
+
+  @@map("topic")
+  @@schema("public")
+}
+
+model Subtopic {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  topicId   String   @map("topic_id") @db.Uuid
+  slug      String   @unique(map: "subtopic_slug_key") // CHECK subtopic_slug_format_check
+  name      String
+  position  Int // display order within the topic
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  topic      Topic                @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  interests  ResearcherInterest[]
+  workspaces WorkspaceSubtopic[]
+  papers     PaperSubtopic[]
+
+  @@unique([topicId, name], map: "subtopic_topic_id_name_key")
+  @@index([topicId], map: "subtopic_topic_id_idx")
+  @@map("subtopic")
+  @@schema("public")
+}
+
+/// A person's research interests, at most 10 (enforced by the API).
+model ResearcherInterest {
+  userId     String   @map("user_id") @db.Uuid
+  subtopicId String   @map("subtopic_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subtopic Subtopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@id([userId, subtopicId], map: "researcher_interest_pkey")
+  @@index([subtopicId], map: "researcher_interest_subtopic_id_idx")
+  @@map("researcher_interest")
+  @@schema("public")
+}
+
+/// A club's topic tags, at most 5. Public directory information like
+/// membership: anyone reads, only the club's admins write (RLS in the migration).
+model WorkspaceSubtopic {
+  workspaceId String   @map("workspace_id") @db.Uuid
+  subtopicId  String   @map("subtopic_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  subtopic  Subtopic  @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, subtopicId], map: "workspace_subtopic_pkey")
+  @@index([subtopicId], map: "workspace_subtopic_subtopic_id_idx")
+  @@map("workspace_subtopic")
+  @@schema("public")
+}
+
+/// A public paper's topic tags. Only the seed writes it until task-50.
+model PaperSubtopic {
+  paperId    String   @map("paper_id") @db.Uuid
+  subtopicId String   @map("subtopic_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  paper    Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  subtopic Subtopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  @@id([paperId, subtopicId], map: "paper_subtopic_pkey")
+  @@index([subtopicId], map: "paper_subtopic_subtopic_id_idx")
+  @@map("paper_subtopic")
   @@schema("public")
 }

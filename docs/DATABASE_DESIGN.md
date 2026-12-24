@@ -329,9 +329,9 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `OrganizationAdmin`      | Core    | built           |
 | `Achievement`            | Core    | task-12         |
 | `Connection`             | Core    | task-11         |
-| `ResearcherInterest`     | Core    | task-25         |
-| `Subtopic`               | Core    | task-25         |
-| `Topic`                  | Core    | task-25         |
+| `ResearcherInterest`     | Core    | built           |
+| `Subtopic`               | Core    | built           |
+| `Topic`                  | Core    | built           |
 | `StoredFile`             | Core    | built           |
 | `WorkspacePaper`         | Core    | task-17         |
 | `Workspace`              | Core    | task-3          |
@@ -341,11 +341,11 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `ClubRating`             | Core    | task-16         |
 | `EmailPreference`        | Core    | task-77         |
 | `EmailConsentEvent`      | Core    | task-77         |
-| `WorkspaceSubtopic`      | Core    | task-25         |
+| `WorkspaceSubtopic`      | Core    | built           |
 | `ClubSession`            | Core    | task-32         |
 | `Paper`                  | Core    | task-17         |
 | `PaperAuthor`            | Core    | task-17         |
-| `PaperSubtopic`          | Core    | task-25         |
+| `PaperSubtopic`          | Core    | built           |
 | `PaperChunk`             | Core    | task-20         |
 | `PaperRating`            | Core    | task-34         |
 | `PaperNote`              | Core    | built (task-31) |
@@ -574,12 +574,15 @@ erDiagram
   Topic {
     uuid id PK
     text slug UK
-    text name
+    text name UK
+    int position "display order"
   }
   Subtopic {
     uuid id PK
     uuid topicId FK
-    text name
+    text slug UK
+    text name "unique within its topic"
+    int position
   }
   ResearcherInterest {
     uuid userId PK "FK User"

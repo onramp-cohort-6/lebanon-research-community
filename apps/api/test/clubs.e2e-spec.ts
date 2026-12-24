@@ -178,11 +178,8 @@ describe('Clubs (e2e)', () => {
       expect(clubs[0]).toMatchObject({ slug: theory.slug, memberCount: 2 });
     });
 
-    it('has no club for a subtopic until topics exist (task-25)', async () => {
-      expect(await directory('subtopic=nlp')).toMatchObject({
-        clubs: [],
-        total: 0,
-      });
+    it('refuses a subtopic that is not on the list', async () => {
+      await as('amal').get('/clubs?subtopic=no-such-field').expect(400);
     });
 
     it('refuses a limit over 50', async () => {

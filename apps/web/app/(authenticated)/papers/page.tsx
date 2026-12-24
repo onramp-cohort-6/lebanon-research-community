@@ -8,7 +8,6 @@ import type { PaperFeedRequest } from '@repo/contracts';
 import { usePaperSearch, useSemanticSearch, useTopics } from '@/hooks/use-feed';
 import { useRecommendations } from '@/hooks/use-personal';
 import { ApiError } from '@/lib/api';
-import { topicName } from '@/lib/topics';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -68,7 +67,7 @@ function Rail({
                 aria-pressed={topic === t.slug}
                 className={item(topic === t.slug)}
               >
-                {topicName(t.slug)}
+                {t.name}
                 <span className="tabular-nums">{t.paperCount}</span>
               </button>
             </li>
@@ -109,6 +108,7 @@ function Papers() {
   const [draft, setDraft] = useState(q ?? '');
   const { papers, error, isLoading } = usePaperSearch({ sort, topic, q });
   const semantic = useSemanticSearch();
+  const { topics } = useTopics();
   const showingAi = mode === 'ai' && semantic.results !== undefined;
 
   const setParam = (key: string, value: string | undefined) => {
@@ -271,7 +271,9 @@ function Papers() {
                 />
               </div>
               <p className="hidden text-sm text-muted-foreground lg:block">
-                {topic ? topicName(topic) : 'All topics'}
+                {topic
+                  ? (topics?.find((t) => t.slug === topic)?.name ?? 'Research')
+                  : 'All topics'}
                 {q && ` · “${q}”`}
                 {papers && ` · ${plural(papers.length, 'paper')}`}
               </p>
@@ -344,7 +346,7 @@ function TopicSelect({
         <option value="">All topics</option>
         {topics?.map((t) => (
           <option key={t.slug} value={t.slug}>
-            {topicName(t.slug)}
+            {t.name}
           </option>
         ))}
       </select>
