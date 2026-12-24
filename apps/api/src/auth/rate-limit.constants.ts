@@ -15,6 +15,16 @@ export interface ApiRateLimits {
   perUser: RateLimitRule;
 }
 
+/**
+ * Injection token of the Redis connection used only by the API-wide limits, so
+ * their commands never queue ahead of session reads or the sign-in and upload
+ * limits on `REDIS_CLIENT`.
+ */
+export const LIMITER_REDIS_CLIENT = 'LIMITER_REDIS_CLIENT';
+
+/** How long the API-wide limits wait for Redis before letting a request in. */
+export const LENIENT_TIMEOUT_MS = 500;
+
 /** Injection token, so a test can set small limits. */
 export const API_RATE_LIMITS = Symbol('API_RATE_LIMITS');
 

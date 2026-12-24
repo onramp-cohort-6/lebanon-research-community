@@ -1,6 +1,6 @@
 # CedarScholar ER diagram
 
-All 52 tables of the data model in one diagram. It is generated from the four views in [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §7, which stay the source of truth: change a table there, then regenerate this file. The reasons behind each table and column are in that document.
+All 53 tables of the data model in one diagram. It is generated from the four views in [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §7, which stay the source of truth: change a table there, then regenerate this file. The reasons behind each table and column are in that document.
 
 How to read it:
 
@@ -92,6 +92,9 @@ erDiagram
   Workspace ||--o{ PaperChat : "scopes"
   WorkspacePaper |o--o{ PaperChat : "scope PAPER"
   User ||--o{ PaperChat : "asks"
+  User ||--o{ PaperRead : "opened"
+  WorkspacePaper ||--o{ PaperRead : "opened by"
+  Workspace ||--o{ PaperRead : "scopes"
   PaperChat ||--o{ ChatMessage : "contains"
   ChatMessage ||--o{ ChatCitation : "cites"
   WorkspacePaper ||--o{ ChatCitation : "cited paper"
@@ -414,6 +417,13 @@ erDiagram
     text mode
     text promptVersion
     jsonb blocks
+  }
+  PaperRead {
+    uuid workspaceId PK,FK "NEW table"
+    uuid workspacePaperId PK,FK
+    uuid userId PK,FK
+    timestamptz createdAt
+    timestamptz lastReadAt
   }
   PaperChat {
     uuid id PK

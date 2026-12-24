@@ -6,6 +6,8 @@ export const clubListRequestSchema = z.object({
   q: z.string().trim().max(100).optional(),
   subtopic: z.string().optional(),
   joinPolicy: joinPolicySchema.optional(),
+  // "true" for only the clubs the caller is not in and can join or ask to join
+  joinable: z.stringbool().optional(),
   sort: z.enum(['score', 'members', 'newest']).default('score'),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

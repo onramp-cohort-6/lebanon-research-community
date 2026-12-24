@@ -9,10 +9,14 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
+  libraryKeywordSearchRequestSchema,
+  type LibraryKeywordSearchRequest,
+  type LibraryKeywordSearchResponse,
   aiModeSchema,
   askPaperRequestSchema,
   paperAddRequestSchema,
@@ -35,6 +39,7 @@ import { CurrentWorkspace, RateLimit, WorkspaceRole } from '../auth/decorators';
 import { AI_RATE_LIMIT } from '../auth/rate-limit.constants';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { ZodValidationPipe } from '../common/pipes';
+import { KeywordSearchService } from './keyword-search.service';
 import { AskService, type AskEvent } from './ask/ask.service';
 import { PaperChatsService } from './ask/chats.service';
 import { LibrarySearchService } from './library-search.service';
@@ -53,6 +58,7 @@ import {
 export class PapersController {
   constructor(
     private readonly papers: PapersService,
+    private readonly keywordSearch: KeywordSearchService,
     private readonly reading: ReadingService,
     private readonly ask: AskService,
     private readonly chats: PaperChatsService,
@@ -74,6 +80,16 @@ export class PapersController {
     @Body(new ZodValidationPipe(paperAddRequestSchema)) body: PaperAddRequest,
   ): Promise<WorkspacePaperResponse> {
     return this.papers.add(scope, body);
+  }
+
+  /** Search by keyword in this library: any member (task-24). */
+  @Get('search')
+  searchByKeyword(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Query(new ZodValidationPipe(libraryKeywordSearchRequestSchema))
+    query: LibraryKeywordSearchRequest,
+  ): Promise<LibraryKeywordSearchResponse> {
+    return this.keywordSearch.search(scope, query.q);
   }
 
   /** Search by meaning in this library: any member (task-21). */
@@ -243,6 +259,7 @@ function toAskFrame(event: AskEvent): SseFrame {
           messageId: event.messageId,
           points: event.points,
           grounded: event.grounded,
+          remainingQuestions: event.remainingQuestions,
         },
       };
     case 'error':

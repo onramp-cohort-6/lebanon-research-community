@@ -47,7 +47,7 @@ export default function WelcomePage() {
     defaultValues: { name: '', isAbroad: false },
   });
 
-  // Someone who already finished this form goes straight to the feed, or back
+  // Someone who already finished this form goes straight to the home page, or back
   // to the invitation that brought them here
   useEffect(() => {
     if (user?.onboarded) router.replace(returnTo() ?? '/home');

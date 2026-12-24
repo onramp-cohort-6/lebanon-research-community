@@ -23,7 +23,7 @@ export default function PostPage({
         href="/home"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Feed
+        <ArrowLeft className="h-4 w-4" /> Home
       </Link>
       {error ? (
         <ErrorPanel error={error} />

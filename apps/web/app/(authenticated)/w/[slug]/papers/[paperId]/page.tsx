@@ -11,7 +11,11 @@ import {
 } from 'lucide-react';
 import type { Citation } from '@repo/contracts';
 import { useWorkspaceBySlug } from '@/hooks/use-workspaces';
-import { usePaperText, useReindexPaper } from '@/hooks/use-papers';
+import {
+  usePaperText,
+  useRecordRead,
+  useReindexPaper,
+} from '@/hooks/use-papers';
 import { fileUrl } from '@/lib/upload';
 import { authorLine } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -111,6 +115,7 @@ export default function PaperReaderPage({
   const { workspace, notFound } = useWorkspaceBySlug(slug);
   const { reader, error, isLoading } = usePaperText(workspace?.id, paperId);
   const reindex = useReindexPaper(workspace?.id, paperId);
+  useRecordRead(workspace?.id, reader?.paper.id);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<View>('paper');
   const [side, setSide] = useState<'ai' | 'notes'>('ai'); // the right column

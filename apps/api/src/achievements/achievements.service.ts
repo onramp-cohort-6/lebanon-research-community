@@ -70,6 +70,7 @@ type QueueRow = Prisma.AchievementGetPayload<{ select: typeof queueSelect }>;
 
 // The queue shows at most this many entries per status; it has no paging yet
 const QUEUE_LIMIT = 100;
+const RECENT_LIMIT = 5;
 
 @Injectable()
 export class AchievementsService {
@@ -87,6 +88,21 @@ export class AchievementsService {
       where: { userId },
       select: achievementSelect,
       orderBy: [{ year: 'desc' }, { createdAt: 'desc' }],
+    });
+    return { achievements: rows.map(toResponse), total: rows.length };
+  }
+
+  /**
+   * What institutions verified last, across the community. A verified
+   * achievement is public: its owner's profile shows it to everyone, once they
+   * finished onboarding (before that they have no profile to open).
+   */
+  async listRecent(): Promise<AchievementListResponse> {
+    const rows = await this.prisma.achievement.findMany({
+      where: { status: 'VERIFIED', user: { onboardedAt: { not: null } } },
+      select: achievementSelect,
+      orderBy: [{ reviewedAt: 'desc' }, { id: 'desc' }],
+      take: RECENT_LIMIT,
     });
     return { achievements: rows.map(toResponse), total: rows.length };
   }

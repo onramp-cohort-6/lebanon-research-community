@@ -14,6 +14,10 @@ import type {
 import { Prisma } from '@repo/db';
 import { EMBEDDING_MODEL } from '../../ai/ai.constants';
 import { AiService, type AiCallContext } from '../../ai/ai.service';
+import {
+  QuestionLimitService,
+  type QuestionPlace,
+} from '../../ai/question-limit.service';
 import type { WorkspaceScope } from '../../auth/guards/workspace.guard';
 import { PrismaService } from '../../database/prisma.service';
 import type { WorkspaceTx } from '../../database/workspace-scope';
@@ -60,6 +64,7 @@ interface Turn {
   memory: string | null;
   window: StoredMessage[];
   sections: ReaderSection[];
+  place: QuestionPlace; // given back if the answer fails (task-28)
 }
 
 /**
@@ -79,20 +84,46 @@ export class AskService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ai: AiService,
+    private readonly questions: QuestionLimitService,
   ) {}
 
   /**
-   * Everything up to the stream (the paper, the chat, saving the question)
-   * runs here, so a missing paper, a missing chat and a paper not read yet are
-   * ordinary JSON errors. After it the answer is a stream of events.
+   * Everything up to the stream (the hourly limit, the paper, the chat, saving
+   * the question) runs here, so a member with no questions left, a missing
+   * paper, a missing chat and a paper not read yet are ordinary JSON errors.
+   * After it the answer is a stream of events.
    */
   async ask(
     scope: WorkspaceScope,
     paperId: string,
     body: AskPaperRequest,
   ): Promise<AsyncIterable<AskEvent>> {
-    const { question } = body;
-    const turn = await this.prisma.forWorkspace(
+    const place = await this.questions.take(scope);
+    let started: { title: string; turn: Turn };
+    try {
+      started = await this.start(scope, paperId, body, place);
+    } catch (error) {
+      // Refused before the AI was asked: it does not count
+      await this.questions.giveBack(scope, place.id);
+      throw error;
+    }
+
+    const { title, turn } = started;
+    const queue = new EventQueue<AskEvent>();
+    queue.push({ type: 'chat', chatId: turn.chatId, title });
+    // Detached on purpose: it finishes and saves even if nobody reads the queue
+    void this.answer(turn, queue);
+    return queue;
+  }
+
+  /** Checks the paper and the chat, and saves the question. */
+  private start(
+    scope: WorkspaceScope,
+    paperId: string,
+    { question, chatId }: AskPaperRequest,
+    place: QuestionPlace,
+  ): Promise<{ title: string; turn: Turn }> {
+    return this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
       async (tx) => {
@@ -109,10 +140,10 @@ export class AskService {
         }
         // Only the author's own chat on this paper (row-level security also
         // hides another member's): anything else is "not found"
-        const chat = body.chatId
+        const chat = chatId
           ? await tx.paperChat.findFirst({
               where: {
-                id: body.chatId,
+                id: chatId,
                 workspacePaperId: paperId,
                 userId: scope.userId,
               },
@@ -139,7 +170,7 @@ export class AskService {
               },
             });
         if (!chat) throw new NotFoundException('Chat not found.');
-        if (body.chatId) await this.oneTurnAtATime(tx, scope, chat.id);
+        if (chatId) await this.oneTurnAtATime(tx, scope, chat.id);
         await tx.chatMessage.create({
           data: {
             workspaceId: scope.workspaceId,
@@ -163,7 +194,7 @@ export class AskService {
           chat.memoryThroughMessageId,
         );
         return {
-          chat,
+          title: chat.title,
           turn: {
             scope,
             paperId,
@@ -172,20 +203,11 @@ export class AskService {
             memory: chat.memory,
             window,
             sections,
-          } satisfies Turn,
+            place,
+          },
         };
       },
     );
-
-    const queue = new EventQueue<AskEvent>();
-    queue.push({
-      type: 'chat',
-      chatId: turn.chat.id,
-      title: turn.chat.title,
-    });
-    // Detached on purpose: it finishes and saves even if nobody reads the queue
-    void this.answer(turn.turn, queue);
-    return queue;
   }
 
   /**
@@ -344,6 +366,10 @@ export class AskService {
     queue: EventQueue<AskEvent>,
   ) {
     const messageId = await this.save(turn, points, grounded, 'READY');
+    const remainingQuestions = await this.questions.left(
+      turn.scope,
+      turn.place,
+    );
     this.logger.log(
       `ask in chat ${turn.chatId} answered: ${points.length} points, ${points.reduce((n, p) => n + p.point.citations.length, 0)} citations, grounded ${grounded}`,
     );
@@ -353,6 +379,7 @@ export class AskService {
       messageId,
       points: points.map((p) => p.point),
       grounded,
+      remainingQuestions,
     });
     queue.end();
     await this.remember(turn.scope, turn.chatId);
@@ -410,8 +437,12 @@ export class AskService {
     );
   }
 
-  /** Keeps the failed answer in the chat (never sent back as history) and tells the reader. */
+  /**
+   * Keeps the failed answer in the chat (never sent back as history), gives the
+   * question back to the member's hour and tells the reader.
+   */
   private async fail(turn: Turn, message: string, queue: EventQueue<AskEvent>) {
+    await this.questions.giveBack(turn.scope, turn.place.id);
     try {
       await this.save(
         turn,
