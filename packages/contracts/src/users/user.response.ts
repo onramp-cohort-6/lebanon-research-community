@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { subtopicSchema } from '../catalog/subtopic.schema';
 
 // The signed-in user's primary affiliation, shown under their name
 export const userAffiliationSchema = z.object({
@@ -22,5 +23,6 @@ export const userResponseSchema = z.object({
   onboarded: z.boolean(), // false until the first-visit form is saved
   avatarUrl: z.string().nullable(), // relative to the API, see FileResponse.url
   primaryAffiliation: userAffiliationSchema.nullable(),
+  interests: z.array(subtopicSchema), // research interests, in topic order
 });
 export type UserResponse = z.infer<typeof userResponseSchema>;

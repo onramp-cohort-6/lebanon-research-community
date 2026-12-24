@@ -31,6 +31,7 @@ const EMPTY: ClubCreateRequest = {
   cadence: '',
   city: '',
   joinPolicy: 'APPROVAL_REQUIRED',
+  subtopics: [],
 };
 
 /** The create-club form: the creator becomes the club's admin (task-6). */

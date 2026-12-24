@@ -21,6 +21,7 @@ import type { z } from 'zod';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import { ResearchersService } from '../researchers/researchers.service';
+import { SUBTOPIC_ORDER, subtopicIds } from '../topics/subtopic-slugs';
 import { JoinRequestsService } from './join-requests.service';
 import { ratingAverage, rateBlockedReason, slugFromName } from './club-rules';
 
@@ -41,6 +42,10 @@ const cardSelect = {
   ratingCount: true,
   ratingSum: true,
   rankScore: true,
+  subtopics: {
+    select: { subtopic: { select: { slug: true, name: true } } },
+    orderBy: SUBTOPIC_ORDER,
+  },
   _count: { select: { memberships: true } },
 } satisfies Prisma.WorkspaceSelect;
 type CardRow = Prisma.WorkspaceGetPayload<{ select: typeof cardSelect }>;
@@ -67,10 +72,10 @@ export class ClubsService {
   ) {}
 
   /** The club directory: public cards, filtered and sorted. */
-  async list(query: ClubListQuery): Promise<ClubListResponse> {
+  async list(query: ClubListQuery, userId: string): Promise<ClubListResponse> {
     const platformAverage = await this.platformAverage();
-    // Topics arrive with task-25: until then no club has a subtopic
-    if (query.subtopic) return { clubs: [], total: 0, platformAverage };
+    // An unknown slug is a 400, not an empty directory
+    if (query.subtopic) await subtopicIds(this.prisma, [query.subtopic]);
 
     const where: Prisma.WorkspaceWhereInput = {
       ...(query.q && {
@@ -80,6 +85,13 @@ export class ClubsService {
         ],
       }),
       ...(query.joinPolicy && { joinPolicy: query.joinPolicy }),
+      ...(query.subtopic && {
+        subtopics: { some: { subtopic: { slug: query.subtopic } } },
+      }),
+      ...(query.joinable && {
+        memberships: { none: { userId } },
+        NOT: { joinPolicy: 'INVITE_ONLY' },
+      }),
     };
     const [rows, total] = await Promise.all([
       this.prisma.workspace.findMany({
@@ -134,6 +146,7 @@ export class ClubsService {
           );
     return {
       ...toCard(row),
+      subtopicSlugs: row.subtopics.map((t) => t.subtopic.slug),
       founder: row.founder,
       institution: row.organization?.name ?? null,
       subScores: {
@@ -159,15 +172,17 @@ export class ClubsService {
         'Finish your profile before creating a club.',
       );
     }
+    const { subtopics, ...settings } = body;
+    const tags = await subtopicIds(this.prisma, subtopics);
     const base = slugFromName(body.name);
     for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt++) {
       const slug = attempt === 0 ? base : `${base}-${randomUUID().slice(0, 6)}`;
       try {
-        const club = await this.prisma.forNewWorkspace(userId, {
-          ...body,
-          slug,
-          kind: 'CLUB',
-        });
+        const club = await this.prisma.forNewWorkspace(
+          userId,
+          { ...settings, slug, kind: 'CLUB' },
+          tags,
+        );
         this.logger.log(`club ${club.id} (${club.slug}) created by ${userId}`);
         return this.detail(club.slug, userId);
       } catch (error) {
@@ -186,11 +201,32 @@ export class ClubsService {
     scope: WorkspaceScope,
     body: ClubUpdateBody,
   ): Promise<ClubDetailResponse> {
+    const { subtopics, ...settings } = body;
+    const tags = subtopics && (await subtopicIds(this.prisma, subtopics));
     const club = await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
       async (tx) => {
-        await tx.workspace.updateMany({ data: body });
+        if (Object.values(settings).some((v) => v !== undefined)) {
+          await tx.workspace.updateMany({ data: settings });
+        }
+        if (tags) {
+          // Locks the club's row, so two saves cannot both add their tags and
+          // end up with more than the limit
+          const locked = await tx.$queryRaw<unknown[]>`
+            SELECT 1 FROM "public"."workspace"
+            WHERE id = ${scope.workspaceId}::uuid FOR NO KEY UPDATE`;
+          if (locked.length === 0) {
+            throw new NotFoundException('Club not found.');
+          }
+          await tx.workspaceSubtopic.deleteMany({});
+          await tx.workspaceSubtopic.createMany({
+            data: tags.map((subtopicId) => ({
+              workspaceId: scope.workspaceId,
+              subtopicId,
+            })),
+          });
+        }
         return tx.workspace.findFirst({ select: { slug: true } });
       },
     );
@@ -218,7 +254,7 @@ function toCard(row: CardRow): ClubCardResponse {
     name: row.name,
     kind: workspaceKindSchema.parse(row.kind),
     description: row.description,
-    subtopics: [], // task-25
+    subtopics: row.subtopics.map((t) => t.subtopic.name),
     city: row.city,
     cadence: row.cadence,
     joinPolicy: joinPolicySchema.parse(row.joinPolicy),

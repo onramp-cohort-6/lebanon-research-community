@@ -1,5 +1,7 @@
+'use client';
+
 import { useId } from 'react';
-import { topicName } from '@/lib/topics';
+import { useTopicName } from '@/hooks/use-feed';
 import { cn } from '@/lib/utils';
 
 /** Small deterministic PRNG so a paper always gets the same cover. */
@@ -138,6 +140,7 @@ export function TopicChip({
   topic: string;
   className?: string;
 }) {
+  const topicName = useTopicName();
   return (
     <span
       className={cn('text-xs font-medium text-muted-foreground', className)}

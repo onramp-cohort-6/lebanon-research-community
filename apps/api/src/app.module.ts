@@ -19,10 +19,12 @@ import { StorageModule } from './storage/storage.module';
 import { FilesModule } from './files/files.module';
 import { PapersModule } from './papers/papers.module';
 import { PaperNotesModule } from './paper-notes/paper-notes.module';
+import { CollectionsModule } from './collections/collections.module';
 import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
 import { RankingModule } from './ranking/ranking.module';
 import { ClubUpdatesModule } from './club-updates/club-updates.module';
+import { TopicsModule } from './topics/topics.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -50,9 +52,11 @@ import { validateEnv } from './config/env';
     FilesModule,
     PapersModule,
     PaperNotesModule,
+    CollectionsModule,
     AiModule,
     RankingModule,
     ClubUpdatesModule,
+    TopicsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

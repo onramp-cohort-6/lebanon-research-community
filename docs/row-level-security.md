@@ -20,8 +20,10 @@ and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
 `club_rating` (migration `20261220120000_rls_club_tables`, D11),
 `invitation` (its own migration, D12), and
 `paper_chunk` (migration `20261220150000_paper_chunks`, task-20), and
-`paper_chat`, `chat_message`, `chat_citation` (migration `chat`, task-27, D11), and
-`paper_note` (migration `paper_note`, task-31).
+`paper_chat`, `chat_message`, `chat_citation` (migration `chat`, task-27, D11),
+`paper_note` (migration `paper_note`, task-31),
+`paper_read` (migration `paper_read`, task-18, D11), and
+`workspace_subtopic` (migration `topics`, task-25).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
@@ -191,6 +193,11 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
 - `club_session`: written by a member in scope (the app checks the moderator
   role). Read in scope by a member, or with no scope across the clubs the user
   belongs to: `GET /me/sessions` runs in `forUser`.
+- `paper_read` (task-18): which papers a member opened, private to them. Written
+  in scope by that member. Read by them in scope or, with no scope, across the
+  clubs they still belong to: `GET /me/reading` runs in `forUser`. The papers
+  themselves are then read in each club's own scope (`workspace_paper` keeps the
+  plain rule). No DELETE policy: a row goes with its paper, club or user.
 - `club_rating`: private to its author. A member reads and writes only their
   own rating in the club in scope; the club page reads the counters on
   `workspace`.
@@ -200,8 +207,8 @@ D11. **The club tables** (added Dec 20, when #39, #31, #43 and #45 had merged).
   into no workspace or a club they belong to; removed by its owner, or by a
   member of its club in scope (a draft's PDF goes with the paper).
   `FilesService` runs its reads and writes in `forUser`.
-- `app.is_member_of(workspace)`: the per-row membership check behind the two
-  reads outside a scope (a paper PDF, my sessions), `SECURITY DEFINER` like
+- `app.is_member_of(workspace)`: the per-row membership check behind the
+  reads outside a scope (a paper PDF, my sessions, my reading), `SECURITY DEFINER` like
   `app.is_member()`.
 - **System jobs across clubs** (the "Not in this task" trigger below): the
   nightly ranking reads per-club totals through `app.club_rating_totals()`, and
@@ -227,6 +234,11 @@ rules reach outside the club's members:
 - The invitation email is a job that acts for the admin who sent it: the mail
   worker reads the row in `forWorkspace(workspaceId, invitedById)`, both from
   the job.
+
+D13. **`workspace_subtopic`** (task-25). A club's topic tags are public
+directory information, like membership: **read** by anyone (the club cards and
+the directory filter run outside any scope), **added and removed** only by an
+ADMIN of the club in scope. No UPDATE policy: the set is replaced.
 
 ## Production
 

@@ -17,9 +17,8 @@ import { ApiError } from '@/lib/api';
 import { categoryLabel } from '@/lib/format';
 import { useCreatePost } from '@/hooks/use-posts';
 import { suggestPostTags, usePostAssist } from '@/hooks/use-ai-tools';
-import { topicName } from '@/lib/topics';
 import { toastAiError } from '@/components/ai/ai-error';
-import { usePaperSearch } from '@/hooks/use-feed';
+import { usePaperSearch, useTopicName } from '@/hooks/use-feed';
 import { useMyWorkspaces } from '@/hooks/use-workspaces';
 import { useUser } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
@@ -133,6 +132,7 @@ export function PostComposer({
   defaultWorkspace?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const topicName = useTopicName();
   const [paper, setPaper] = useState<PaperCardResponse | null>(null);
   const { user } = useUser({ redirectOnUnauthenticated: false });
   const { workspaces } = useMyWorkspaces();

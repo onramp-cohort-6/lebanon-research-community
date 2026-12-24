@@ -8,6 +8,7 @@ import type { ResearcherListRequest } from '@repo/contracts';
 import { useResearchers } from '@/hooks/use-researchers';
 import { useInstitutions } from '@/hooks/use-institutions';
 import { ShowMore } from '@/components/connection-person-row';
+import { InstitutionLeaderboard } from '@/components/institution-leaderboard';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -20,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { CollaboratorSuggestions } from '@/components/ai/collaborator-suggestions';
+import { FieldSelect } from '@/components/field-select';
 import { PageHeader } from '@/components/page-header';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
@@ -39,11 +41,11 @@ function Directory() {
   const [organizationId, setOrganizationId] = useState<string | undefined>();
   const [location, setLocation] = useState<ResearcherListRequest['location']>();
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [subtopic, setSubtopic] = useState<string | undefined>();
   const deferredQ = useDeferredValue(q);
   const deferredCity = useDeferredValue(city);
   const { institutions } = useInstitutions();
 
-  // The field filter comes with research interests (task-25)
   const {
     researchers,
     total,
@@ -58,13 +60,15 @@ function Directory() {
     organizationId,
     location,
     verifiedOnly: verifiedOnly ? 'true' : undefined,
+    subtopic,
   });
   const hasFilters = !!(
     q.trim() ||
     city.trim() ||
     organizationId ||
     location ||
-    verifiedOnly
+    verifiedOnly ||
+    subtopic
   );
 
   return (
@@ -76,6 +80,11 @@ function Directory() {
       />
 
       <CollaboratorSuggestions />
+
+      <InstitutionLeaderboard
+        selectedId={organizationId}
+        onSelect={setOrganizationId}
+      />
 
       <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-3 lg:flex-row lg:items-center">
         <div className="relative flex-1">
@@ -113,6 +122,11 @@ function Directory() {
               ))}
             </SelectContent>
           </Select>
+          <FieldSelect
+            value={subtopic}
+            onChange={setSubtopic}
+            className="sm:w-56"
+          />
           <div className="relative w-full sm:w-40">
             <MapPin className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500" />
             <Label htmlFor="dir-city" className="sr-only">

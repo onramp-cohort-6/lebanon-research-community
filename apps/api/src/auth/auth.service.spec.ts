@@ -33,6 +33,7 @@ describe('AuthService', () => {
     isPlatformAdmin: false,
     onboardedAt: new Date('2026-12-01'),
     affiliations: [],
+    interests: [],
   };
   const magicLink = {
     id: 'link-1',

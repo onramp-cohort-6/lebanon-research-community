@@ -177,6 +177,18 @@ export const CONNECTIONS: ConnectionSeed[] = [
   { from: KARIM, to: MAYA, accepted: true, daysAgo: 20 },
 ];
 
+/** The subtopics of each demo paper in the public catalog, by arXiv id. */
+export const PAPER_SUBTOPICS: Record<string, string[]> = {
+  '2201.11903': ['large-language-models', 'natural-language-processing'],
+  '2403.18350': [
+    'information-retrieval',
+    'arabic-language-processing',
+    'large-language-models',
+  ],
+  '2106.02118': ['medical-imaging', 'clinical-research'],
+  '2410.12850': ['deep-learning', 'natural-language-processing'],
+};
+
 /** Which library holds which paper (papers/<arxivId>.json), and who added it. */
 export const LIBRARY: { club: string; arxivId: string; addedBy: string }[] = [
   { club: 'beirut-ai-reading-club', arxivId: '2201.11903', addedBy: LAYLA },

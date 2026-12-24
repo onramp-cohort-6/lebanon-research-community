@@ -1,4 +1,5 @@
 import { PrismaClient } from '../../src/generated/prisma/client';
+import { subtopicIdsOf } from './seedTopics';
 
 type PersonSeed = {
   email: string;
@@ -13,6 +14,7 @@ type PersonSeed = {
   // admin verifies entries sent to that unit only, not to units below it,
   // until task-45 (so the FAS admin does not see Computer Science requests)
   adminOf?: { institution: string; unit?: string }[];
+  interests?: string[]; // subtopic slugs
 };
 
 // Sign in as any of these through the magic link in Mailpit
@@ -24,6 +26,11 @@ export const PEOPLE: PersonSeed[] = [
   },
   {
     email: 'layla.haddad@aub.example',
+    interests: [
+      'machine-learning-methods',
+      'natural-language-processing',
+      'data-science',
+    ],
     name: 'Layla Haddad',
     headline: 'Associate Professor of Computer Science',
     city: 'Beirut',
@@ -38,6 +45,7 @@ export const PEOPLE: PersonSeed[] = [
   },
   {
     email: 'research.office@aub.example',
+    interests: ['data-science', 'education'],
     name: 'Nadine Saliba',
     headline: 'Research office, American University of Beirut',
     city: 'Beirut',
@@ -46,6 +54,7 @@ export const PEOPLE: PersonSeed[] = [
   },
   {
     email: 'karim.nassar@cnrs.example',
+    interests: ['climate-science', 'marine-science', 'water-resources'],
     name: 'Karim Nassar',
     headline: 'Senior researcher, climate and marine sciences',
     city: 'Batroun',
@@ -54,6 +63,7 @@ export const PEOPLE: PersonSeed[] = [
   },
   {
     email: 'rana.khoury@lau.example',
+    interests: ['biomedical-engineering', 'medical-imaging'],
     name: 'Rana Khoury',
     headline: 'Assistant Professor of Biomedical Engineering',
     city: 'Byblos',
@@ -68,6 +78,7 @@ export const PEOPLE: PersonSeed[] = [
   },
   {
     email: 'elie.saad@aub.example',
+    interests: ['robotics', 'reinforcement-learning'],
     name: 'Elie Saad',
     headline: 'PhD candidate in robotics',
     city: 'Beirut',
@@ -81,6 +92,7 @@ export const PEOPLE: PersonSeed[] = [
   },
   {
     email: 'maya.fares@lu.example',
+    interests: ['public-health-policy', 'epidemiology'],
     name: 'Maya Fares',
     headline: 'Lecturer in public health',
     city: 'Hadat',
@@ -94,6 +106,11 @@ export const PEOPLE: PersonSeed[] = [
   },
   {
     email: 'omar.itani@example.com',
+    interests: [
+      'natural-language-processing',
+      'arabic-language-processing',
+      'machine-translation',
+    ],
     name: 'Omar Itani',
     headline: 'Postdoctoral researcher in computational linguistics',
     city: 'Montreal',
@@ -157,6 +174,19 @@ export async function seedPeople(
           isAbroad: person.isAbroad ?? false,
         },
         update: {},
+      });
+    }
+
+    // Only for someone with none yet, so a re-run keeps what they chose since
+    if (
+      person.interests &&
+      !(await prisma.researcherInterest.findFirst({
+        where: { userId: user.id },
+      }))
+    ) {
+      const ids = await subtopicIdsOf(prisma, person.interests);
+      await prisma.researcherInterest.createMany({
+        data: ids.map((subtopicId) => ({ userId: user.id, subtopicId })),
       });
     }
 

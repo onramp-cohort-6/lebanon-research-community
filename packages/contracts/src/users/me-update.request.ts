@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { subtopicSlugSchema } from '../catalog/subtopic-slug.schema';
 
 const optionalText = (max: number) =>
   z
@@ -22,6 +23,11 @@ export const meUpdateRequestSchema = z
     isAbroad: z.boolean().default(false),
     organizationId: z.uuid().optional(),
     title: optionalText(100),
+    // Replaces the whole set; left out, the interests stay as they are
+    interests: z
+      .array(subtopicSlugSchema)
+      .max(10, 'Choose at most 10 interests')
+      .optional(),
   })
   .refine((b) => !b.title || b.organizationId, {
     message: 'Choose an institution for this title',

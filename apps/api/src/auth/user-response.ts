@@ -1,6 +1,7 @@
 import type { Prisma } from '@repo/db';
 import type { UserResponse } from '@repo/contracts';
 import { fileContentPath } from '../files/file-paths';
+import { SUBTOPIC_ORDER } from '../topics/subtopic-slugs';
 
 /** What a user row needs loaded to become a UserResponse. */
 export const userResponseInclude = {
@@ -12,6 +13,10 @@ export const userResponseInclude = {
       organization: { select: { id: true, name: true, shortName: true } },
       unit: { select: { name: true } },
     },
+  },
+  interests: {
+    select: { subtopic: { select: { slug: true, name: true } } },
+    orderBy: SUBTOPIC_ORDER,
   },
 } satisfies Prisma.UserInclude;
 
@@ -39,5 +44,6 @@ export function toUserResponse(user: UserWithAffiliation): UserResponse {
           title: primary.title,
         }
       : null,
+    interests: user.interests.map((i) => i.subtopic),
   };
 }

@@ -8,7 +8,7 @@ export const researcherSummaryResponseSchema = z.object({
   city: z.string(),
   isAbroad: z.boolean(),
   primaryAffiliation: institutionSummarySchema.nullable(),
-  fields: z.array(z.string()),
+  fields: z.array(z.string()), // the names of their interests (subtopics)
   verifiedAchievementCount: z.number().int(),
   connectionCount: z.number().int(),
 });

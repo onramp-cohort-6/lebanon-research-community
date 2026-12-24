@@ -17,6 +17,7 @@ import { useInstitutions } from '@/hooks/use-institutions';
 import { ApiError } from '@/lib/api';
 import { returnTo } from '@/lib/return-to';
 import { Wordmark } from '@/components/brand';
+import { SubtopicPicker } from '@/components/subtopic-picker';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,13 +42,14 @@ export default function WelcomePage() {
     handleSubmit,
     watch,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<MeUpdateRequest, unknown, MeUpdateBody>({
     resolver: zodResolver(meUpdateRequestSchema),
     defaultValues: { name: '', isAbroad: false },
   });
 
-  // Someone who already finished this form goes straight to the feed, or back
+  // Someone who already finished this form goes straight to the home page, or back
   // to the invitation that brought them here
   useEffect(() => {
     if (user?.onboarded) router.replace(returnTo() ?? '/home');
@@ -178,6 +180,14 @@ export default function WelcomePage() {
                   I work outside Lebanon
                 </label>
               </div>
+
+              <SubtopicPicker
+                id="interests"
+                label="Research interests (optional)"
+                value={watch('interests') ?? []}
+                onChange={(v) => setValue('interests', v)}
+                max={10}
+              />
 
               <p className="text-[13px] text-muted-foreground">
                 Your institution isn&apos;t listed? Pick none for now. New

@@ -74,6 +74,11 @@ export function directoryWhere(filters: Filters): Prisma.UserWhereInput {
       affiliations: { some: { organizationId: filters.organizationId } },
     });
   }
+  if (filters.subtopic) {
+    and.push({
+      interests: { some: { subtopic: { slug: filters.subtopic } } },
+    });
+  }
   if (filters.verifiedOnly) {
     and.push({ achievements: { some: { status: 'VERIFIED' } } });
   }

@@ -18,18 +18,21 @@ import { PageHeader } from '@/components/page-header';
 import { ClubCard } from '@/components/club-card';
 import { CreateClubDialog } from '@/components/create-club-dialog';
 import { RankingExplainer } from '@/components/ranking-explainer';
+import { FieldSelect } from '@/components/field-select';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { joinPolicyLabel } from '@/lib/format';
 
 export default function ClubsPage() {
   const [q, setQ] = useState('');
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy | undefined>();
+  const [subtopic, setSubtopic] = useState<string | undefined>();
   const [sort, setSort] =
     useState<NonNullable<ClubListRequest['sort']>>('score');
   const deferredQ = useDeferredValue(q);
   const { clubs, total, platformAverage, error, isLoading } = useClubs({
     q: deferredQ,
     joinPolicy,
+    subtopic,
     sort,
   });
 
@@ -62,6 +65,11 @@ export default function ClubsPage() {
           />
         </div>
         <div className="grid grid-cols-2 gap-3 md:flex">
+          <FieldSelect
+            value={subtopic}
+            onChange={setSubtopic}
+            className="col-span-2 md:w-52"
+          />
           <Select
             value={joinPolicy ?? 'all'}
             onValueChange={(v) =>
@@ -124,7 +132,7 @@ export default function ClubsPage() {
         </div>
       ) : (
         <StatePanel kind="no-results" title="No clubs match your search">
-          Try another topic, or clear the join-policy filter.
+          Try another field, or clear the join-policy filter.
         </StatePanel>
       )}
     </div>

@@ -20,6 +20,8 @@ const myRatingSchema = z.object({
 
 // GET /clubs/:slug. The my* fields describe the calling user.
 export const clubDetailResponseSchema = clubCardResponseSchema.extend({
+  // The slugs behind `subtopics`, for the settings form
+  subtopicSlugs: z.array(z.string()),
   // null once the founder deleted their account (Workspace.founderId SetNull)
   founder: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   institution: z.string().nullable(),

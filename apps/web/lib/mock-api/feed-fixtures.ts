@@ -4,11 +4,9 @@
  * fictional and match the people in fixtures.ts.
  */
 import type {
-  CollectionResponse,
   PaperCardResponse,
   PostCommentResponse,
   PostResponse,
-  Topic,
 } from '@repo/contracts';
 import { id } from './fixtures';
 
@@ -245,62 +243,6 @@ export const workspaceCopies: Record<
       workspacePaperId: id(304),
     },
   ],
-};
-
-export const topics: Topic[] = [
-  'machine-learning',
-  'nlp',
-  'computer-vision',
-  'biology',
-  'climate',
-  'materials',
-  'public-health',
-].map((slug) => ({
-  slug,
-  name: slug,
-  paperCount: feedPapers.filter((p) => p.topic === slug).length,
-}));
-
-// ---------------------------------------------------------------- reading lists
-
-export const collections: Omit<CollectionResponse, 'paperCount' | 'preview'>[] =
-  [
-    {
-      id: id(901),
-      name: 'Reading list',
-      description: null,
-      isDefault: true,
-      updatedAt: daysAgo(0),
-    },
-    {
-      id: id(902),
-      name: 'Arabic NLP',
-      description: 'Everything on Arabic and its dialects.',
-      isDefault: false,
-      updatedAt: daysAgo(1),
-    },
-    {
-      id: id(903),
-      name: 'Thesis, chapter 2',
-      description: 'Background for the related-work chapter.',
-      isDefault: false,
-      updatedAt: daysAgo(4),
-    },
-    {
-      id: id(904),
-      name: 'Weekend reads',
-      description: null,
-      isDefault: false,
-      updatedAt: daysAgo(9),
-    },
-  ];
-
-// collection id -> paper ids, most recent first
-export const collectionPapers: Record<string, string[]> = {
-  [id(901)]: [id(802), id(803), id(801), id(804)],
-  [id(902)]: [id(802), id(807)],
-  [id(903)]: [id(801), id(807), id(805)],
-  [id(904)]: [id(804)],
 };
 
 // ---------------------------------------------------------------- posts
