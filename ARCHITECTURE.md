@@ -53,7 +53,12 @@ erDiagram
     uuid user_high_id FK
     uuid requester_id FK
   }
+  ResearcherInterest {
+    uuid user_id PK, FK
+    uuid subtopic_id PK, FK
+  }
   User ||--o| ResearcherProfile : "has"
+  User ||--o{ ResearcherInterest : "picks"
   User ||--o| EmailPreference : "has"
   User ||--o{ EmailConsentEvent : "gave"
   User ||--o{ ClubUpdatesEmail : "gets"
@@ -94,6 +99,10 @@ erDiagram
     uuid unit_id FK
     uuid reviewed_by_id FK
   }
+  InstitutionRanking {
+    uuid organization_id PK, FK
+  }
+  Organization ||--o| InstitutionRanking : "ranked as"
   Organization |o--o{ Organization : "parent of"
   User |o--o{ Organization : "requested"
   User |o--o{ Organization : "approved"
@@ -161,6 +170,11 @@ erDiagram
     uuid actor_id FK
     uuid workspace_id FK "TENANT, nullable"
   }
+  WorkspaceSubtopic {
+    uuid workspace_id PK, FK "TENANT"
+    uuid subtopic_id PK, FK
+  }
+  Workspace ||--o{ WorkspaceSubtopic : "tagged"
   User |o--o{ Workspace : "founded"
   Organization |o--o{ Workspace : "houses"
   OrganizationUnit |o--o{ Workspace : "houses"
@@ -237,7 +251,22 @@ erDiagram
     uuid user_id FK
     uuid workspace_id FK "TENANT, nullable"
   }
+  PaperRead {
+    uuid workspace_id PK, FK "TENANT"
+    uuid workspace_paper_id PK, FK
+    uuid user_id PK, FK
+  }
+  PaperRating {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid workspace_paper_id FK
+    uuid user_id FK
+  }
   Paper ||--o{ PaperAuthor : "lists"
+  WorkspacePaper ||--o{ PaperRead : "opened"
+  User ||--o{ PaperRead : "opened"
+  WorkspacePaper ||--o{ PaperRating : "rated"
+  User ||--o{ PaperRating : "gives"
   Paper |o--o{ WorkspacePaper : "copied as"
   Workspace ||--o{ WorkspacePaper : "keeps"
   User |o--o{ WorkspacePaper : "added"
@@ -257,50 +286,90 @@ erDiagram
   PaperChunk |o--o{ ChatCitation : "passage"
   User |o--o{ AiRun : "made"
   Workspace |o--o{ AiRun : "metered"
+
+  %% ---- topics and reading lists
+  Topic {
+    uuid id PK
+  }
+  Subtopic {
+    uuid id PK
+    uuid topic_id FK
+  }
+  PaperSubtopic {
+    uuid paper_id PK, FK
+    uuid subtopic_id PK, FK
+  }
+  Collection {
+    uuid id PK
+    uuid user_id FK
+  }
+  CollectionPaper {
+    uuid collection_id PK, FK
+    uuid paper_id PK, FK
+    uuid user_id FK
+  }
+  Topic ||--o{ Subtopic : "has"
+  Subtopic ||--o{ ResearcherInterest : "picked in"
+  Subtopic ||--o{ WorkspaceSubtopic : "tags"
+  Subtopic ||--o{ PaperSubtopic : "tags"
+  Paper ||--o{ PaperSubtopic : "tagged"
+  User ||--o{ Collection : "keeps"
+  Collection ||--o{ CollectionPaper : "holds"
+  Paper ||--o{ CollectionPaper : "saved in"
 ```
 
 A tenant row that points at another tenant row does so with a composite foreign key that includes `workspace_id`, except `ChatCitation.chunk_id`, which references the chunk's id alone. `ChatMessage.user_id` and `ChatCitation.user_id` hold the chat's author for row-level security and are not foreign keys.
 
 "Tenant-scoped" means the model has a `workspace_id` column (see [Workspaces](#workspaces) and [`docs/row-level-security.md`](docs/row-level-security.md)).
 
-| Model             | Tenant-scoped                                     | Schema  |
-| :---------------- | :------------------------------------------------ | :------ |
-| User              | no                                                | public  |
-| ResearcherProfile | no                                                | public  |
-| EmailPreference   | no                                                | public  |
-| EmailConsentEvent | no                                                | public  |
-| ClubUpdatesEmail  | no                                                | public  |
-| Session           | no                                                | private |
-| MagicLink         | no                                                | private |
-| Connection        | no                                                | public  |
-| Organization      | no                                                | public  |
-| OrganizationUnit  | no                                                | public  |
-| OrganizationAdmin | no                                                | public  |
-| Affiliation       | no                                                | public  |
-| Achievement       | no                                                | public  |
-| StoredFile        | yes for paper PDFs (`workspace_id` null if not)   | public  |
-| Workspace         | the tenant itself                                 | public  |
-| Membership        | yes (readable by everyone, written only in scope) | public  |
-| ClubSession       | yes                                               | public  |
-| JoinRequest       | yes                                               | public  |
-| Invitation        | yes                                               | public  |
-| ClubRating        | yes                                               | public  |
-| Notification      | when `workspace_id` is set                        | public  |
-| AuditLog          | when `workspace_id` is set                        | public  |
-| Paper             | no (shared catalog)                               | public  |
-| PaperAuthor       | no (shared catalog)                               | public  |
-| WorkspacePaper    | yes                                               | public  |
-| PaperChunk        | yes                                               | public  |
-| PaperSummary      | yes                                               | public  |
-| PaperNote         | yes                                               | public  |
-| PaperChat         | yes                                               | public  |
-| ChatMessage       | yes                                               | public  |
-| ChatCitation      | yes                                               | public  |
-| AiRun             | when `workspace_id` is set                        | public  |
+| Model              | Tenant-scoped                                     | Schema  |
+| :----------------- | :------------------------------------------------ | :------ |
+| User               | no                                                | public  |
+| ResearcherProfile  | no                                                | public  |
+| EmailPreference    | no                                                | public  |
+| EmailConsentEvent  | no                                                | public  |
+| ClubUpdatesEmail   | no                                                | public  |
+| ResearcherInterest | no                                                | public  |
+| Session            | no                                                | private |
+| MagicLink          | no                                                | private |
+| Connection         | no                                                | public  |
+| Organization       | no                                                | public  |
+| OrganizationUnit   | no                                                | public  |
+| OrganizationAdmin  | no                                                | public  |
+| Affiliation        | no                                                | public  |
+| Achievement        | no                                                | public  |
+| InstitutionRanking | no                                                | public  |
+| StoredFile         | yes for paper PDFs (`workspace_id` null if not)   | public  |
+| Workspace          | the tenant itself                                 | public  |
+| Membership         | yes (readable by everyone, written only in scope) | public  |
+| ClubSession        | yes                                               | public  |
+| JoinRequest        | yes                                               | public  |
+| Invitation         | yes                                               | public  |
+| ClubRating         | yes                                               | public  |
+| WorkspaceSubtopic  | yes (readable by everyone, written only in scope) | public  |
+| Notification       | when `workspace_id` is set                        | public  |
+| AuditLog           | when `workspace_id` is set                        | public  |
+| Paper              | no (shared catalog)                               | public  |
+| PaperAuthor        | no (shared catalog)                               | public  |
+| WorkspacePaper     | yes                                               | public  |
+| PaperChunk         | yes                                               | public  |
+| PaperSummary       | yes                                               | public  |
+| PaperRead          | yes (each member reads only their own)            | public  |
+| PaperRating        | yes                                               | public  |
+| PaperNote          | yes                                               | public  |
+| PaperChat          | yes                                               | public  |
+| ChatMessage        | yes                                               | public  |
+| ChatCitation       | yes                                               | public  |
+| AiRun              | when `workspace_id` is set                        | public  |
+| Topic              | no                                                | public  |
+| Subtopic           | no                                                | public  |
+| PaperSubtopic      | no (shared catalog)                               | public  |
+| Collection         | no (private to its owner)                         | public  |
+| CollectionPaper    | no (private to its owner)                         | public  |
 
 ## API contract
 
-78 routes, generated from the controllers on 2026-12-24. A PR that adds or changes a route updates this table (Definition of Done).
+95 routes, generated from the controllers on 2026-12-24. A PR that adds or changes a route updates this table (Definition of Done).
 
 There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
 
@@ -324,17 +393,18 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 
 ### Own account
 
-| Method | Path                            | Who       | Request                               | Response                         | Extra limit |
-| :----- | :------------------------------ | :-------- | :------------------------------------ | :------------------------------- | :---------- |
-| PATCH  | `/me`                           | signed in | `meUpdateRequestSchema`               | `userResponseSchema`             | —           |
-| PUT    | `/me/avatar`                    | signed in | `avatarSetRequestSchema`              | `userResponseSchema`             | —           |
-| DELETE | `/me/avatar`                    | signed in | —                                     | `userResponseSchema`             | —           |
-| GET    | `/me/email-preferences`         | signed in | —                                     | `emailPreferencesResponseSchema` | —           |
-| PUT    | `/me/email-preferences`         | signed in | `emailPreferencesUpdateRequestSchema` | `emailPreferencesResponseSchema` | —           |
-| POST   | `/me/email-preferences/dismiss` | signed in | —                                     | — (204)                          | —           |
-| POST   | `/me/email-preferences/shown`   | signed in | —                                     | — (204)                          | —           |
-| GET    | `/me/notifications`             | signed in | —                                     | `notificationListResponseSchema` | —           |
-| PUT    | `/me/notifications/read`        | signed in | —                                     | — (204)                          | —           |
+| Method | Path                            | Who       | Request                               | Response                           | Extra limit |
+| :----- | :------------------------------ | :-------- | :------------------------------------ | :--------------------------------- | :---------- |
+| PATCH  | `/me`                           | signed in | `meUpdateRequestSchema`               | `userResponseSchema`               | —           |
+| PUT    | `/me/avatar`                    | signed in | `avatarSetRequestSchema`              | `userResponseSchema`               | —           |
+| DELETE | `/me/avatar`                    | signed in | —                                     | `userResponseSchema`               | —           |
+| GET    | `/me/email-preferences`         | signed in | —                                     | `emailPreferencesResponseSchema`   | —           |
+| PUT    | `/me/email-preferences`         | signed in | `emailPreferencesUpdateRequestSchema` | `emailPreferencesResponseSchema`   | —           |
+| POST   | `/me/email-preferences/dismiss` | signed in | —                                     | — (204)                            | —           |
+| POST   | `/me/email-preferences/shown`   | signed in | —                                     | — (204)                            | —           |
+| GET    | `/me/notifications`             | signed in | —                                     | `notificationListResponseSchema`   | —           |
+| PUT    | `/me/notifications/read`        | signed in | —                                     | — (204)                            | —           |
+| GET    | `/me/reading`                   | signed in | —                                     | `workspacePaperListResponseSchema` | —           |
 
 ### Email unsubscribe
 
@@ -360,6 +430,7 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 | Method | Path                                     | Who                                   | Request                                  | Response                          | Extra limit |
 | :----- | :--------------------------------------- | :------------------------------------ | :--------------------------------------- | :-------------------------------- | :---------- |
 | GET    | `/achievements/mine`                     | signed in                             | —                                        | `achievementListResponseSchema`   | —           |
+| GET    | `/achievements/recent`                   | signed in                             | —                                        | `achievementListResponseSchema`   | —           |
 | GET    | `/achievements/verification-queue`       | organization admin                    | `verificationQueueRequestSchema` (query) | `verificationQueueResponseSchema` | —           |
 | POST   | `/achievements`                          | signed in                             | `achievementCreateRequestSchema`         | `achievementResponseSchema`       | —           |
 | PATCH  | `/achievements/:id`                      | signed in (owner)                     | `achievementUpdateRequestSchema`         | `achievementResponseSchema`       | —           |
@@ -370,13 +441,14 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 
 ### Institutions
 
-| Method | Path                         | Who            | Request                                 | Response                           | Extra limit |
-| :----- | :--------------------------- | :------------- | :-------------------------------------- | :--------------------------------- | :---------- |
-| GET    | `/institutions`              | signed in      | —                                       | `institutionListResponseSchema`    | —           |
-| GET    | `/organizations`             | platform admin | `organizationListRequestSchema` (query) | `organizationListResponseSchema`   | —           |
-| GET    | `/organizations/:id`         | platform admin | —                                       | `organizationDetailResponseSchema` | —           |
-| PATCH  | `/organizations/:id/approve` | platform admin | —                                       | `organizationActionResponseSchema` | —           |
-| PATCH  | `/organizations/:id/reject`  | platform admin | —                                       | `organizationActionResponseSchema` | —           |
+| Method | Path                         | Who            | Request                                       | Response                               | Extra limit |
+| :----- | :--------------------------- | :------------- | :-------------------------------------------- | :------------------------------------- | :---------- |
+| GET    | `/institutions`              | signed in      | —                                             | `institutionListResponseSchema`        | —           |
+| GET    | `/institutions/leaderboard`  | signed in      | `institutionLeaderboardRequestSchema` (query) | `institutionLeaderboardResponseSchema` | —           |
+| GET    | `/organizations`             | platform admin | `organizationListRequestSchema` (query)       | `organizationListResponseSchema`       | —           |
+| GET    | `/organizations/:id`         | platform admin | —                                             | `organizationDetailResponseSchema`     | —           |
+| PATCH  | `/organizations/:id/approve` | platform admin | —                                             | `organizationActionResponseSchema`     | —           |
+| PATCH  | `/organizations/:id/reject`  | platform admin | —                                             | `organizationActionResponseSchema`     | —           |
 
 ### Files
 
@@ -408,6 +480,7 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 | PATCH  | `/workspaces/:workspaceId/members/:userId`               | admin     | `memberRoleUpdateRequestSchema`  | `memberListResponseSchema`       | —           |
 | PATCH  | `/workspaces/:workspaceId/join-requests/:requestId`      | admin     | `joinRequestReviewRequestSchema` | `memberListResponseSchema`       | —           |
 | POST   | `/workspaces/:workspaceId/join-requests/:requestId/undo` | admin     | —                                | `memberListResponseSchema`       | —           |
+| GET    | `/workspaces/:workspaceId/ai/usage`                      | member    | —                                | `aiUsageResponseSchema`          | —           |
 
 ### Invitations
 
@@ -432,19 +505,24 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 
 All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
-| Method | Path                       | Who                | Request                      | Response                                                                                     | Extra limit |
-| :----- | :------------------------- | :----------------- | :--------------------------- | :------------------------------------------------------------------------------------------- | :---------- |
-| GET    | `…`                        | member             | —                            | `workspacePaperListResponseSchema`                                                           | —           |
-| POST   | `…`                        | moderator          | `paperAddRequestSchema`      | `workspacePaperResponseSchema`                                                               | —           |
-| POST   | `…/semantic-search`        | member             | `librarySearchRequestSchema` | `librarySearchResponseSchema`                                                                | 20 per min  |
-| GET    | `…/:paperId/text`          | member             | —                            | `paperReaderResponseSchema`                                                                  | —           |
-| GET    | `…/:paperId/ai/:mode`      | member             | `aiModeSchema` (path)        | SSE: `readingPointEventSchema`, then `paperSummaryResponseSchema`; or an `error` event       | 20 per min  |
-| POST   | `…/:paperId/ask`           | member             | `askPaperRequestSchema`      | SSE: `askChatEventSchema`, `askPointEventSchema`, `askPaperResponseSchema`; or `error` event | 20 per min  |
-| GET    | `…/:paperId/chats`         | member (own chats) | —                            | `paperChatListResponseSchema`                                                                | —           |
-| GET    | `…/:paperId/chats/:chatId` | member (own chat)  | —                            | `paperChatResponseSchema`                                                                    | —           |
-| DELETE | `…/:paperId/chats/:chatId` | member (own chat)  | —                            | — (204)                                                                                      | —           |
-| POST   | `…/:paperId/reindex`       | member             | —                            | `workspacePaperResponseSchema` (202)                                                         | 20 per min  |
-| DELETE | `…/:paperId`               | moderator          | —                            | — (204)                                                                                      | —           |
+| Method | Path                       | Who                 | Request                                     | Response                                                                                     | Extra limit                      |
+| :----- | :------------------------- | :------------------ | :------------------------------------------ | :------------------------------------------------------------------------------------------- | :------------------------------- |
+| GET    | `…`                        | member              | —                                           | `workspacePaperListResponseSchema`                                                           | —                                |
+| POST   | `…`                        | moderator           | `paperAddRequestSchema`                     | `workspacePaperResponseSchema`                                                               | —                                |
+| POST   | `…/semantic-search`        | member              | `librarySearchRequestSchema`                | `librarySearchResponseSchema`                                                                | 20 per min                       |
+| GET    | `…/search`                 | member              | `libraryKeywordSearchRequestSchema` (query) | `libraryKeywordSearchResponseSchema`                                                         | —                                |
+| GET    | `…/:paperId/text`          | member              | —                                           | `paperReaderResponseSchema`                                                                  | —                                |
+| PUT    | `…/:paperId/read`          | member              | —                                           | — (204)                                                                                      | —                                |
+| GET    | `…/:paperId/rating`        | member              | —                                           | `paperRatingResponseSchema`                                                                  | —                                |
+| PUT    | `…/:paperId/rating`        | member              | `paperRatingSetRequestSchema`               | `paperRatingResponseSchema`                                                                  | —                                |
+| DELETE | `…/:paperId/rating`        | member (own rating) | —                                           | — (204)                                                                                      | —                                |
+| GET    | `…/:paperId/ai/:mode`      | member              | `aiModeSchema` (path)                       | SSE: `readingPointEventSchema`, then `paperSummaryResponseSchema`; or an `error` event       | 20 per min                       |
+| POST   | `…/:paperId/ask`           | member              | `askPaperRequestSchema`                     | SSE: `askChatEventSchema`, `askPointEventSchema`, `askPaperResponseSchema`; or `error` event | 20 per min, 20 per hour per club |
+| GET    | `…/:paperId/chats`         | member (own chats)  | —                                           | `paperChatListResponseSchema`                                                                | —                                |
+| GET    | `…/:paperId/chats/:chatId` | member (own chat)   | —                                           | `paperChatResponseSchema`                                                                    | —                                |
+| DELETE | `…/:paperId/chats/:chatId` | member (own chat)   | —                                           | — (204)                                                                                      | —                                |
+| POST   | `…/:paperId/reindex`       | member              | —                                           | `workspacePaperResponseSchema` (202)                                                         | 20 per min                       |
+| DELETE | `…/:paperId`               | moderator           | —                                           | — (204)                                                                                      | —                                |
 
 ### Paper notes
 
@@ -459,7 +537,20 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 | PUT    | `…/:noteId/pin` | moderator                                      | —                                    | — (204)                       | —           |
 | DELETE | `…/:noteId/pin` | moderator                                      | —                                    | — (204)                       | —           |
 
-`packages/contracts` also holds shapes (posts, the public paper feed, collections and several AI features) that no route on this API serves yet.
+### Topics and reading lists
+
+| Method | Path                                  | Who                   | Request                         | Response                         | Extra limit |
+| :----- | :------------------------------------ | :-------------------- | :------------------------------ | :------------------------------- | :---------- |
+| GET    | `/topics`                             | signed in             | —                               | `topicListResponseSchema`        | —           |
+| GET    | `/me/collections`                     | signed in             | —                               | `collectionListResponseSchema`   | —           |
+| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema` | `collectionResponseSchema`       | —           |
+| GET    | `/me/collections/:id`                 | signed in (owner)     | —                               | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                               | `collectionDeleteResponseSchema` | —           |
+| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`  | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                               | — (204)                          | —           |
+| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`        | `paperSaveResponseSchema`        | —           |
+
+`packages/contracts` also holds shapes (posts, the public paper feed and several AI features) that no route on this API serves yet.
 
 ## AI integration
 
@@ -478,7 +569,7 @@ No other code in the running API calls the model. One script does: `apps/api/scr
 
 - **Metering.** Each `embed` or `streamChat` call writes one `ai_run` row: feature, user, workspace, model, prompt version, token counts, cost, latency and status (`OK`, `ERROR`, `RATE_LIMITED`, `REFUSED`). No prompt, no answer. The chat model reports its token counts; embedding tokens are estimated at 4 characters each. A failed write is logged and does not break the answer.
 - **Quota.** A workspace gets `aiMonthlyLimit` (default 1,000) successful calls per UTC month, checked before each call. Past it the answer is 429, and a caller who has left the workspace gets 403. Inside an open SSE stream, the quota message arrives as an `error` event.
-- **Rate limits.** Search, reading modes, Ask and Retry indexing are limited to 20 a minute per user. Adding a paper queues indexing and has only the general limits. There is no hourly question limit per member.
+- **Rate limits.** Search, reading modes, Ask and Retry indexing are limited to 20 a minute per user. Adding a paper queues indexing and has only the general limits. Ask also allows each member 20 questions an hour in each club; a question whose answer failed does not count (task-28).
 - **Batching.** `embed` sends up to 100 texts per request. Indexing calls it once per 100 chunks. The Gemini Batch API is not used.
 - **Network.** 60 s timeout; up to 3 attempts with backoff and jitter on 408, 429 and 5xx. A streamed answer is not retried once it has started.
 - **Without `GEMINI_API_KEY`** (refused at startup in production), and always when `NODE_ENV=test`, a fake provider answers: no network, repeatable vectors, canned answers. Its rows are labelled `fake:<model>` and cost zero, and its cached reading answers are kept under the model name `fake`.
@@ -515,6 +606,7 @@ Read from the prompt builders: `papers/indexing/paper-text.ts`, `papers/library-
 - account data: names, email addresses, user ids, profiles, affiliations, avatars;
 - workspace data: the workspace's name, slug or id, its member list, ratings, sessions, join requests and invitations;
 - paper notes, private or shared, and other members' chats;
+- what a member opened, their paper ratings, reading lists and research interests;
 - text from another workspace's copy of a paper, or from another paper in an Ask or reading request;
 - the PDF file itself or its file name, and the catalog's author list, venue, year, DOI and arXiv id as fields (any of these printed in the paper's text are part of that text);
 - session cookies, magic-link and invitation tokens.
