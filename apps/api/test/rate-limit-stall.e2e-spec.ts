@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type Redis from 'ioredis';
+import Redis from 'ioredis';
 import { connect, createServer, type AddressInfo, type Socket } from 'net';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -98,6 +98,10 @@ describe('API-wide rate limit during a Redis stall (e2e)', () => {
       imports: [AppModule],
       controllers: [ProbeController],
     })
+      // RedisModule reads the URL checked when AppModule was loaded, before the
+      // proxy existed
+      .overrideProvider('REDIS_CLIENT')
+      .useFactory({ factory: () => new Redis(process.env.REDIS_URL) })
       .overrideProvider(API_RATE_LIMITS)
       .useValue({
         perIp: { limit: 1000, windowSeconds: 60 },
