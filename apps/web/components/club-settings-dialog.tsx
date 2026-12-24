@@ -54,10 +54,11 @@ export function ClubSettingsDialog({
   const submit = async (body: ClubCreateBody) => {
     // Only what this admin changed, so a page left open does not undo
     // another admin's edit
-    // A list's dirty flags miss a removal, so the tags are compared whole
+    // A list's dirty flags miss a removal, so the tags are compared whole, and
+    // sorted: one removed and added back only moved
     const tagsChanged =
-      body.subtopics.join() !==
-      (form.formState.defaultValues?.subtopics ?? []).join();
+      [...body.subtopics].sort().join() !==
+      [...(form.formState.defaultValues?.subtopics ?? [])].sort().join();
     const changes: ClubUpdateRequest = {
       ...(dirtyFields.name && { name: body.name }),
       ...(dirtyFields.description && { description: body.description }),
