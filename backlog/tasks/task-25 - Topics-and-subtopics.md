@@ -1,10 +1,14 @@
 ---
 id: TASK-25
 title: Topics and subtopics
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:52:01Z'
-updated_date: '2026-12-23T14:22:54Z'
+updated_date: '2026-12-24T11:27:43Z'
+field_updated_at:
+  status: '2026-12-24T11:27:43.390Z'
+  assignee: '2026-12-24T11:27:43.390Z'
 labels:
   - backend
   - frontend
@@ -15,6 +19,10 @@ dependencies:
 priority: medium
 type: feature
 ordinal: 25000
+workflow_history:
+  - at: '2026-12-24T11:27:43Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
