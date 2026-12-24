@@ -67,7 +67,7 @@ describe('CollectionsService', () => {
   });
 
   describe('removePaper', () => {
-    it('removes the paper and touches the list', async () => {
+    it('touches the list, which locks it, then removes the paper', async () => {
       tx.collectionPaper.deleteMany.mockResolvedValue({ count: 1 });
 
       await service.removePaper('u1', 'c1', 'p1');
@@ -78,15 +78,17 @@ describe('CollectionsService', () => {
       expect(tx.collection.updateMany.mock.calls[0]).toMatchObject([
         { where: { id: 'c1', userId: 'u1' } },
       ]);
+      expect(tx.collection.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.collectionPaper.deleteMany.mock.invocationCallOrder[0]!,
+      );
     });
 
-    it('answers 404 when nothing was removed, and touches nothing', async () => {
+    it('answers 404 when nothing was removed', async () => {
       tx.collectionPaper.deleteMany.mockResolvedValue({ count: 0 });
 
       await expect(service.removePaper('u1', 'c1', 'p1')).rejects.toThrow(
         'This paper is not in this reading list.',
       );
-      expect(tx.collection.updateMany).not.toHaveBeenCalled();
     });
   });
 

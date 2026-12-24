@@ -169,6 +169,12 @@ export class CollectionsService {
     paperId: string,
   ): Promise<void> {
     await this.prisma.forUser(userId, async (tx) => {
+      // The list first: it locks the row as save and reorder do, so a removal
+      // waits for them instead of deadlocking. The 404 below rolls it back
+      await tx.collection.updateMany({
+        where: { id, userId },
+        data: { updatedAt: new Date() },
+      });
       // Another user's list matches nothing either: row-level security
       const removed = await tx.collectionPaper.deleteMany({
         where: { userId, collectionId: id, paperId },
@@ -176,10 +182,6 @@ export class CollectionsService {
       if (removed.count === 0) {
         throw new NotFoundException('This paper is not in this reading list.');
       }
-      await tx.collection.updateMany({
-        where: { id, userId },
-        data: { updatedAt: new Date() },
-      });
     });
   }
 

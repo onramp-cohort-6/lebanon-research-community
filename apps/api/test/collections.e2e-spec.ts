@@ -252,6 +252,24 @@ describe('Reading lists (e2e)', () => {
     expect(rows.map((r) => r.position)).toEqual([0, 1]);
   });
 
+  it('removes a paper while the same list is being reordered', async () => {
+    const list = await create('owner', 'Two tabs');
+    const [a, b] = papers as [string, string, string];
+    for (let round = 0; round < 10; round++) {
+      await save('owner', a, [list.id]).expect(200);
+      await save('owner', b, [list.id]).expect(200);
+      const [removed, reordered] = await Promise.all([
+        as('owner').delete(`/me/collections/${list.id}/papers/${a}`),
+        as('owner')
+          .put(`/me/collections/${list.id}/order`)
+          .send({ paperIds: [b, a] }),
+      ]);
+      expect(removed.status).toBe(204);
+      // 400 when the removal went first: the order names a paper already gone
+      expect([200, 400]).toContain(reordered.status);
+    }
+  });
+
   it('hides one user’s rows from another in the database itself', async () => {
     const list = await create('owner', 'Hidden');
     await save('owner', papers[0]!, [list.id]).expect(200);
