@@ -1,6 +1,6 @@
 import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { AuthModule } from '../auth/auth.module';
+import { RedisModule } from '../redis/redis.module';
 import { AI_PROVIDER } from './ai.constants';
 import type { AiProvider } from './ai-provider';
 import { AiController } from './ai.controller';
@@ -30,7 +30,7 @@ export function chooseAiProvider(
 
 @Global()
 @Module({
-  imports: [ConfigModule, AuthModule],
+  imports: [ConfigModule, RedisModule],
   controllers: [AiController],
   providers: [
     {

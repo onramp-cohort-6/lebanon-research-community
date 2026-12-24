@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import Redis from 'ioredis';
 import { PrismaService } from '../database/prisma.service';
@@ -13,17 +13,13 @@ export interface SessionData {
 }
 
 @Injectable()
-export class SessionService implements OnModuleDestroy {
+export class SessionService {
   private readonly logger = new Logger(SessionService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     @Inject('REDIS_CLIENT') private readonly redis: Redis,
   ) {}
-
-  async onModuleDestroy() {
-    await this.redis.quit();
-  }
 
   /**
    * Creates a new session in both DB and Redis

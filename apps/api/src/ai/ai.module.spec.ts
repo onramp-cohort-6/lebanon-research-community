@@ -1,6 +1,11 @@
 import { ApiError } from '@google/genai';
+import { ConfigModule } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
 import { validateEnv } from '../config/env';
-import { chooseAiProvider } from './ai.module';
+import { DatabaseModule } from '../database/database.module';
+import { PrismaService } from '../database/prisma.service';
+import { AiModule, chooseAiProvider } from './ai.module';
+import { AiService } from './ai.service';
 import { AiProviderError } from './ai-provider';
 import {
   GEMINI_TIMEOUT_MS,
@@ -51,6 +56,31 @@ describe('chooseAiProvider', () => {
 
   it('uses the fake in tests even when a key is set', () => {
     expect(chooseAiProvider('test-key', 'test').name).toBe('fake');
+  });
+});
+
+// npm run demo:papers -- embed starts only these modules: no BullMQ connection,
+// which AppModule alone sets up
+describe('AiModule outside the app', () => {
+  it('starts with only config and the database', async () => {
+    const quit = jest.fn().mockResolvedValue('OK');
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ ignoreEnvFile: true }),
+        DatabaseModule,
+        AiModule,
+      ],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .overrideProvider('REDIS_CLIENT')
+      .useValue({ quit })
+      .compile();
+    await module.init();
+    expect(module.get(AiService)).toBeInstanceOf(AiService);
+    // An open Redis connection would keep the script running
+    await module.close();
+    expect(quit).toHaveBeenCalledTimes(1);
   });
 });
 
