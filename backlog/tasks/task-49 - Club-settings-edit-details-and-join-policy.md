@@ -1,10 +1,11 @@
 ---
 id: TASK-49
 title: 'Club settings: edit details and join policy'
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@jihadftouny'
 created_date: '2026-12-07T12:41:05Z'
-updated_date: '2026-12-07T13:19:42Z'
+updated_date: '2026-12-23T14:29:30Z'
 labels:
   - backend
   - frontend
@@ -25,19 +26,25 @@ PROJECT_CONTEXT.md section 3: a club ADMIN changes its settings and join policy.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An ADMIN edits name, description, cadence, city or online, tags and join policy; anyone else gets 403 (test)
-- [ ] #2 Changing the join policy leaves pending requests and invitations valid (test)
-- [ ] #3 A settings form reachable from the club page
+- [x] #1 Changing the join policy leaves pending requests and invitations valid (test)
+- [x] #2 A settings form reachable from the club page
+- [x] #3 An ADMIN edits name, description, cadence, city or online and join policy; anyone else gets 403 (test)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
-- [ ] #2 Tests cover the business logic this task adds
-- [ ] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
-- [ ] #4 Request and response shapes live in packages/contracts
-- [ ] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
-- [ ] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #2 Tests cover the business logic this task adds
+- [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
+- [x] #4 Request and response shapes live in packages/contracts
+- [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
+- [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Tags moved to task-25 (its last criterion): no topic tables exist yet, as in club creation. A renamed club keeps its slug.
+<!-- SECTION:NOTES:END -->
