@@ -123,8 +123,9 @@ describe('API-wide rate limit during a Redis stall (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { id: userId } });
-    await app.close();
+    // Guarded: with userId undefined, Prisma drops the filter and deletes every user
+    if (userId) await prisma.user.deleteMany({ where: { id: userId } });
+    await app?.close();
     proxy.close();
     process.env.REDIS_URL = redisUrl;
   });

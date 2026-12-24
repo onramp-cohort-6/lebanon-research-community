@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-19T11:52:06Z'
-updated_date: '2026-12-24T08:45:01Z'
+updated_date: '2026-12-24T11:41:19Z'
 labels:
   - backend
 milestone: m-3
@@ -46,5 +46,5 @@ Found reviewing PR #29 (task-51). consumeLeniently stops waiting after 500 ms an
 - [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [x] #7 PR template filled, this task linked, under about 1,500 changed lines
-- [x] #8 Approved by a teammate before merge
+- [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
