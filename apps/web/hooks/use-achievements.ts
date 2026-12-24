@@ -84,6 +84,14 @@ export function useMyAchievements() {
   };
 }
 
+/** The newest verified achievements of the whole community (task-18). */
+export function useRecentAchievements() {
+  const { data, error, isLoading } = useSWR<AchievementListResponse, ApiError>(
+    '/achievements/recent',
+  );
+  return { achievements: data?.achievements, error, isLoading };
+}
+
 /**
  * The institution admin's queue. The API answers 403 to anyone who administers
  * no institution, which is how the UI decides whether to show the page at all.

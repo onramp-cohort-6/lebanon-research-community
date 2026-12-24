@@ -27,7 +27,7 @@ export function ReadingListButton({
   paper,
   size = 'sm',
 }: {
-  paper: PaperCardResponse;
+  paper: Pick<PaperCardResponse, 'id' | 'viewerCollectionIds'>;
   size?: 'sm' | 'lg';
 }) {
   const [open, setOpen] = useState(false);

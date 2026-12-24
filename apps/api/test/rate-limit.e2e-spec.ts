@@ -8,6 +8,7 @@ import { setupApp } from '../src/app.setup';
 import { Public, RateLimit, SkipRateLimit } from '../src/auth/decorators';
 import {
   API_RATE_LIMITS,
+  LIMITER_REDIS_CLIENT,
   SIGN_OUT_RATE_LIMIT,
   type ApiRateLimits,
 } from '../src/auth/rate-limit.constants';
@@ -88,6 +89,12 @@ describe('API-wide rate limit (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     redis = app.get<Redis>('REDIS_CLIENT');
+    // The limiter queues nothing before it is connected: a request sent
+    // earlier would go through uncounted
+    const limiter = app.get<Redis>(LIMITER_REDIS_CLIENT);
+    if (limiter.status !== 'ready') {
+      await new Promise((resolve) => limiter.once('ready', resolve));
+    }
 
     // Counters from an earlier run of these made-up addresses
     const keys = await redis.keys('ratelimit:*198.51.100.*');

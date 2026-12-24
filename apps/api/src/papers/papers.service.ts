@@ -155,8 +155,20 @@ export class PapersService {
     // (its paragraphs keep the ids citations point at) and no separate card,
     // so the abstract appears once (review of #50)
     const hasAbstract = read.some((s) => /^abstract$/i.test(s.heading));
+    // Which of the reader's own lists hold it, for the save button (task-33)
+    const { paperId } = row;
+    const holding = paperId
+      ? await this.prisma.forUser(scope.userId, (tx) =>
+          tx.collectionPaper.findMany({
+            where: { userId: scope.userId, paperId },
+            select: { collectionId: true },
+          }),
+        )
+      : [];
     return {
       paper: toResponse(row),
+      paperId,
+      viewerCollectionIds: holding.map((h) => h.collectionId),
       abstract: hasAbstract ? '' : (row.paper?.abstract ?? ''),
       sections: read.map(({ number, heading, paragraphs }) => ({
         number,

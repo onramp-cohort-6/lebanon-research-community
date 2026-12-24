@@ -72,7 +72,7 @@ export class ClubsService {
   ) {}
 
   /** The club directory: public cards, filtered and sorted. */
-  async list(query: ClubListQuery): Promise<ClubListResponse> {
+  async list(query: ClubListQuery, userId: string): Promise<ClubListResponse> {
     const platformAverage = await this.platformAverage();
     // An unknown slug is a 400, not an empty directory
     if (query.subtopic) await subtopicIds(this.prisma, [query.subtopic]);
@@ -87,6 +87,10 @@ export class ClubsService {
       ...(query.joinPolicy && { joinPolicy: query.joinPolicy }),
       ...(query.subtopic && {
         subtopics: { some: { subtopic: { slug: query.subtopic } } },
+      }),
+      ...(query.joinable && {
+        memberships: { none: { userId } },
+        NOT: { joinPolicy: 'INVITE_ONLY' },
       }),
     };
     const [rows, total] = await Promise.all([

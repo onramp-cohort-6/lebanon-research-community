@@ -164,7 +164,7 @@ export default function PaperPage({
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No one has posted about this paper yet. Share it from the feed.
+                No one has posted about this paper yet.
               </p>
             )}
           </section>

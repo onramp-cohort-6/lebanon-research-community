@@ -4,7 +4,6 @@ import useSWR from 'swr';
 import { useCallback } from 'react';
 import type {
   AiMode,
-  FeedDigestResponse,
   NotificationListResponse,
   PaperSummaryResponse,
   RecommendationListResponse,
@@ -18,14 +17,6 @@ export function usePublicPaperAi(paperId: string, mode: AiMode) {
     { revalidateIfStale: false },
   );
   return { summary: data, error, isLoading };
-}
-
-export function useDigest() {
-  const { data, error, isLoading } = useSWR<FeedDigestResponse, ApiError>(
-    '/me/digest',
-    { revalidateIfStale: false },
-  );
-  return { digest: data, error, isLoading };
 }
 
 export function useRecommendations() {

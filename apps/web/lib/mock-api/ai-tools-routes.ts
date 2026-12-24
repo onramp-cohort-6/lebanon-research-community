@@ -10,7 +10,6 @@ import {
   postAssistRequestSchema,
   postTagSuggestionRequestSchema,
   type AchievementExtractResponse,
-  type AiUsageResponse,
   type CollaboratorSuggestionListResponse,
   type KeyTermListResponse,
   type LibraryAskResponse,
@@ -392,36 +391,6 @@ export const aiToolsRoutes: [string, string, Handler][] = [
           : [];
       }),
     }),
-  ],
-
-  [
-    'GET',
-    '/workspaces/:wid/ai/usage',
-    ({ params }): AiUsageResponse => {
-      requireMyWorkspace(params.wid ?? '');
-      const now = new Date();
-      const byFeature: AiUsageResponse['byFeature'] = [
-        { feature: 'PAPER_QUESTION', count: 182 },
-        { feature: 'LIBRARY_QUESTION', count: 64 + libraryQuestionsUsed },
-        { feature: 'PAPER_SUMMARY', count: 41 },
-        { feature: 'SESSION_PREP', count: 6 },
-      ];
-      return {
-        periodStart: new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          1,
-        ).toISOString(),
-        periodEnd: new Date(
-          now.getFullYear(),
-          now.getMonth() + 1,
-          1,
-        ).toISOString(),
-        used: byFeature.reduce((n, f) => n + f.count, 0),
-        limit: 1000,
-        byFeature,
-      };
-    },
   ],
 
   [

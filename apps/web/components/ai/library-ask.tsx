@@ -20,12 +20,17 @@ const featureLabel: Record<string, string> = {
   LIBRARY_QUESTION: 'Questions on the library',
   PAPER_SUMMARY: 'Summaries',
   SESSION_PREP: 'Session prep',
+  SEMANTIC_SEARCH: 'Searches by meaning',
+  PAPER_INDEX: 'Reading new papers',
 };
 
 function UsageMeter({ workspaceId }: { workspaceId: string }) {
   const { usage } = useAiUsage(workspaceId);
   if (!usage) return null;
-  const pct = Math.round((usage.used / usage.limit) * 100);
+  // A club's quota can be 0 (AI turned off)
+  const pct = usage.limit
+    ? Math.min(Math.round((usage.used / usage.limit) * 100), 100)
+    : 100;
   return (
     <section
       aria-labelledby="usage"

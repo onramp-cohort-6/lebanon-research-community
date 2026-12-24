@@ -4,6 +4,8 @@ import { workspacePaperResponseSchema } from './workspace-paper.response';
 // GET /workspaces/:id/papers/:paperId/text
 export const paperReaderResponseSchema = z.object({
   paper: workspacePaperResponseSchema,
+  paperId: z.uuid().nullable(), // the public catalog paper; null for a draft
+  viewerCollectionIds: z.array(z.uuid()), // the caller's lists holding it
   abstract: z.string(),
   sections: z.array(
     z.object({
