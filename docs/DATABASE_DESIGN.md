@@ -71,6 +71,14 @@ Key: `UNIQUE(workspacePaperId, mode, promptVersion, model)` (`paper_summary_cach
 
 Retrieval for a question is exact search over the paper's `paper_chunk` rows (`ORDER BY embedding <=> $vector LIMIT 8`, no vector index: schema-review §7), written as raw SQL that names `workspace_id` and `workspace_paper_id` itself.
 
+**`PaperNote`** (task-31, built) — a member's note on a club's paper, or a reply to one.
+
+- Columns: `id`, `workspaceId` (FK Workspace, Cascade), `workspacePaperId`, `userId` (the author, FK User, Cascade), `parentId` (null = top level), `visibility` (`PRIVATE`, `WORKSPACE`; a reply takes its parent's), `body`, `paragraphId` (the passage, a reader paragraph id such as `s2p3`; the page drops the link if re-indexing removed it), `pinnedAt`, `editedAt`, `deletedAt`, `createdAt`, `updatedAt`.
+- Composite FKs, both Cascade: `(workspace_id, workspace_paper_id)` → `workspace_paper`, and `(workspace_id, workspace_paper_id, parent_id)` → `paper_note`, so a reply is on its parent's paper.
+- Deleting blanks `body` and sets `deletedAt`; the row stays for its replies. Only removing the paper, the club or the author's account removes rows, and an author's account takes the replies to their notes with it.
+- `UNIQUE(workspacePaperId)` where `pinnedAt` is set (`paper_note_one_pinned_key`): one pinned critique per paper. Indexes `(workspaceId, workspacePaperId, createdAt DESC, id DESC)` for the list, `(workspaceId, workspacePaperId, parentId)` for replies, `(userId)`.
+- Forced RLS (`paper_note_read`, `paper_note_write`, `paper_note_change`): a private note is its author's only.
+
 **`SessionPrep`** — questions and reading plan for a club session.
 
 - Columns: `id`, `workspaceId`, `sessionId` (FK → ClubSession, Cascade), `promptVersion`, `overview` text, `questions` jsonb (`text` plus an optional cited section), `readingGuide` jsonb, `model`, `generatedAt`.
@@ -340,7 +348,7 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `PaperSubtopic`          | Core    | task-25         |
 | `PaperChunk`             | Core    | task-20         |
 | `PaperRating`            | Core    | task-34         |
-| `PaperNote`              | Core    | task-31         |
+| `PaperNote`              | Core    | built (task-31) |
 | `Collection`             | Core    | task-33         |
 | `CollectionPaper`        | Core    | task-33         |
 | `Notification`           | Core    | task-52         |
@@ -420,6 +428,8 @@ erDiagram
   WorkspacePaper ||--o{ PaperChunk : "split into"
   WorkspacePaper ||--o{ PaperRating : "rated"
   WorkspacePaper ||--o{ PaperNote : "annotated"
+  User ||--o{ PaperNote : "writes"
+  PaperNote |o--o{ PaperNote : "replies (one level)"
   User ||--o{ Collection : "owns"
   Collection ||--o{ CollectionPaper : "contains"
   Paper ||--o{ CollectionPaper : "listed in"
@@ -769,8 +779,14 @@ erDiagram
     uuid id PK
     uuid workspaceId FK
     uuid workspacePaperId FK
-    uuid userId FK
-    text body
+    uuid userId FK "the author"
+    uuid parentId FK "null: top level; replies one level deep"
+    text visibility "PRIVATE, WORKSPACE"
+    text body "empty once deleted"
+    text paragraphId "nullable: the passage, s2p3"
+    timestamptz pinnedAt "one per workspacePaperId"
+    timestamptz editedAt
+    timestamptz deletedAt
   }
 ```
 
@@ -1312,6 +1328,7 @@ These rules apply to every table in this document and in the spec. They come fro
 | `post`                    | `post_visibility_check`, `post_category_check`, `post_attachment_type_check`: allowed values                                                                                                                      |
 | `paper_chat`              | `paper_chat_scope_check`: `scope IN ('PAPER', 'LIBRARY')`; `paper_chat_scope_paper_check`: `(scope = 'PAPER') = (workspace_paper_id IS NOT NULL)`                                                                 |
 | `chat_message`            | `chat_message_role_check`: `USER`, `ASSISTANT`; `chat_message_status_check`: `READY`, `FAILED`                                                                                                                    |
+| `paper_note`              | `paper_note_visibility_check`; `paper_note_body_check`: 1 to 5,000 characters, empty once deleted; `paper_note_pinned_check`: only a shared, top-level, not deleted note is pinned                                |
 | `collaborator_suggestion` | `collaborator_suggestion_not_self_check`: `user_id <> suggested_user_id`                                                                                                                                          |
 | `organization_unit`       | `organization_unit_depth_check`: `depth BETWEEN 0 AND 3`; `organization_unit_kind_check`                                                                                                                          |
 | `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                                                                                               |

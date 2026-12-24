@@ -35,6 +35,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { ClubSettingsDialog } from '@/components/club-settings-dialog';
 import { StarDisplay, StarInput } from '@/components/stars';
 import { RankingExplainer } from '@/components/ranking-explainer';
 import { ErrorPanel } from '@/components/state-panel';
@@ -341,7 +342,8 @@ export default function ClubPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { club, error, isLoading, join, cancelJoin, rate } = useClub(slug);
+  const { club, error, isLoading, join, cancelJoin, rate, update } =
+    useClub(slug);
 
   if (error) return <ErrorPanel error={error} />;
   if (isLoading || !club) return <Skeleton className="h-80 rounded-lg" />;
@@ -456,6 +458,9 @@ export default function ClubPage({
           </section>
           <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
             <JoinAction club={club} join={join} cancelJoin={cancelJoin} />
+            {club.myRole === 'ADMIN' && (
+              <ClubSettingsDialog club={club} update={update} />
+            )}
             <RateAction
               key={club.myRating?.stars ?? 0}
               club={club}

@@ -74,6 +74,7 @@ model User {
   emailConsentEvents     EmailConsentEvent[]
   notifications          Notification[]
   paperChats             PaperChat[]
+  paperNotes             PaperNote[]
   clubUpdatesEmails      ClubUpdatesEmail[]
   paperRatings           PaperRating[]
 
@@ -399,6 +400,7 @@ model Workspace {
   aiRuns        AiRun[]
   papers        WorkspacePaper[]
   paperChats    PaperChat[]
+  paperNotes    PaperNote[]
   files         StoredFile[]
   paperRatings  PaperRating[]
 
@@ -657,6 +659,7 @@ model WorkspacePaper {
   chats     PaperChat[]
   citations ChatCitation[]
   ratings   PaperRating[]
+  notes     PaperNote[]
 
   @@unique([workspaceId, paperId], map: "workspace_paper_workspace_id_paper_id_key") // one copy of a paper per workspace
   @@unique([workspaceId, pdfFileId], map: "workspace_paper_workspace_id_pdf_file_id_key") // one paper per PDF
@@ -781,6 +784,40 @@ model PaperChat {
   @@index([userId], map: "paper_chat_user_id_idx")
   @@index([workspaceId, workspacePaperId], map: "paper_chat_workspace_paper_idx") // the composite FK's cascade
   @@map("paper_chat")
+  @@schema("public")
+}
+
+// A member's note on a paper of the club (task-31). PRIVATE is its author's
+// only, WORKSPACE is every member's: the policies in the migration. Deleting
+// blanks the body and keeps the row, so its replies keep their place.
+model PaperNote {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  workspaceId      String    @map("workspace_id") @db.Uuid
+  workspacePaperId String    @map("workspace_paper_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid // the author
+  parentId         String?   @map("parent_id") @db.Uuid // null = a top-level note; replies are one level deep
+  visibility       String // CHECK paper_note_visibility_check: PRIVATE, WORKSPACE; a reply takes its parent's
+  body             String // CHECK paper_note_body_check: 1 to 5,000 characters, empty once deleted
+  paragraphId      String?   @map("paragraph_id") // the passage it is about, a reader paragraph id (s2p3)
+  pinnedAt         DateTime? @map("pinned_at") @db.Timestamptz(3) // the pinned critique: one per paper (partial unique index in the migration)
+  editedAt         DateTime? @map("edited_at") @db.Timestamptz(3)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Composite, so a note can only be on a paper of its own workspace (AGENTS.md)
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, workspacePaperId], references: [workspaceId, id], onDelete: Cascade, map: "paper_note_workspace_paper_fkey")
+  // Composite, so a reply is on the same paper as the note it answers
+  parent         PaperNote?     @relation("NoteReplies", fields: [workspaceId, workspacePaperId, parentId], references: [workspaceId, workspacePaperId, id], onDelete: Cascade, map: "paper_note_parent_fkey")
+  replies        PaperNote[]    @relation("NoteReplies")
+
+  @@unique([workspaceId, workspacePaperId, id], map: "paper_note_workspace_id_workspace_paper_id_id_key") // target of the replies' composite FK
+  @@index([workspaceId, workspacePaperId, createdAt(sort: Desc), id(sort: Desc)], map: "paper_note_paper_created_at_idx") // a paper's notes, newest first
+  @@index([workspaceId, workspacePaperId, parentId], map: "paper_note_parent_idx") // a thread's replies
+  @@index([userId], map: "paper_note_user_id_idx")
+  @@map("paper_note")
   @@schema("public")
 }
 

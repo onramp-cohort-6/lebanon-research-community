@@ -4,7 +4,7 @@ title: Topics and subtopics
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:01Z'
-updated_date: '2026-12-07T13:19:38Z'
+updated_date: '2026-12-23T14:22:54Z'
 labels:
   - backend
   - frontend
@@ -29,6 +29,7 @@ A two-level tag tree. Profiles, clubs and papers are tagged with subtopics, whic
 - [ ] #2 Profiles, clubs and papers can be tagged
 - [ ] #3 The filters on the community, clubs and library pages use them
 - [ ] #4 A profile shows its interests
+- [ ] #5 The create-club and club settings forms can set a club's tags (moved from task-49)
 <!-- AC:END -->
 
 ## Definition of Done
