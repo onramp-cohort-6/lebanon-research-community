@@ -8,6 +8,7 @@ import type { ResearcherListRequest } from '@repo/contracts';
 import { useResearchers } from '@/hooks/use-researchers';
 import { useInstitutions } from '@/hooks/use-institutions';
 import { ShowMore } from '@/components/connection-person-row';
+import { InstitutionLeaderboard } from '@/components/institution-leaderboard';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -76,6 +77,11 @@ function Directory() {
       />
 
       <CollaboratorSuggestions />
+
+      <InstitutionLeaderboard
+        selectedId={organizationId}
+        onSelect={setOrganizationId}
+      />
 
       <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-3 lg:flex-row lg:items-center">
         <div className="relative flex-1">

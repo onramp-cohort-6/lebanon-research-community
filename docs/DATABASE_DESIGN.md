@@ -471,6 +471,8 @@ erDiagram
 >
 > Someone else's entry answers 404 to its owner routes, so nothing leaks. A unit admin sees and decides only entries asked of their own unit; an organization-wide admin, every entry of the organization. The owner is notified in the same transaction (task-52). The moves are in `apps/api/src/achievements/achievement-status.ts`.
 
+> **Built (2026-12-24, task-35):** `institution_ranking` (`organization_id` primary key, cascade with the organization; `verified_count`; `rank`, shared by ties; `computed_at`) holds the institution leaderboard: achievements verified in the last 12 months per `ACTIVE` organization, rewritten nightly. No personal data and no `workspace_id`, so no row-level security. Read by `GET /institutions/leaderboard`, any signed-in user.
+
 ```mermaid
 erDiagram
   User ||--o| ResearcherProfile : "has"
@@ -1355,6 +1357,7 @@ These rules apply to every table in this document and in the spec. They come fro
 | `paper_note`              | `paper_note_visibility_check`; `paper_note_body_check`: 1 to 5,000 characters, empty once deleted; `paper_note_pinned_check`: only a shared, top-level, not deleted note is pinned                                |
 | `collaborator_suggestion` | `collaborator_suggestion_not_self_check`: `user_id <> suggested_user_id`                                                                                                                                          |
 | `organization_unit`       | `organization_unit_depth_check`: `depth BETWEEN 0 AND 3`; `organization_unit_kind_check`                                                                                                                          |
+| `institution_ranking`     | `institution_ranking_verified_count_check`: `verified_count > 0`; `institution_ranking_rank_check`: `rank > 0`                                                                                                    |
 | `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                                                                                               |
 | `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_kind_check` (CLUB or LAB; the personal checks were dropped in task-63)                                            |
 | `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check` |
@@ -1381,6 +1384,7 @@ Postgres does not index foreign keys by itself. Every foreign key is covered by 
 | `saved_post`          | Primary key `(user_id, post_id)`; `(user_id, saved_at DESC)`; `(post_id)`                                               | "My saved posts", newest first                          |
 | `notification`        | `(user_id, created_at DESC)`; `(user_id) WHERE NOT read`                                                                | The notification list; the unread badge                 |
 | `achievement`         | `(organization_id, status, submitted_at)`; `(user_id)`; `(reviewed_by_id)`; `(unit_id, organization_id)`                | The verification queue; the ledger; foreign keys        |
+| `institution_ranking` | Primary key `(organization_id)`; `(rank)`                                                                               | The leaderboard, best first                             |
 | `affiliation`         | `(user_id)`; `(unit_id, organization_id)`; partial unique `(user_id) WHERE is_primary`                                  | Profiles; foreign keys; one primary per user            |
 | `workspace`           | `(organization_id)`; `(unit_id, organization_id)`; `(founder_id)`; `(kind, rank_score DESC)`                            | Labs of an organization or unit; the club directory     |
 | `membership`          | Primary key `(workspace_id, user_id)`; `(user_id)`                                                                      | Members of a workspace; "my workspaces"                 |
