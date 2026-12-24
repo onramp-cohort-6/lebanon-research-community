@@ -8,6 +8,9 @@
 packages/database/src/generated/
 apps/web/next-env.d.ts
 
+# Demo papers, written by npm run demo:papers
+packages/database/prisma/seeders/papers/*.json
+
 # Lockfile / vendored
 package-lock.json
 node_modules/

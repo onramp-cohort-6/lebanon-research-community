@@ -14,9 +14,11 @@ import {
   type ClubCreateBody,
   type ClubDetailResponse,
   type ClubListResponse,
+  type ClubUpdateBody,
 } from '@repo/contracts';
 import type { Prisma } from '@repo/db';
 import type { z } from 'zod';
+import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import { ResearchersService } from '../researchers/researchers.service';
 import { JoinRequestsService } from './join-requests.service';
@@ -173,6 +175,31 @@ export class ClubsService {
       }
     }
     throw new ConflictException('Could not find a free address for this club.');
+  }
+
+  /**
+   * An admin edits the club's settings; a field left out keeps its value. The
+   * slug never changes, so links to a renamed club still work. Requests and
+   * invitations are not touched: a new join policy applies to who asks next.
+   */
+  async update(
+    scope: WorkspaceScope,
+    body: ClubUpdateBody,
+  ): Promise<ClubDetailResponse> {
+    const club = await this.prisma.forWorkspace(
+      scope.workspaceId,
+      scope.userId,
+      async (tx) => {
+        await tx.workspace.updateMany({ data: body });
+        return tx.workspace.findFirst({ select: { slug: true } });
+      },
+    );
+    // Deleted between the guard's check and this write
+    if (!club) throw new NotFoundException('Club not found.');
+    this.logger.log(
+      `user ${scope.userId} changed ${Object.keys(body).join(', ')} of workspace ${scope.workspaceId}`,
+    );
+    return this.detail(club.slug, scope.userId);
   }
 
   /** C in the Bayesian score: the mean of every club rating. */

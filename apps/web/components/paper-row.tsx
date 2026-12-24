@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { WorkspacePaperResponse } from '@repo/contracts';
-import { authorLine } from '@/lib/format';
+import { authorLine, plural } from '@/lib/format';
 import { DraftMark } from '@/components/provenance';
 import { IndexStatus } from '@/components/index-status';
 import { StarDisplay } from '@/components/stars';
@@ -65,7 +65,9 @@ export function PaperRow({
             {paper.ratingAverage.toFixed(1)}
           </span>
         )}
-        <span className="flex items-center gap-1">{paper.noteCount} notes</span>
+        <span className="flex items-center gap-1">
+          {plural(paper.noteCount, 'note')}
+        </span>
         {paper.collections.map((c) => (
           <span key={c} className="rounded-sm bg-gray-100 px-1.5 py-0.5">
             {c}

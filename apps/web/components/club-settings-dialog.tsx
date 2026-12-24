@@ -1,0 +1,128 @@
+'use client';
+
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { toast } from 'sonner';
+import { Loader2, Settings } from 'lucide-react';
+import {
+  clubCreateRequestSchema,
+  type ClubCreateBody,
+  type ClubCreateRequest,
+  type ClubDetailResponse,
+  type ClubUpdateRequest,
+} from '@repo/contracts';
+import { ApiError } from '@/lib/api';
+import { kindLabel } from '@/lib/format';
+import { Button } from '@/components/ui/button';
+import { ClubFormFields } from '@/components/club-form-fields';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+
+const valuesOf = (club: ClubDetailResponse): ClubCreateRequest => ({
+  name: club.name,
+  description: club.description,
+  cadence: club.cadence,
+  city: club.city ?? '',
+  joinPolicy: club.joinPolicy,
+});
+
+/** An admin edits the club's settings (task-49). */
+export function ClubSettingsDialog({
+  club,
+  update,
+}: {
+  club: ClubDetailResponse;
+  update: (body: ClubUpdateRequest) => Promise<ClubDetailResponse>;
+}) {
+  const [open, setOpen] = useState(false);
+  const form = useForm<ClubCreateRequest, unknown, ClubCreateBody>({
+    resolver: zodResolver(clubCreateRequestSchema),
+    defaultValues: valuesOf(club),
+  });
+  const { handleSubmit, reset } = form;
+  const { dirtyFields, isDirty, isSubmitting } = form.formState;
+
+  const submit = async (body: ClubCreateBody) => {
+    // Only what this admin changed, so a page left open does not undo
+    // another admin's edit
+    const changes: ClubUpdateRequest = {
+      ...(dirtyFields.name && { name: body.name }),
+      ...(dirtyFields.description && { description: body.description }),
+      ...(dirtyFields.cadence && { cadence: body.cadence }),
+      ...(dirtyFields.city && { city: body.city }),
+      ...(dirtyFields.joinPolicy && { joinPolicy: body.joinPolicy }),
+    };
+    try {
+      await update(changes);
+      toast.success('Settings saved.');
+      setOpen(false);
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError ? e.message : 'The settings could not be saved.',
+      );
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Closing while saving would not stop the save
+        if (isSubmitting) return;
+        // Opening starts from the saved settings, which may have changed since
+        if (next) reset(valuesOf(club));
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="outline" className="w-full bg-card">
+          <Settings className="h-4 w-4" /> Settings
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl">
+        <form onSubmit={handleSubmit(submit)} className="space-y-5">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">
+              {kindLabel[club.kind]} settings
+            </DialogTitle>
+            <DialogDescription>
+              A new name keeps the same web address, so old links still work.
+            </DialogDescription>
+          </DialogHeader>
+          <ClubFormFields form={form} />
+          <p className="text-sm text-gray-600">
+            If you change who can join, requests already waiting and invitations
+            already sent stay valid.
+          </p>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isSubmitting}
+              className="rounded-full"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting || !isDirty}
+              className="rounded-full"
+            >
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}{' '}
+              Save settings
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
