@@ -200,8 +200,8 @@ describe('Tenant isolation (e2e)', () => {
     json<{ message: string }>(res).message;
 
   /** Fills a route's params; a param this map does not know fails the test. */
-  const fill = (route: Route, values: Record<string, string>) =>
-    route.path.replace(/:(\w+)/g, (_, name: string) => {
+  const fill = (route: Route, values: Record<string, string>) => {
+    const path = route.path.replace(/:(\w+)/g, (_, name: string) => {
       const value = values[name];
       if (!value) {
         throw new Error(
@@ -210,6 +210,12 @@ describe('Tenant isolation (e2e)', () => {
       }
       return value;
     });
+    return path + (queries[routeKey(route)] ?? '');
+  };
+  // The query a route refuses to answer without
+  const queries: Record<string, string> = {
+    'GET /workspaces/:workspaceId/papers/search': `?q=${encodeURIComponent(WORDS)}`,
+  };
   /** Club B's id for every param a workspace route takes. */
   const bParams = (route: Route): Record<string, string> => ({
     workspaceId: ids.B!,
