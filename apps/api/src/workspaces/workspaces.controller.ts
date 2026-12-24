@@ -9,8 +9,11 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  clubUpdateRequestSchema,
   joinRequestReviewRequestSchema,
   memberRoleUpdateRequestSchema,
+  type ClubDetailResponse,
+  type ClubUpdateBody,
   type MemberRoleUpdateRequest,
   type JoinRequestReviewRequest,
   type MemberListResponse,
@@ -24,6 +27,7 @@ import {
 } from '../auth/decorators';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { ZodValidationPipe } from '../common/pipes';
+import { ClubsService } from './clubs.service';
 import { JoinRequestsService } from './join-requests.service';
 import { WorkspacesService } from './workspaces.service';
 
@@ -35,6 +39,7 @@ export class WorkspacesController {
   constructor(
     private readonly workspaces: WorkspacesService,
     private readonly joinRequests: JoinRequestsService,
+    private readonly clubs: ClubsService,
   ) {}
 
   // Declared before ':workspaceId', which would otherwise match "mine"
@@ -48,6 +53,16 @@ export class WorkspacesController {
     @CurrentWorkspace() scope: WorkspaceScope,
   ): Promise<WorkspaceSummaryResponse> {
     return this.workspaces.summary(scope);
+  }
+
+  // An admin edits the settings; only the ones sent change (task-49)
+  @Patch(':workspaceId')
+  @WorkspaceRole('ADMIN')
+  update(
+    @CurrentWorkspace() scope: WorkspaceScope,
+    @Body(new ZodValidationPipe(clubUpdateRequestSchema)) body: ClubUpdateBody,
+  ): Promise<ClubDetailResponse> {
+    return this.clubs.update(scope, body);
   }
 
   @Get(':workspaceId/members')
