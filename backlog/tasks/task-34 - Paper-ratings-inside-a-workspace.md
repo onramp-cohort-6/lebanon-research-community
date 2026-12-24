@@ -5,7 +5,11 @@ status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-07T11:52:13Z'
-updated_date: '2026-12-24T08:46:14Z'
+updated_date: '2026-12-24T11:41:31Z'
+field_updated_at:
+  status: '2026-12-24T08:29:15.984Z'
+  assignee: '2026-12-24T08:29:15.984Z'
+  content: '2026-12-24T11:41:31.579Z'
 labels:
   - backend
   - frontend
@@ -15,13 +19,12 @@ dependencies:
 priority: low
 type: feature
 ordinal: 34000
-field_updated_at:
-  status: '2026-12-24T08:29:15.984Z'
-  assignee: '2026-12-24T08:29:15.984Z'
 workflow_history:
   - at: '2026-12-24T08:29:15Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-24T11:41:31Z'
+    unchecked: {dod: [8]}
 ---
 
 ## Description
@@ -45,5 +48,5 @@ PROJECT_CONTEXT.md 4.4: 1 to 5 stars, one per member per paper, inside the works
 - [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [x] #7 PR template filled, this task linked, under about 1,500 changed lines
-- [x] #8 Approved by a teammate before merge
+- [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
