@@ -83,6 +83,7 @@ describe('Clubs (e2e)', () => {
     prisma = app.get(PrismaService);
     await person('amal');
     await person('bilal');
+    await person('founder');
     await person('newcomer', false);
 
     reading = await create('amal', {
@@ -171,6 +172,27 @@ describe('Clubs (e2e)', () => {
       expect(new Set(clubs.map((c) => c.joinPolicy))).toEqual(
         new Set(['APPROVAL_REQUIRED']),
       );
+    });
+
+    it('lists only clubs the caller is not in and could join', async () => {
+      const joinable = async (who: string) =>
+        (
+          (await as(who).get(`/clubs?q=${run}&joinable=true`).expect(200))
+            .body as ClubListResponse
+        ).clubs.map((c) => c.slug);
+      const invite = await create('founder', {
+        name: `Invite ${run}`,
+        joinPolicy: 'INVITE_ONLY',
+      });
+      // amal is in both others, bilal only in Theory; neither sees Invite
+      const amals = await joinable('amal');
+      expect(amals).not.toContain(reading.slug);
+      expect(amals).not.toContain(theory.slug);
+      const bilals = await joinable('bilal');
+      expect(bilals).toContain(reading.slug);
+      expect(bilals).not.toContain(theory.slug);
+      expect(bilals).not.toContain(invite.slug);
+      await prisma.workspace.delete({ where: { id: invite.id } });
     });
 
     it('sorts by member count', async () => {

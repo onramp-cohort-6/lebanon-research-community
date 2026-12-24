@@ -42,6 +42,16 @@ Everything private lives under `/workspaces/:workspaceId/...` (task-4). The glob
 
 `apps/api/test/tenant-isolation.e2e-spec.ts` (task-23) seeds club B with a marker string in everything it keeps private: a draft paper's title, full text, chunks, summary and PDF name, a member's chat with a citation, shared and private notes, a session, a rating's review, a join request and an invitation. It reads every route under `/workspaces/:workspaceId` from the app's controllers, so a new route is covered without being listed, and a new param name fails the suite until it has a B fixture. It proves that a non-member of B gets 404 on each of them, that B's ids under club A's own routes get 404 too (also for someone who is in both clubs), that A's lists, search results and ask prompts never hold the marker, that a non-member cannot rate B or open its PDF, and that B's rows are unchanged afterwards. What is public by design (the club card with its member count and rating average) is not treated as a leak.
 
+## Home
+
+The home page (task-18) shows only real Core data; the feed stays a stretch goal (task-41).
+
+- `GET /me/reading`: `WorkspacePaperListResponse`, the four papers the caller opened last, newest first, across the clubs they are still in. Private: nobody else sees what a member reads.
+- `PUT /workspaces/:workspaceId/papers/:paperId/read`: records that the caller opened the paper now (204). The reader calls it once the text has loaded; repeating it only moves the time. One row per member and paper (`paper_read`).
+- `GET /achievements/recent`: `AchievementListResponse`, the five newest verified achievements of the community.
+- `GET /clubs?joinable=true`: the directory without the clubs the caller is in and without invite-only ones.
+- `GET /workspaces/mine` and `GET /me/sessions` fill "My clubs" and "Coming up in your clubs".
+
 ## Club library
 
 Each workspace keeps its own library (task-17, PROJECT_CONTEXT.md 4.5). `Paper` is the public catalog entry, one row per DOI or arXiv id (DOIs lower-cased, arXiv ids without their version) shared by every workspace that adds it; `WorkspacePaper` is a workspace's private copy, and a PDF with no identifier is a private draft (no `Paper`). Any member reads the library; only a MODERATOR or ADMIN adds or removes.
@@ -297,3 +307,6 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-23 — The seed ships full papers already indexed, only ones whose arXiv page shows CC BY or CC0, built once by `npm run demo:papers` with the app's own extraction and chunking code — the demo needs no download or indexing, the repo is public, and a test fails when the stored chunks no longer match the code (task-29, open licences decided by Jihad)
 - 2026-12-23 — The demo papers' vectors come from the real embedding model or are left out, never from the fake provider — fake ones would look indexed and match no real question; if they are missing, the seed says so (task-29)
 - 2026-12-24 — The API-wide limiter has its own Redis connection with no offline queue and a 500 ms command timeout — during a Redis stall its commands wait on that connection only (500 ms, then the request goes through) and fail at once while it is down, instead of queueing ahead of session reads, sign-in and uploads, which keep failing closed (task-70)
+- 2026-12-23 — "Continue reading" has its own table, `paper_read` (one row per member and paper), instead of being derived from chats or notes — opening a paper is its own fact, and most readers never ask or write anything (task-18)
+- 2026-12-23 — Opening a paper is recorded by its own `PUT .../read`, not by `GET .../text` — the web app repeats that GET on its own (window focus), and a GET should not write (task-18)
+- 2026-12-23 — Home is no feed: my reading, my clubs, clubs to join, sessions and recently verified achievements — posts are a stretch goal (task-41), and home called endpoints that do not exist (task-18)

@@ -1,70 +1,132 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  postCategorySchema,
-  type PostCategory,
-  type PostFeedRequest,
-} from '@repo/contracts';
-import { usePosts } from '@/hooks/use-posts';
+import { ChevronRight } from 'lucide-react';
+import { useRecentAchievements } from '@/hooks/use-achievements';
+import { useUser } from '@/hooks/use-auth';
+import { useClubs } from '@/hooks/use-clubs';
+import { useReadingList } from '@/hooks/use-papers';
 import { useSessions } from '@/hooks/use-sessions';
-import { useDigest, useRecommendations } from '@/hooks/use-personal';
-import { categoryLabel, formatSessionTime, timeAgo } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import { useMyWorkspaces } from '@/hooks/use-workspaces';
+import { formatSessionTime, kindLabel, roleLabel, timeAgo } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PostCard } from '@/components/post-card';
-import { PostComposer } from '@/components/post-composer';
-import { PaperListItem } from '@/components/paper-list-item';
-import { AiMark } from '@/components/provenance';
-import { LimitedList, RailSection, SideRail } from '@/components/side-rail';
+import { ClubCard } from '@/components/club-card';
+import { SectionTitle } from '@/components/page-header';
+import { PaperRow } from '@/components/paper-row';
+import { AchievementMark } from '@/components/provenance';
+import { LimitedList, RailSection } from '@/components/side-rail';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
-const SCOPES = [
-  { value: undefined, label: 'Everyone' },
-  { value: 'WORKSPACE', label: 'My clubs' },
-] as const;
+const linkClass =
+  'shrink-0 text-xs font-semibold text-cedar-700 hover:underline';
+const buttonClass =
+  'rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background';
 
-function Digest() {
-  const { digest, isLoading } = useDigest();
-  if (isLoading) return <Skeleton className="h-32 rounded-2xl" />;
-  if (!digest) return null;
+function ContinueReading() {
+  const { papers, error } = useReadingList();
   return (
-    <RailSection title="Your week in brief" badge={<AiMark>AI</AiMark>}>
-      <LimitedList
-        items={digest.points}
-        limit={2}
-        noun="points"
-        className="space-y-2"
-        render={(pt, i) => (
-          <li key={i} className="text-[13px] leading-relaxed text-gray-700">
-            {pt.text}{' '}
-            {pt.postIds.map((pid, j) => (
+    <section>
+      <SectionTitle>Continue reading</SectionTitle>
+      {error ? (
+        <ErrorPanel error={error} />
+      ) : !papers ? (
+        <Skeleton className="h-40 rounded-2xl" />
+      ) : papers.length ? (
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          {papers.map((p) => (
+            <PaperRow key={p.id} paper={p} showWorkspace />
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+          The papers you open in your clubs show up here. Only you see this
+          list.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function MyClubs() {
+  const { workspaces, error } = useMyWorkspaces();
+  return (
+    <section>
+      <SectionTitle>My clubs</SectionTitle>
+      {error ? (
+        <ErrorPanel error={error} />
+      ) : !workspaces ? (
+        <Skeleton className="h-20 rounded-2xl" />
+      ) : workspaces.length ? (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {workspaces.map((w) => (
+            <li key={w.id}>
               <Link
-                key={pid}
-                href={`/posts/${pid}`}
-                className="font-medium text-cedar-700 hover:underline"
+                href={`/w/${w.slug}`}
+                className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:bg-muted/50"
               >
-                [{j + 1}]
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{w.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {kindLabel[w.kind]} · {roleLabel[w.role]}
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </Link>
-            ))}
-          </li>
-        )}
-      />
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        From {digest.basedOnPostCount} posts in your topics and clubs ·{' '}
-        {timeAgo(digest.generatedAt)}
-      </p>
-    </RailSection>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <StatePanel
+          title="You are not in a club yet"
+          action={
+            <Link href="/clubs" className={buttonClass}>
+              Find a club
+            </Link>
+          }
+        >
+          A club shares a paper library, sessions and AI reading help.
+        </StatePanel>
+      )}
+    </section>
+  );
+}
+
+function ClubsToJoin() {
+  const { clubs, error } = useClubs({ joinable: 'true', limit: 4 });
+  if (clubs?.length === 0) return null; // in every club that can be joined
+  return (
+    <section>
+      <SectionTitle
+        action={
+          <Link href="/clubs" className={linkClass}>
+            All clubs
+          </Link>
+        }
+      >
+        Clubs to join
+      </SectionTitle>
+      {error ? (
+        <ErrorPanel error={error} />
+      ) : !clubs ? (
+        <Skeleton className="h-64 rounded-3xl" />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {clubs.map((c) => (
+            <ClubCard key={c.id} club={c} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
 function ComingUp() {
-  const { sessions } = useSessions();
+  const { sessions, error } = useSessions();
   return (
     <RailSection title="Coming up in your clubs">
-      {sessions === undefined ? (
+      {error ? (
+        <p className="text-sm text-error">{error.message}</p>
+      ) : !sessions ? (
         <Skeleton className="h-20 rounded-xl" />
       ) : sessions.length ? (
         <LimitedList
@@ -108,199 +170,66 @@ function ComingUp() {
   );
 }
 
-function Suggested() {
-  const { recommendations } = useRecommendations();
-  if (!recommendations?.length) return null;
+function RecentlyVerified() {
+  const { achievements, error } = useRecentAchievements();
   return (
-    <RailSection
-      title="Papers for you"
-      action={
-        <Link
-          href="/papers"
-          className="text-xs font-medium text-cedar-700 hover:underline"
-        >
-          Browse
-        </Link>
-      }
-    >
-      <LimitedList
-        as="div"
-        items={recommendations}
-        limit={2}
-        noun="papers"
-        className="divide-y divide-border"
-        render={(r) => (
-          <PaperListItem
-            key={r.paper.id}
-            paper={r.paper}
-            reason={r.reason}
-            compact
-          />
-        )}
-      />
+    <RailSection title="Recently verified">
+      {error ? (
+        <p className="text-sm text-error">{error.message}</p>
+      ) : !achievements ? (
+        <Skeleton className="h-32 rounded-xl" />
+      ) : achievements.length ? (
+        <ul className="divide-y divide-border">
+          {achievements.map((a) => (
+            <li key={a.id} className="space-y-1 py-2.5">
+              <AchievementMark
+                status={a.status}
+                org={a.institution?.shortName ?? a.institution?.name}
+              />
+              <p className="line-clamp-2 text-[13px] leading-snug font-medium">
+                {a.title}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                <Link
+                  href={`/community/${a.owner.id}`}
+                  className="font-medium text-cedar-700 hover:underline"
+                >
+                  {a.owner.name}
+                </Link>
+                {a.verifiedAt && ` · ${timeAgo(a.verifiedAt)}`}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          No achievement has been verified yet.
+        </p>
+      )}
     </RailSection>
   );
 }
 
-function Rail() {
+export default function HomePage() {
+  const { user } = useUser();
+  const firstName = user?.name?.split(' ')[0];
   return (
-    <SideRail>
-      <Digest />
-      <ComingUp />
-      <Suggested />
-    </SideRail>
-  );
-}
-
-function Feed() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const sort = params.get('sort') === 'top' ? 'top' : 'latest';
-  const category = (params.get('category') as PostCategory | null) ?? undefined;
-  const visibility =
-    params.get('visibility') === 'WORKSPACE' ? 'WORKSPACE' : undefined;
-  const q = params.get('q') ?? undefined;
-  const query: PostFeedRequest = { sort, category, visibility, q };
-  const { posts, error, isLoading } = usePosts(query);
-
-  const setParam = (key: string, value: string | undefined) => {
-    const next = new URLSearchParams(window.location.search);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    router.replace(`/home${next.size ? `?${next}` : ''}`, { scroll: false });
-  };
-
-  const chip = (active: boolean) =>
-    cn(
-      'shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
-      active
-        ? 'bg-foreground text-background'
-        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-    );
-
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <div className="mx-auto w-full max-w-2xl space-y-3">
-        <header className="flex items-center gap-3">
-          <h1 className="mr-auto text-2xl">Feed</h1>
-          <div
-            role="tablist"
-            aria-label="Whose posts"
-            className="flex rounded-full border border-border p-0.5"
-          >
-            {SCOPES.map((s) => (
-              <button
-                key={s.label}
-                role="tab"
-                aria-selected={visibility === s.value}
-                onClick={() => setParam('visibility', s.value)}
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                  visibility === s.value
-                    ? 'bg-foreground text-background'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <label htmlFor="feed-sort" className="sr-only">
-            Sort posts
-          </label>
-          <select
-            id="feed-sort"
-            value={sort}
-            onChange={(e) =>
-              setParam('sort', e.target.value === 'top' ? 'top' : undefined)
-            }
-            className="h-7 shrink-0 rounded-full border border-border bg-card px-2.5 text-xs font-medium"
-          >
-            <option value="latest">Latest</option>
-            <option value="top">Top</option>
-          </select>
-        </header>
-
-        <PostComposer />
-
-        <div
-          className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1"
-          aria-label="Filter by type"
-        >
-          <button
-            onClick={() => setParam('category', undefined)}
-            aria-pressed={!category}
-            className={chip(!category)}
-          >
-            All
-          </button>
-          {postCategorySchema.options.map((c) => (
-            <button
-              key={c}
-              onClick={() =>
-                setParam('category', category === c ? undefined : c)
-              }
-              aria-pressed={category === c}
-              className={chip(category === c)}
-            >
-              {categoryLabel[c]}
-            </button>
-          ))}
+    <div className="space-y-6">
+      <h1 className="text-2xl">
+        {firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
+      </h1>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="space-y-8">
+          <ContinueReading />
+          <MyClubs />
+          <ClubsToJoin />
         </div>
-
-        {q && (
-          <p className="text-sm text-muted-foreground">
-            Posts matching{' '}
-            <span className="font-semibold text-foreground">“{q}”</span>{' '}
-            <button
-              onClick={() => setParam('q', undefined)}
-              className="font-medium text-cedar-700 hover:underline"
-            >
-              Clear
-            </button>
-          </p>
-        )}
-
-        {error ? (
-          <ErrorPanel error={error} />
-        ) : isLoading && !posts ? (
-          <div className="space-y-3">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-36 rounded-2xl" />
-            ))}
-          </div>
-        ) : !posts?.length ? (
-          <StatePanel
-            kind="no-results"
-            title="No posts match these filters"
-            action={
-              <button
-                onClick={() => router.replace('/home')}
-                className="rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background"
-              >
-                Show all posts
-              </button>
-            }
-          >
-            Try another type, or switch to Everyone.
-          </StatePanel>
-        ) : (
-          <div className="space-y-3">
-            {posts.map((p) => (
-              <PostCard key={p.id} post={p} />
-            ))}
-          </div>
-        )}
+        {/* Below the main column on a phone, beside it on a wide screen */}
+        <aside className="space-y-3">
+          <ComingUp />
+          <RecentlyVerified />
+        </aside>
       </div>
-      <Rail />
     </div>
-  );
-}
-
-export default function FeedPage() {
-  return (
-    <Suspense>
-      <Feed />
-    </Suspense>
   );
 }

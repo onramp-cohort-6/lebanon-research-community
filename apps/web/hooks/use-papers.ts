@@ -2,7 +2,7 @@
 
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'sonner';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   LibraryKeywordSearchResponse,
   LibrarySearchRequest,
@@ -12,7 +12,7 @@ import type {
   WorkspacePaperListResponse,
   WorkspacePaperResponse,
 } from '@repo/contracts';
-import { ApiError, apiPost, fetcher } from '@/lib/api';
+import { ApiError, apiPost, apiPut, fetcher } from '@/lib/api';
 
 export function useWorkspacePapers(workspaceId: string | undefined) {
   const { data, error, isLoading, mutate } = useSWR<
@@ -115,6 +115,7 @@ export function useLibrarySearch(workspaceId: string) {
   return { results, isSearching, search, clear };
 }
 
+/** The papers the caller opened last, across their clubs (task-18). */
 export function useReadingList() {
   const { data, error, isLoading } = useSWR<
     WorkspacePaperListResponse,
@@ -128,6 +129,23 @@ export function usePaperText(workspaceId: string | undefined, paperId: string) {
     workspaceId ? `/workspaces/${workspaceId}/papers/${paperId}/text` : null,
   );
   return { reader: data, error, isLoading };
+}
+
+/**
+ * Records that the caller opened a paper, once its text has loaded, for
+ * "Continue reading" on the home page (task-18). `paperId` is undefined until
+ * then. A failure changes nothing on this page, so it is not shown.
+ */
+export function useRecordRead(
+  workspaceId: string | undefined,
+  paperId: string | undefined,
+) {
+  useEffect(() => {
+    if (!workspaceId || !paperId) return;
+    apiPut<void>(`/workspaces/${workspaceId}/papers/${paperId}/read`).catch(
+      (e: unknown) => console.error('The opened paper was not recorded', e),
+    );
+  }, [workspaceId, paperId]);
 }
 
 /** Re-queues a paper whose indexing failed. */

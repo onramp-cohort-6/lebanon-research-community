@@ -39,9 +39,10 @@ export class ClubsController {
 
   @Get()
   list(
+    @CurrentUser('id') me: string,
     @Query(new ZodValidationPipe(clubListRequestSchema)) query: ClubListQuery,
   ): Promise<ClubListResponse> {
-    return this.clubs.list(query);
+    return this.clubs.list(query, me);
   }
 
   @Post()
