@@ -1,0 +1,626 @@
+{
+  "arxivId": "2403.18350",
+  "version": 2,
+  "sourceUrl": "https://arxiv.org/abs/2403.18350v2",
+  "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "pdfSha256": "efb53a555d6b703cf98aa1bbe170baa7b0c7458d59de56e073350eb63e5d58c1",
+  "title": "Evaluation of Semantic Search and its Role in Retrieved-Augmented-Generation (RAG) for Arabic Language",
+  "authors": [
+    "Ali Mahboub",
+    "Muhy Eddin Za'ter",
+    "Bashar Al-Rfooh",
+    "Yazan Estaitia",
+    "Adnan Jaljuli",
+    "Asma Hakouz"
+  ],
+  "year": 2024,
+  "venue": "arXiv",
+  "abstract": "The latest advancements in machine learning and deep learning have brought forth the concept of semantic similarity, which has proven immensely beneficial in multiple applications and has largely replaced keyword search. However, evaluating semantic similarity and conducting searches for a specific query across various documents continue to be a complicated task. This complexity is due to the multifaceted nature of the task, the lack of standard benchmarks, whereas these challenges are further amplified for Arabic language. This paper endeavors to establish a straightforward yet potent benchmark for semantic search in Arabic. Moreover, to precisely evaluate the effectiveness of these metrics and the dataset, we conduct our assessment of semantic search within the framework of retrieval augmented generation (RAG).",
+  "sections": [
+    {
+      "number": "",
+      "heading": "",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s0p0",
+          "text": "EVALUATION OF SEMANTIC SEARCH AND ITS ROLE IN RETRIEVED-AUGMENTED-GENERATION (RAG) FOR ARABIC LANGUAGE Ali Mahboub, Muhy Eddin Za’ter, Bashar Al-Rfooh, Yazan Estaitia, Adnan Jaljuli, Asma Hakouz Maqsam Amman, Jordan {ali.mahbob, muhyeddin, bashar.alrfooh, yazan.estaitia, adnan.jaljuli, asma}@maqsam.com"
+        }
+      ]
+    },
+    {
+      "number": "",
+      "heading": "ABSTRACT",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s1p0",
+          "text": "The latest advancements in machine learning and deep learning have brought forth the concept of semantic similarity, which has proven immensely beneficial in multiple applications and has largely replaced keyword search. However, evaluating semantic similarity and conducting searches for a specific query across various documents continue to be a complicated task. This complexity is due to the multifaceted nature of the task, the lack of standard benchmarks, whereas these challenges are further amplified for Arabic language. This paper endeavors to establish a straightforward yet potent benchmark for semantic search in Arabic. Moreover, to precisely evaluate the effectiveness of these metrics and the dataset, we conduct our assessment of semantic search within the framework of retrieval augmented generation (RAG)."
+        },
+        {
+          "id": "s1p1",
+          "text": "Keywords Semantic Search · Retrieved Augmented Generation (RAG) · Arabic Natural Language Processing"
+        }
+      ]
+    },
+    {
+      "number": "1",
+      "heading": "Introduction",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s2p0",
+          "text": "The abundance of information has driven the development of semantic search technologies that surpass traditional keyword-based search engines by understanding the context and intent of user queries through natural language processing (NLP) and machine learning [1]. Unlike conventional search methods that focus on matching keywords, semantic search interprets the meaning and relationships between words, aiming to mimic human understanding. This advancement enhances user experience across various applications, including web search engines, knowledge discovery, and personalized content recommendation systems, and most recently Retriever-Augmented Generation (RAG) [2]."
+        },
+        {
+          "id": "s2p1",
+          "text": "RAG represents an innovative approach at the crossroads of information retrieval and natural language generation, leveraging the strengths of both fields to refine Artificial Intelligence (AI) based systems ability to comprehend and generate human-like text [3, 4]. By combining a sophisticated retrieval mechanism with a powerful generation model, RAG systems can produce detailed, contextually relevant responses that significantly improve standalone language models limitations in terms of precision and human-like generation. The integration of semantic search into RAG systems is crucial, particularly for processing complex queries or those requiring deep contextual understanding, making it a cornerstone for enhancing retrieval accuracy and the quality of generated content."
+        },
+        {
+          "id": "s2p2",
+          "text": "Similar to the majority of research endeavors and NLP tasks, the Arabic language semantic search and RAG lags behind other languages due to the challenges posed by the Arabic language, including its complex morphology the diversity of its dialects and the shortage of datasets [5, 6]. The above-mentioned challenges underscore the need for NLP techniques and studies tailored to Arabic in the context of semantic search and RAG systems. This paper aims to evaluate semantic search´s effectiveness in processing Arabic alongside its impact on the performance of RAG systems specifically designed for Arabic Question Answering use-case. By evaluating the effect of different text encoders on the performance of RAG systems, the study seeks to provide insights into optimizing NLP applications for Arabic-speaking users and advancing the development of linguistically inclusive AI systems."
+        },
+        {
+          "id": "s2p3",
+          "text": "arXiv:2403.18350v2 [cs.CL] 30 May 2024 The rest of the paper is presented as follows; section 2 presents a simple overview of the previous literature, followed by section 3 which describes the methodology and experiment designed to evaluate the semantic search in context of RAG, while section 4 presents the results and the discussion finally followed by the conclusion."
+        }
+      ]
+    },
+    {
+      "number": "2",
+      "heading": "Literature review",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s3p0",
+          "text": "The evolution of semantic search can be traced back to before the widespread adoption of machine learning, initially relying on keyword-based methods and statistical techniques like latent semantic indexing (LSI) in the late 1990s [7]."
+        },
+        {
+          "id": "s3p1",
+          "text": "These early methods aimed to understand document similarity beyond exact keyword matches, setting the stage for more sophisticated approaches."
+        },
+        {
+          "id": "s3p2",
+          "text": "In the 2000s, machine learning transformed semantic search with algorithms like support vector machines (SVMs)[8 ], moving beyond keyword matching to a deeper understanding of queries through the use of more advanced and sophisticated textual features. However, these techniques had their limitations regarding the contextual meaning it is capable of grasping, therefore more advanced technique that are capable of leveraging the increasing influx of data were required."
+        },
+        {
+          "id": "s3p3",
+          "text": "Therefore, deep learning was introduced to semantic search which marked a significant milestone, with techniques like Word2Vec [9] and GloVe [ 10 ] enhancing the understanding of word relationships through unsupervised learning of huge corpus. This era also saw the development of advanced neural networks based architecture, such as attention mechanism [11] and transformers (e.g., BERT, GPT)[ 12 ], revolutionizing the field by enabling a deeper grasp of query intent and contextual relevance, which played a pivotal role the advancements of deep learning."
+        },
+        {
+          "id": "s3p4",
+          "text": "Parallel to the advancements of text encoders using deep learning, the use of approximate nearest neighbors (ANN) techniques became crucial for semantic search [13]. ANN algorithms, emerging in the early 2010s, facilitated efficient similarity search in high-dimensional spaces, essential for managing the vast data processed by deep learning models, which allowed users to replace slow unscalable techniques such as cosine similarity. The integration of ANN with state-of-the-art language models has continuously improved of semantic search, enhancing its scalability and efficiency [14]."
+        },
+        {
+          "id": "s3p5",
+          "text": "Significant progress has been made in Arabic semantic search thanks to deep learning technologies, especially with the creation of Arabic-focused encoders employing various frameworks like Word2Vec and Transformer-based models [15 , 16 , 17]. Additionally, incorporating Arabic into universal encoders has also proved beneficial, utilizing patterns from other languages to improve understanding. This study highlights the effectiveness of using advanced deep learning methods to better grasp the semantic nuances of Arabic inquiries, leading to high precision in recognizing comparable questions in a customer support setting."
+        },
+        {
+          "id": "s3p6",
+          "text": "Conversely, RAG—Retrieved Augmented Generation—remains an emerging field within the burgeoning domain of generative artificial intelligence. The particular challenges associated with Arabic, such as its complex morphology and the relative paucity of resources, have hindered the attention and research it has received. Arabic RAG has not yet emerged as a focal point of scholarly inquiry to the degree that perhaps it warrants [18, 19]."
+        },
+        {
+          "id": "s3p7",
+          "text": "This study endeavors to assess the current landscape of semantic search capabilities within the Arabic language, addressing the notable lack of benchmarks and baseline data. Additionally, we seek to explore the impact of semantic search on the efficacy of retrieved augmented generation, positing that enhanced search mechanisms could significantly bolster the generation process."
+        }
+      ]
+    },
+    {
+      "number": "3",
+      "heading": "Evaluation Methodology",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s4p0",
+          "text": "In this section, we present the procedures employed for the evaluation of various semantic search modules. Our methodological framework is structured around three core components: dataset generation, evaluation metrics, and the configuration of semantic search modules."
+        }
+      ]
+    },
+    {
+      "number": "3.1",
+      "heading": "Dataset Generation",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s5p0",
+          "text": "The structure of the dataset required for the effective evaluation of semantic search ranking is pivotal. The dataset needs to encompass: • A collection of documents, which, in our study, consist of Arabic summaries of customer support calls for real-world companies."
+        },
+        {
+          "id": "s5p1",
+          "text": "• A set of user search queries, where each query is associated with all or a subset of the documents."
+        },
+        {
+          "id": "s5p2",
+          "text": "• A relevance score or label for each (query, document) pair, indicating the document´s relevance to the query."
+        },
+        {
+          "id": "s5p3",
+          "text": "This can be a binary label (relevant/irrelevant) or a score value with higher scores indicating higher relevance."
+        },
+        {
+          "id": "s5p4",
+          "text": "To circumvent the resource-intensive process of data collection and labeling, we leverage the capabilities of Large Language Models (LLMs), notably GPT-4, to generate search queries that: • Mimic realistic searches as might be conducted by customer support agents."
+        },
+        {
+          "id": "s5p5",
+          "text": "• Assign each query to a set of five summaries."
+        },
+        {
+          "id": "s5p6",
+          "text": "• Assign a relevance label/score to each (query, document) pair, with the scoring system of (irrelevant, somewhat relevant, very relevant) designated as (0, 1, 2) respectively."
+        },
+        {
+          "id": "s5p7",
+          "text": "A prompt was devised to meet these requirements and to generate an Arabic search query for every set of five summaries, ensuring that at least one summary is highly relevant."
+        },
+        {
+          "id": "s5p8",
+          "text": "The evaluation dataset comprises 2030 customer support call summaries and 406 search queries. A manual inspection of 10% of the dataset (205 summaries with 41 queries) revealed only 2 misclassifications between very relevant and irrelevant summaries, suggesting the dataset is in a highly accurate state. Further validation on another set of randomized samples confirmed the dataset´s robustness, qualifying it for semantic search evaluation."
+        }
+      ]
+    },
+    {
+      "number": "3.2",
+      "heading": "Evaluation Metrics",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s6p0",
+          "text": "Assessing the proficiency and effectiveness of various semantic search methodologies necessitates the use of specific evaluation metrics. Our attention centers on the pivotal metrics: Normalized Discounted Cumulative Gain (nDCG), Mean Reciprocal Rank (MRR), and Mean Average Precision (mAP). Each metric is integral to an in-depth evaluation of the ability of semantic search methods to accurately retrieve and rank documents. The formulas for calculating these metrics are delineated below:"
+        }
+      ]
+    },
+    {
+      "number": "3.2.1",
+      "heading": "Normalized Discounted Cumulative Gain (nDCG)",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s7p0",
+          "text": "This metric quantifies the ranking efficacy across search outputs, considering the varying degrees of relevance each document holds. It takes into account the weighted relevance of documents, giving precedence to those at the top of the list. A superior nDCG value signifies that documents of relevance are appropriately prioritized in the rankings, thus underscoring the significance of their order in the search results. The nDCG is calculated using the following equation: nDCG@k = DCG@k IDCG@k (1) where DCG@k (Discounted Cumulative Gain at rank k) is defined as: DCG@k = k X i=1 2reli − 1 log2(i + 1) (2) and IDCG@k is the ideal DCG at k, representing the optimal ranking which maps to the maximum possible DCG up to position k, ensuring a fair comparison by normalizing the score. reli represents the graded relevance of the result at position i."
+        }
+      ]
+    },
+    {
+      "number": "3.2.2",
+      "heading": "Mean Reciprocal Rank (MRR)",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s8p0",
+          "text": "MRR centers on the ranking of the first highly relevant document for a given search query, offering insights into the speed at which the ranking system is able to locate and display the most pertinent information. The calculation is as follows: M RR = 1 |Q| |Q| X i=1 ranki (3) Here, |Q| is the total number of queries, and ranki is the rank position of the first very relevant document for the ith query."
+        }
+      ]
+    },
+    {
+      "number": "3.2.3",
+      "heading": "Mean Average Precision (mAP)",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s9p0",
+          "text": "mAP serves as a comprehensive indicator of precision for all pertinent documents associated with each query, with an average taken across all queries. Higher mAP scores signify the system´s enhanced consistency in identifying and retrieving relevant documents across the entire ranking."
+        },
+        {
+          "id": "s9p1",
+          "text": "The equation for the Average Precision (AP) for a single query is: AP = Pn k=1(P (k) × relk # relevant_documents (4) where: - n is the number of retrieved documents. - P (k) is the precision at cutoff k in the list of retrieved documents. - relk is the relevancy score of the document at rank k whether it is very relevant, somewhat relevant or irrelevant."
+        },
+        {
+          "id": "s9p2",
+          "text": "To find the Mean Average Precision (MAP) we average the AP scores across all queries: M AP = PQ q=1 APq Q (5) where: - APq is the Average Precision for the qth query. - Q is the total number of queries."
+        },
+        {
+          "id": "s9p3",
+          "text": "Employing these metrics allows for the evaluation of different methods’ ranking effectiveness, taking into account essential aspects of accuracy and efficiency in document ranking that reflect their real-world use in semantic search scenarios."
+        }
+      ]
+    },
+    {
+      "number": "3.3",
+      "heading": "Semantic Search Approach",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s10p0",
+          "text": "As discussed in the Literature Review section, our evaluation framework is based on the idea of using encoders to convert documents and queries into embedding vectors that capture their content. We then determine the cosine similarity between the embedding vector of a query and those of the documents, ordering the documents based on these similarity scores."
+        }
+      ]
+    },
+    {
+      "number": "3.3.1",
+      "heading": "Assessment of Encoders",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s11p0",
+          "text": "The success of semantic search ranking relies significantly on the caliber of encoders used; higher-quality encoders produce more detailed embedding vectors, which in turn enable more accurate evaluations of similarity between search queries and documents. In our study, we chose encoders that show the best performance for Arabic by comparing their results against those obtained from random document rankings for each query (calculating average evaluation scores from 30 random rankings samples) and against the worst document rankings for each query (where documents are sorted by diminishing relevance to set a benchmark for the lowest achievable scores)."
+        },
+        {
+          "id": "s11p1",
+          "text": "Evaluated encoders: • Encoder #1: Paraphrase Mulitlingual MiniLM1: This is a multi-lingual embedding model that was taught on 50+ languages covering Arabic and outputs a 384 dimensional embedding vector of the given sentence. It is mainly implemented for clustering and semantic search."
+        },
+        {
+          "id": "s11p2",
+          "text": "• Encoder #2: Cmlm Multilingual 2: It is a universal sentence encoder, that is designed for mapping 109 languages to a common vector space. Leveraging LaBSE as its base model with embedding vector dimension of 768. Trained for multiple downstream tasks."
+        },
+        {
+          "id": "s11p3",
+          "text": "• Encoder #3: Paraphrase Mulitlingual Mpnet 3: This embedding model maps sentences & paragraphs to a 768 dimensional dense vector space, and it works on 50+ languages including Arabic. Trained for tasks like clustering and semantic similarity."
+        },
+        {
+          "id": "s11p4",
+          "text": "• Encoder #4: Multilingual Distil Bert 4: 1https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 2https://huggingface.co/sentence-transformers/use-cmlm-multilingual 3https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2 4https://huggingface.co/sentence-transformers/distiluse-base-multilingual-cased-v1 It is an embedding model that operates by mapping sentences to a dense vector space with a dimensionality of 512. It is effective across 15 languages, including Arabic. Can be used for tasks like clustering or semantic search."
+        },
+        {
+          "id": "s11p5",
+          "text": "• Encoder #5: Xlm Roberta 5: An embedding model that converts texts into a dense vector with 768 dimensions, it works well in Arabic and 12 other languages, it was trained on SNLI, MNLI, ANLI and XNLI corpora."
+        }
+      ]
+    },
+    {
+      "number": "3.4",
+      "heading": "RAG Evaluation Setup",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s12p0",
+          "text": "Retrieval-Augmented Generation for Arabic semantic search leverages both retrieval of relevant documents and generation of text to provide answers that are semantically aligned with the user´s query. The complete RAG pipeline is shown in figure 1."
+        },
+        {
+          "id": "s12p1",
+          "text": "Figure 1: Retrieved-Augmented-Generation with Semantic Search Pipeline"
+        }
+      ]
+    },
+    {
+      "number": "3.4.1",
+      "heading": "Dataset Creation",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s13p0",
+          "text": "In constructing a comprehensive dataset for Retrieval Augmented Generation (RAG), we curated an extensive collection of Frequently Asked Questions (FAQs)from four different domains. This compilation contains a total of 816 distinct questions accompanied by their verifiable answers. To build a test set and ensure its robustness, we employed the advanced capabilities of GPT-4, generating three nuanced variations for each original question. This approach yielded a synthesized dataset, optimally prepared for the subsequent testing of the Retrieval-Augmented Generation (RAG) framework."
+        }
+      ]
+    },
+    {
+      "number": "3.4.2",
+      "heading": "RAG Pipeline Implementation",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s14p0",
+          "text": "The RAG framework was precisely designed to undertake a multi-step process, aiming to test the semantic search capabilities within the Arabic language domain. This process is outlined as follows: 1. Semantic Encoding: Each generated query undergoes a semantic encoding process alongside all ground truth questions of the same domain. This step utilizes a semantic search encoder to identify and retrieve the three closest semantically relative to the input query."
+        },
+        {
+          "id": "s14p1",
+          "text": "2. Knowledge-Based Answer Generation: The answers corresponding to the semantically aligned questions, along with the generated query, are presented to a Large Language Model (LLM). For this purpose, GPT-3.5- turbo was selected to generate responses based on the knowledge extracted from the answers of the identified questions. This phase emphasizes the model´s ability to synthesize and repurpose existing knowledge to address previously unseen queries."
+        },
+        {
+          "id": "s14p2",
+          "text": "5https://huggingface.co/symanto/sn-xlm-roberta-base-snli-mnli-anli-xnli 3. Assessment Phase: To fact checking of the generated responses, a subsequent LLM, specifically GPT-4-turbo, evaluates each response. This step involves comparing the generated answer, the original query, and the ground truth answer, thereby assessing whether the generated response properly addresses the query with the same information as the ground truth answer."
+        },
+        {
+          "id": "s14p3",
+          "text": "4. Accuracy Calculation: The final stage in the RAG evaluation framework is the quantification of accuracy."
+        },
+        {
+          "id": "s14p4",
+          "text": "This metric is derived by calculating the proportion of queries for which the responses generated by the LLM were correct, based on the criteria established in the assessment phase."
+        },
+        {
+          "id": "s14p5",
+          "text": "This systematic evaluation presents potential applicability of semantic search methods and comparing their performance to the Arabic RAG pipeline."
+        }
+      ]
+    },
+    {
+      "number": "4",
+      "heading": "Results",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s15p0",
+          "text": "This section presents the results for the stand-alone evaluation of semantic search, followed by assessment of the RAG with the different encoders."
+        }
+      ]
+    },
+    {
+      "number": "4.1",
+      "heading": "Semantic Search Evaluation results",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s16p0",
+          "text": "Table 1: Semantic Search Evaluation Results Model NDCG@3 MRR@3 mAP @3 Emb. Size Encoder #1 0.853 0.888 0.863 384 Encoder #2 0.789 0.798 0.793 768 Encoder #3 0.879 0.911 0.888 768 Encoder #4 0.868 0.89 0.876 512 Encoder #5 0.837 0.848 0.854 768 Random Ranking 0.669 0.623 0.703 — Worst Ranking 0.32 0.138 0.401 — From results represented in Table 1, it is shown that Encoder #3 (paraphrase-multilingual-mpnet-base-v2) is performing best for Arabic semantic search, however it has the largest embedding size which allow it to carry more semantic information, yet require more computational & memory costs."
+        }
+      ]
+    },
+    {
+      "number": "4.2",
+      "heading": "Correlation between Semantic search accuracy and RAG",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s17p0",
+          "text": "Table 2: RAG Using GPT-3.5 Evaluation Encoder Top 3 Accuracy Top 1 Accuracy Encoder #1 59.31% 61.15% Encoder #2 62.01% 63.23% Encoder #3 63.11% 63.84% Encoder #4 62.5% 63.24% Encoder #5 57.84% N/A Random Ranking 6.62% N/A In Table 2, some findings were observed. Initially, a minor decline in accuracy from top-1 to top-3 was detected, attributed to GPT-3.5 merging of information from the three outcomes of semantic search and failing to identify the correct answer for a subset of questions."
+        },
+        {
+          "id": "s17p1",
+          "text": "Furthermore, while Encoder #1 demonstrated commendable performance in the Semantic Search Evaluation, its effectiveness diminished in the context of Retrieval Augmented Generation (RAG) evaluation. Contrarily, Encoder #2 exhibited an inverse pattern of performance. This discrepancy can be attributed to the nature of the semantic search evaluation, which closely resembles an Asymmetric Semantic Search scenario, where embeddings of extensive text summaries and brief queries, averaging four words, are compared. On the other hand, the RAG scenario aligns more with a Symmetric Semantic Search, where the queries and the reference questions are nearly equal in length, thereby examining distinct facets and constraints of the semantic search component. The size of the embedding vector also plays a crucial role, as larger vectors can encapsulate more information, potentially enhancing overall performance, particularly for Arabic. This language poses greater challenges in language modeling compared to English."
+        }
+      ]
+    },
+    {
+      "number": "5",
+      "heading": "Conclusion",
+      "isReferences": false,
+      "paragraphs": [
+        {
+          "id": "s18p0",
+          "text": "The analysis presented above clearly demonstrates the viability and significance of incorporating semantic search into the Retrieval Augmented Generation (RAG) system. This integration has notably enhanced the quality and precision of generated content. Furthermore, employing semantic search for the retrieval of documents relevant to a query offers several advantages, such as the use of shorter prompts in terms of tokens. This not only contributes to more precise outcomes but also results in cost-effective and quicker inference. However, further investigations are still required to conclude that superior encoders lead to superior RAG results."
+        }
+      ]
+    },
+    {
+      "number": "",
+      "heading": "References",
+      "isReferences": true,
+      "paragraphs": [
+        {
+          "id": "s19p0",
+          "text": "[1] Po-Sen Huang, Xiaodong He, Jianfeng Gao, Li Deng, Alex Acero, and Larry Heck. Learning deep structured semantic models for web search using clickthrough data. In Proceedings of the 22nd ACM international conference on Information & Knowledge Management, pages 2333–2338, 2013."
+        },
+        {
+          "id": "s19p1",
+          "text": "[2] Chetana Gavankar, Taniya Bhosale, Dhanashree Gunda, Anindita Chavan, and Shafa Hassan. A comparative study of semantic search systems. In 2020 International Conference on Computer Communication and Informatics (ICCCI), pages 1–7. IEEE, 2020."
+        },
+        {
+          "id": "s19p2",
+          "text": "[3] Yunfan Gao, Yun Xiong, Xinyu Gao, Kangxiang Jia, Jinliu Pan, Yuxi Bi, Yi Dai, Jiawei Sun, and Haofen Wang."
+        },
+        {
+          "id": "s19p3",
+          "text": "Retrieval-augmented generation for large language models: A survey. arXiv preprint arXiv:2312.10997, 2023."
+        },
+        {
+          "id": "s19p4",
+          "text": "[4] Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, et al. Retrieval-augmented generation for knowledgeintensive nlp tasks. Advances in Neural Information Processing Systems, 33:9459–9474, 2020."
+        },
+        {
+          "id": "s19p5",
+          "text": "[5] Khaled Shaalan, Sanjeera Siddiqui, Manar Alkhatib, and Azza Abdel Monem. Challenges in arabic natural language processing. In Computational linguistics, speech and image processing for arabic language, pages 59–83. World Scientific, 2019."
+        },
+        {
+          "id": "s19p6",
+          "text": "[6] Imane Guellil, Houda Saâdane, Faical Azouaou, Billel Gueni, and Damien Nouvel. Arabic natural language processing: An overview. Journal of King Saud University-Computer and Information Sciences, 33(5):497–507, 2021."
+        },
+        {
+          "id": "s19p7",
+          "text": "[7] Thomas Hofmann. Probabilistic latent semantic indexing. In Proceedings of the 22nd annual international ACM SIGIR conference on Research and development in information retrieval, pages 50–57, 1999."
+        },
+        {
+          "id": "s19p8",
+          "text": "[8] Chung-Hong Lee and Hsin-Chang Yang. A classifier-based text mining approach for evaluating semantic relatedness using support vector machines. In International Conference on Information Technology: Coding and Computing (ITCC’05)-Volume II, volume 1, pages 128–133. IEEE, 2005."
+        },
+        {
+          "id": "s19p9",
+          "text": "[9] Tomas Mikolov, Kai Chen, Greg Corrado, and Jeffrey Dean. Efficient estimation of word representations in vector space. arXiv preprint arXiv:1301.3781, 2013."
+        },
+        {
+          "id": "s19p10",
+          "text": "[10] Jeffrey Pennington, Richard Socher, and Christopher D Manning. Glove: Global vectors for word representation."
+        },
+        {
+          "id": "s19p11",
+          "text": "In Proceedings of the 2014 conference on empirical methods in natural language processing (EMNLP), pages 1532–1543, 2014."
+        },
+        {
+          "id": "s19p12",
+          "text": "[11] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. Advances in neural information processing systems, 30, 2017."
+        },
+        {
+          "id": "s19p13",
+          "text": "[12] Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. Bert: Pre-training of deep bidirectional transformers for language understanding. arXiv preprint arXiv:1810.04805, 2018."
+        },
+        {
+          "id": "s19p14",
+          "text": "[13] Wen Li, Ying Zhang, Yifang Sun, Wei Wang, Mingjie Li, Wenjie Zhang, and Xuemin Lin. Approximate nearest neighbor search on high dimensional data—experiments, analyses, and improvement. IEEE Transactions on Knowledge and Data Engineering, 32(8):1475–1488, 2019."
+        },
+        {
+          "id": "s19p15",
+          "text": "[14] Matthijs Douze, Alexandr Guzhva, Chengqi Deng, Jeff Johnson, Gergely Szilvasy, Pierre-Emmanuel Mazaré, Maria Lomeli, Lucas Hosseini, and Hervé Jégou. The faiss library. arXiv preprint arXiv:2401.08281, 2024."
+        },
+        {
+          "id": "s19p16",
+          "text": "[15] Mahmoud Al-Ayyoub, Aya Nuseir, Kholoud Alsmearat, Yaser Jararweh, and Brij Gupta. Deep learning for arabic nlp: A survey. Journal of computational science, 26:522–531, 2018."
+        },
+        {
+          "id": "s19p17",
+          "text": "[16] Ons Meddeb, Mohsen Maraoui, and Mounir Zrigui. Deep learning based semantic approach for arabic textual documents recommendation. In 2021 International Conference on INnovations in Intelligent SysTems and Applications (INISTA), pages 1–6. IEEE, 2021."
+        },
+        {
+          "id": "s19p18",
+          "text": "[17] Aya M Al-Zoghby and Khaled Shaalan. Semantic search for arabic. In The Twenty-Eighth International Flairs Conference, 2015."
+        },
+        {
+          "id": "s19p19",
+          "text": "[18] Hazem Abdelazim, Mohamed Tharwat, and Ammar Mohamed. Semantic embeddings for arabic retrieval augmented generation (arag)."
+        },
+        {
+          "id": "s19p20",
+          "text": "[19] Ori Ram, Yoav Levine, Itay Dalmedigos, Dor Muhlgay, Amnon Shashua, Kevin Leyton-Brown, and Yoav Shoham."
+        },
+        {
+          "id": "s19p21",
+          "text": "In-context retrieval-augmented language models. Transactions of the Association for Computational Linguistics, 11:1316–1331, 2023."
+        }
+      ]
+    }
+  ],
+  "chunks": [
+    {
+      "position": 0,
+      "sectionHeading": null,
+      "firstParagraphId": "s0p0",
+      "lastParagraphId": "s0p0",
+      "text": "EVALUATION OF SEMANTIC SEARCH AND ITS ROLE IN RETRIEVED-AUGMENTED-GENERATION (RAG) FOR ARABIC LANGUAGE Ali Mahboub, Muhy Eddin Za’ter, Bashar Al-Rfooh, Yazan Estaitia, Adnan Jaljuli, Asma Hakouz Maqsam Amman, Jordan {ali.mahbob, muhyeddin, bashar.alrfooh, yazan.estaitia, adnan.jaljuli, asma}@maqsam.com",
+      "tokenCount": 76
+    },
+    {
+      "position": 1,
+      "sectionHeading": "ABSTRACT",
+      "firstParagraphId": "s1p0",
+      "lastParagraphId": "s1p1",
+      "text": "The latest advancements in machine learning and deep learning have brought forth the concept of semantic similarity, which has proven immensely beneficial in multiple applications and has largely replaced keyword search. However, evaluating semantic similarity and conducting searches for a specific query across various documents continue to be a complicated task. This complexity is due to the multifaceted nature of the task, the lack of standard benchmarks, whereas these challenges are further amplified for Arabic language. This paper endeavors to establish a straightforward yet potent benchmark for semantic search in Arabic. Moreover, to precisely evaluate the effectiveness of these metrics and the dataset, we conduct our assessment of semantic search within the framework of retrieval augmented generation (RAG). Keywords Semantic Search · Retrieved Augmented Generation (RAG) · Arabic Natural Language Processing",
+      "tokenCount": 232
+    },
+    {
+      "position": 2,
+      "sectionHeading": "Introduction",
+      "firstParagraphId": "s2p0",
+      "lastParagraphId": "s2p3",
+      "text": "The abundance of information has driven the development of semantic search technologies that surpass traditional keyword-based search engines by understanding the context and intent of user queries through natural language processing (NLP) and machine learning [1]. Unlike conventional search methods that focus on matching keywords, semantic search interprets the meaning and relationships between words, aiming to mimic human understanding. This advancement enhances user experience across various applications, including web search engines, knowledge discovery, and personalized content recommendation systems, and most recently Retriever-Augmented Generation (RAG) [2]. RAG represents an innovative approach at the crossroads of information retrieval and natural language generation, leveraging the strengths of both fields to refine Artificial Intelligence (AI) based systems ability to comprehend and generate human-like text [3, 4]. By combining a sophisticated retrieval mechanism with a powerful generation model, RAG systems can produce detailed, contextually relevant responses that significantly improve standalone language models limitations in terms of precision and human-like generation. The integration of semantic search into RAG systems is crucial, particularly for processing complex queries or those requiring deep contextual understanding, making it a cornerstone for enhancing retrieval accuracy and the quality of generated content. Similar to the majority of research endeavors and NLP tasks, the Arabic language semantic search and RAG lags behind other languages due to the challenges posed by the Arabic language, including its complex morphology the diversity of its dialects and the shortage of datasets [5, 6]. The above-mentioned challenges underscore the need for NLP techniques and studies tailored to Arabic in the context of semantic search and RAG systems. This paper aims to evaluate semantic search´s effectiveness in processing Arabic alongside its impact on the performance of RAG systems specifically designed for Arabic Question Answering use-case. By evaluating the effect of different text encoders on the performance of RAG systems, the study seeks to provide insights into optimizing NLP applications for Arabic-speaking users and advancing the development of linguistically inclusive AI systems. arXiv:2403.18350v2 [cs.CL] 30 May 2024 The rest of the paper is presented as follows; section 2 presents a simple overview of the previous literature, followed by section 3 which describes the methodology and experiment designed to evaluate the semantic search in context of RAG, while section 4 presents the results and the discussion finally followed by the conclusion.",
+      "tokenCount": 679
+    },
+    {
+      "position": 3,
+      "sectionHeading": "Literature review",
+      "firstParagraphId": "s3p0",
+      "lastParagraphId": "s3p6",
+      "text": "The evolution of semantic search can be traced back to before the widespread adoption of machine learning, initially relying on keyword-based methods and statistical techniques like latent semantic indexing (LSI) in the late 1990s [7]. These early methods aimed to understand document similarity beyond exact keyword matches, setting the stage for more sophisticated approaches. In the 2000s, machine learning transformed semantic search with algorithms like support vector machines (SVMs)[8 ], moving beyond keyword matching to a deeper understanding of queries through the use of more advanced and sophisticated textual features. However, these techniques had their limitations regarding the contextual meaning it is capable of grasping, therefore more advanced technique that are capable of leveraging the increasing influx of data were required. Therefore, deep learning was introduced to semantic search which marked a significant milestone, with techniques like Word2Vec [9] and GloVe [ 10 ] enhancing the understanding of word relationships through unsupervised learning of huge corpus. This era also saw the development of advanced neural networks based architecture, such as attention mechanism [11] and transformers (e.g., BERT, GPT)[ 12 ], revolutionizing the field by enabling a deeper grasp of query intent and contextual relevance, which played a pivotal role the advancements of deep learning. Parallel to the advancements of text encoders using deep learning, the use of approximate nearest neighbors (ANN) techniques became crucial for semantic search [13]. ANN algorithms, emerging in the early 2010s, facilitated efficient similarity search in high-dimensional spaces, essential for managing the vast data processed by deep learning models, which allowed users to replace slow unscalable techniques such as cosine similarity. The integration of ANN with state-of-the-art language models has continuously improved of semantic search, enhancing its scalability and efficiency [14]. Significant progress has been made in Arabic semantic search thanks to deep learning technologies, especially with the creation of Arabic-focused encoders employing various frameworks like Word2Vec and Transformer-based models [15 , 16 , 17]. Additionally, incorporating Arabic into universal encoders has also proved beneficial, utilizing patterns from other languages to improve understanding. This study highlights the effectiveness of using advanced deep learning methods to better grasp the semantic nuances of Arabic inquiries, leading to high precision in recognizing comparable questions in a customer support setting. Conversely, RAG—Retrieved Augmented Generation—remains an emerging field within the burgeoning domain of generative artificial intelligence. The particular challenges associated with Arabic, such as its complex morphology and the relative paucity of resources, have hindered the attention and research it has received. Arabic RAG has not yet emerged as a focal point of scholarly inquiry to the degree that perhaps it warrants [18, 19].",
+      "tokenCount": 766
+    },
+    {
+      "position": 4,
+      "sectionHeading": "Literature review",
+      "firstParagraphId": "s3p6",
+      "lastParagraphId": "s3p7",
+      "text": "The particular challenges associated with Arabic, such as its complex morphology and the relative paucity of resources, have hindered the attention and research it has received. Arabic RAG has not yet emerged as a focal point of scholarly inquiry to the degree that perhaps it warrants [18, 19]. This study endeavors to assess the current landscape of semantic search capabilities within the Arabic language, addressing the notable lack of benchmarks and baseline data. Additionally, we seek to explore the impact of semantic search on the efficacy of retrieved augmented generation, positing that enhanced search mechanisms could significantly bolster the generation process.",
+      "tokenCount": 169
+    },
+    {
+      "position": 5,
+      "sectionHeading": "Evaluation Methodology",
+      "firstParagraphId": "s4p0",
+      "lastParagraphId": "s4p0",
+      "text": "In this section, we present the procedures employed for the evaluation of various semantic search modules. Our methodological framework is structured around three core components: dataset generation, evaluation metrics, and the configuration of semantic search modules.",
+      "tokenCount": 68
+    },
+    {
+      "position": 6,
+      "sectionHeading": "Dataset Generation",
+      "firstParagraphId": "s5p0",
+      "lastParagraphId": "s5p8",
+      "text": "The structure of the dataset required for the effective evaluation of semantic search ranking is pivotal. The dataset needs to encompass: • A collection of documents, which, in our study, consist of Arabic summaries of customer support calls for real-world companies. • A set of user search queries, where each query is associated with all or a subset of the documents. • A relevance score or label for each (query, document) pair, indicating the document´s relevance to the query. This can be a binary label (relevant/irrelevant) or a score value with higher scores indicating higher relevance. To circumvent the resource-intensive process of data collection and labeling, we leverage the capabilities of Large Language Models (LLMs), notably GPT-4, to generate search queries that: • Mimic realistic searches as might be conducted by customer support agents. • Assign each query to a set of five summaries. • Assign a relevance label/score to each (query, document) pair, with the scoring system of (irrelevant, somewhat relevant, very relevant) designated as (0, 1, 2) respectively. A prompt was devised to meet these requirements and to generate an Arabic search query for every set of five summaries, ensuring that at least one summary is highly relevant. The evaluation dataset comprises 2030 customer support call summaries and 406 search queries. A manual inspection of 10% of the dataset (205 summaries with 41 queries) revealed only 2 misclassifications between very relevant and irrelevant summaries, suggesting the dataset is in a highly accurate state. Further validation on another set of randomized samples confirmed the dataset´s robustness, qualifying it for semantic search evaluation.",
+      "tokenCount": 426
+    },
+    {
+      "position": 7,
+      "sectionHeading": "Evaluation Metrics",
+      "firstParagraphId": "s6p0",
+      "lastParagraphId": "s6p0",
+      "text": "Assessing the proficiency and effectiveness of various semantic search methodologies necessitates the use of specific evaluation metrics. Our attention centers on the pivotal metrics: Normalized Discounted Cumulative Gain (nDCG), Mean Reciprocal Rank (MRR), and Mean Average Precision (mAP). Each metric is integral to an in-depth evaluation of the ability of semantic search methods to accurately retrieve and rank documents. The formulas for calculating these metrics are delineated below:",
+      "tokenCount": 123
+    },
+    {
+      "position": 8,
+      "sectionHeading": "Normalized Discounted Cumulative Gain (nDCG)",
+      "firstParagraphId": "s7p0",
+      "lastParagraphId": "s7p0",
+      "text": "This metric quantifies the ranking efficacy across search outputs, considering the varying degrees of relevance each document holds. It takes into account the weighted relevance of documents, giving precedence to those at the top of the list. A superior nDCG value signifies that documents of relevance are appropriately prioritized in the rankings, thus underscoring the significance of their order in the search results. The nDCG is calculated using the following equation: nDCG@k = DCG@k IDCG@k (1) where DCG@k (Discounted Cumulative Gain at rank k) is defined as: DCG@k = k X i=1 2reli − 1 log2(i + 1) (2) and IDCG@k is the ideal DCG at k, representing the optimal ranking which maps to the maximum possible DCG up to position k, ensuring a fair comparison by normalizing the score. reli represents the graded relevance of the result at position i.",
+      "tokenCount": 213
+    },
+    {
+      "position": 9,
+      "sectionHeading": "Mean Reciprocal Rank (MRR)",
+      "firstParagraphId": "s8p0",
+      "lastParagraphId": "s8p0",
+      "text": "MRR centers on the ranking of the first highly relevant document for a given search query, offering insights into the speed at which the ranking system is able to locate and display the most pertinent information. The calculation is as follows: M RR = 1 |Q| |Q| X i=1 ranki (3) Here, |Q| is the total number of queries, and ranki is the rank position of the first very relevant document for the ith query.",
+      "tokenCount": 102
+    },
+    {
+      "position": 10,
+      "sectionHeading": "Mean Average Precision (mAP)",
+      "firstParagraphId": "s9p0",
+      "lastParagraphId": "s9p3",
+      "text": "mAP serves as a comprehensive indicator of precision for all pertinent documents associated with each query, with an average taken across all queries. Higher mAP scores signify the system´s enhanced consistency in identifying and retrieving relevant documents across the entire ranking. The equation for the Average Precision (AP) for a single query is: AP = Pn k=1(P (k) × relk # relevant_documents (4) where: - n is the number of retrieved documents. - P (k) is the precision at cutoff k in the list of retrieved documents. - relk is the relevancy score of the document at rank k whether it is very relevant, somewhat relevant or irrelevant. To find the Mean Average Precision (MAP) we average the AP scores across all queries: M AP = PQ q=1 APq Q (5) where: - APq is the Average Precision for the qth query. - Q is the total number of queries. Employing these metrics allows for the evaluation of different methods’ ranking effectiveness, taking into account essential aspects of accuracy and efficiency in document ranking that reflect their real-world use in semantic search scenarios.",
+      "tokenCount": 273
+    },
+    {
+      "position": 11,
+      "sectionHeading": "Semantic Search Approach",
+      "firstParagraphId": "s10p0",
+      "lastParagraphId": "s10p0",
+      "text": "As discussed in the Literature Review section, our evaluation framework is based on the idea of using encoders to convert documents and queries into embedding vectors that capture their content. We then determine the cosine similarity between the embedding vector of a query and those of the documents, ordering the documents based on these similarity scores.",
+      "tokenCount": 90
+    },
+    {
+      "position": 12,
+      "sectionHeading": "Assessment of Encoders",
+      "firstParagraphId": "s11p0",
+      "lastParagraphId": "s11p5",
+      "text": "The success of semantic search ranking relies significantly on the caliber of encoders used; higher-quality encoders produce more detailed embedding vectors, which in turn enable more accurate evaluations of similarity between search queries and documents. In our study, we chose encoders that show the best performance for Arabic by comparing their results against those obtained from random document rankings for each query (calculating average evaluation scores from 30 random rankings samples) and against the worst document rankings for each query (where documents are sorted by diminishing relevance to set a benchmark for the lowest achievable scores). Evaluated encoders: • Encoder #1: Paraphrase Mulitlingual MiniLM1: This is a multi-lingual embedding model that was taught on 50+ languages covering Arabic and outputs a 384 dimensional embedding vector of the given sentence. It is mainly implemented for clustering and semantic search. • Encoder #2: Cmlm Multilingual 2: It is a universal sentence encoder, that is designed for mapping 109 languages to a common vector space. Leveraging LaBSE as its base model with embedding vector dimension of 768. Trained for multiple downstream tasks. • Encoder #3: Paraphrase Mulitlingual Mpnet 3: This embedding model maps sentences & paragraphs to a 768 dimensional dense vector space, and it works on 50+ languages including Arabic. Trained for tasks like clustering and semantic similarity. • Encoder #4: Multilingual Distil Bert 4: 1https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 2https://huggingface.co/sentence-transformers/use-cmlm-multilingual 3https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2 4https://huggingface.co/sentence-transformers/distiluse-base-multilingual-cased-v1 It is an embedding model that operates by mapping sentences to a dense vector space with a dimensionality of 512. It is effective across 15 languages, including Arabic. Can be used for tasks like clustering or semantic search. • Encoder #5: Xlm Roberta 5: An embedding model that converts texts into a dense vector with 768 dimensions, it works well in Arabic and 12 other languages, it was trained on SNLI, MNLI, ANLI and XNLI corpora.",
+      "tokenCount": 561
+    },
+    {
+      "position": 13,
+      "sectionHeading": "RAG Evaluation Setup",
+      "firstParagraphId": "s12p0",
+      "lastParagraphId": "s12p1",
+      "text": "Retrieval-Augmented Generation for Arabic semantic search leverages both retrieval of relevant documents and generation of text to provide answers that are semantically aligned with the user´s query. The complete RAG pipeline is shown in figure 1. Figure 1: Retrieved-Augmented-Generation with Semantic Search Pipeline",
+      "tokenCount": 80
+    },
+    {
+      "position": 14,
+      "sectionHeading": "Dataset Creation",
+      "firstParagraphId": "s13p0",
+      "lastParagraphId": "s13p0",
+      "text": "In constructing a comprehensive dataset for Retrieval Augmented Generation (RAG), we curated an extensive collection of Frequently Asked Questions (FAQs)from four different domains. This compilation contains a total of 816 distinct questions accompanied by their verifiable answers. To build a test set and ensure its robustness, we employed the advanced capabilities of GPT-4, generating three nuanced variations for each original question. This approach yielded a synthesized dataset, optimally prepared for the subsequent testing of the Retrieval-Augmented Generation (RAG) framework.",
+      "tokenCount": 147
+    },
+    {
+      "position": 15,
+      "sectionHeading": "RAG Pipeline Implementation",
+      "firstParagraphId": "s14p0",
+      "lastParagraphId": "s14p5",
+      "text": "The RAG framework was precisely designed to undertake a multi-step process, aiming to test the semantic search capabilities within the Arabic language domain. This process is outlined as follows: 1. Semantic Encoding: Each generated query undergoes a semantic encoding process alongside all ground truth questions of the same domain. This step utilizes a semantic search encoder to identify and retrieve the three closest semantically relative to the input query. 2. Knowledge-Based Answer Generation: The answers corresponding to the semantically aligned questions, along with the generated query, are presented to a Large Language Model (LLM). For this purpose, GPT-3.5- turbo was selected to generate responses based on the knowledge extracted from the answers of the identified questions. This phase emphasizes the model´s ability to synthesize and repurpose existing knowledge to address previously unseen queries. 5https://huggingface.co/symanto/sn-xlm-roberta-base-snli-mnli-anli-xnli 3. Assessment Phase: To fact checking of the generated responses, a subsequent LLM, specifically GPT-4-turbo, evaluates each response. This step involves comparing the generated answer, the original query, and the ground truth answer, thereby assessing whether the generated response properly addresses the query with the same information as the ground truth answer. 4. Accuracy Calculation: The final stage in the RAG evaluation framework is the quantification of accuracy. This metric is derived by calculating the proportion of queries for which the responses generated by the LLM were correct, based on the criteria established in the assessment phase. This systematic evaluation presents potential applicability of semantic search methods and comparing their performance to the Arabic RAG pipeline.",
+      "tokenCount": 449
+    },
+    {
+      "position": 16,
+      "sectionHeading": "Results",
+      "firstParagraphId": "s15p0",
+      "lastParagraphId": "s15p0",
+      "text": "This section presents the results for the stand-alone evaluation of semantic search, followed by assessment of the RAG with the different encoders.",
+      "tokenCount": 37
+    },
+    {
+      "position": 17,
+      "sectionHeading": "Semantic Search Evaluation results",
+      "firstParagraphId": "s16p0",
+      "lastParagraphId": "s16p0",
+      "text": "Table 1: Semantic Search Evaluation Results Model NDCG@3 MRR@3 mAP @3 Emb. Size Encoder #1 0.853 0.888 0.863 384 Encoder #2 0.789 0.798 0.793 768 Encoder #3 0.879 0.911 0.888 768 Encoder #4 0.868 0.89 0.876 512 Encoder #5 0.837 0.848 0.854 768 Random Ranking 0.669 0.623 0.703 — Worst Ranking 0.32 0.138 0.401 — From results represented in Table 1, it is shown that Encoder #3 (paraphrase-multilingual-mpnet-base-v2) is performing best for Arabic semantic search, however it has the largest embedding size which allow it to carry more semantic information, yet require more computational & memory costs.",
+      "tokenCount": 151
+    },
+    {
+      "position": 18,
+      "sectionHeading": "Correlation between Semantic search accuracy and RAG",
+      "firstParagraphId": "s17p0",
+      "lastParagraphId": "s17p1",
+      "text": "Table 2: RAG Using GPT-3.5 Evaluation Encoder Top 3 Accuracy Top 1 Accuracy Encoder #1 59.31% 61.15% Encoder #2 62.01% 63.23% Encoder #3 63.11% 63.84% Encoder #4 62.5% 63.24% Encoder #5 57.84% N/A Random Ranking 6.62% N/A In Table 2, some findings were observed. Initially, a minor decline in accuracy from top-1 to top-3 was detected, attributed to GPT-3.5 merging of information from the three outcomes of semantic search and failing to identify the correct answer for a subset of questions. Furthermore, while Encoder #1 demonstrated commendable performance in the Semantic Search Evaluation, its effectiveness diminished in the context of Retrieval Augmented Generation (RAG) evaluation. Contrarily, Encoder #2 exhibited an inverse pattern of performance. This discrepancy can be attributed to the nature of the semantic search evaluation, which closely resembles an Asymmetric Semantic Search scenario, where embeddings of extensive text summaries and brief queries, averaging four words, are compared. On the other hand, the RAG scenario aligns more with a Symmetric Semantic Search, where the queries and the reference questions are nearly equal in length, thereby examining distinct facets and constraints of the semantic search component. The size of the embedding vector also plays a crucial role, as larger vectors can encapsulate more information, potentially enhancing overall performance, particularly for Arabic. This language poses greater challenges in language modeling compared to English.",
+      "tokenCount": 377
+    },
+    {
+      "position": 19,
+      "sectionHeading": "Conclusion",
+      "firstParagraphId": "s18p0",
+      "lastParagraphId": "s18p0",
+      "text": "The analysis presented above clearly demonstrates the viability and significance of incorporating semantic search into the Retrieval Augmented Generation (RAG) system. This integration has notably enhanced the quality and precision of generated content. Furthermore, employing semantic search for the retrieval of documents relevant to a query offers several advantages, such as the use of shorter prompts in terms of tokens. This not only contributes to more precise outcomes but also results in cost-effective and quicker inference. However, further investigations are still required to conclude that superior encoders lead to superior RAG results.",
+      "tokenCount": 163
+    }
+  ]
+}

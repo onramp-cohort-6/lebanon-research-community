@@ -79,6 +79,8 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 | `elie.saad@aub.example`       | Researcher, no admin rights                                  |
 | `omar.itani@example.com`      | Researcher abroad (Montreal), affiliated with USJ            |
 
+The seed also fills the community for a demo: two clubs and a lab with members and ratings, verified achievements, connections (one waiting for Karim to accept) and four open-licence papers already indexed. What the papers can do without a Gemini key, and their licences: [papers/README.md](packages/database/prisma/seeders/papers/README.md).
+
 ## Everyday commands
 
 | Command                         | What it does                                                                                    |
@@ -158,6 +160,7 @@ npm run db:migrate -- --name add_projects
 | `npm run db:app-role`    | Give the `cedar_app` role the API connects as its password (re-runnable) |
 | `npm run db:seed`        | Insert the sample data (safe to re-run)                                  |
 | `npm run db:demo -- add` | Add demo people with connections; `-- remove` deletes them only          |
+| `npm run demo:papers`    | Rebuild the demo papers: `-- extract` (text) or `-- embed` (vectors)     |
 | `npm run db:reset`       | Delete **all** local data, re-apply migrations and seed                  |
 | `npm run db:generate`    | Regenerate the Prisma client                                             |
 

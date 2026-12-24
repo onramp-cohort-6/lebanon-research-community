@@ -64,6 +64,8 @@ erDiagram
   WorkspacePaper ||--o{ PaperChunk : "split into"
   WorkspacePaper ||--o{ PaperRating : "rated"
   WorkspacePaper ||--o{ PaperNote : "annotated"
+  User ||--o{ PaperNote : "writes"
+  PaperNote |o--o{ PaperNote : "replies (one level)"
   User |o--o{ Post : "writes"
   Organization |o--o{ Post : "writes"
   OrganizationUnit |o--o{ Post : "writes as unit"
@@ -321,8 +323,14 @@ erDiagram
     uuid id PK
     uuid workspaceId FK
     uuid workspacePaperId FK
-    uuid userId FK
-    text body
+    uuid userId FK "the author"
+    uuid parentId FK "null: top level; replies one level deep"
+    text visibility "PRIVATE, WORKSPACE"
+    text body "empty once deleted"
+    text paragraphId "nullable: the passage, s2p3"
+    timestamptz pinnedAt "one per workspacePaperId"
+    timestamptz editedAt
+    timestamptz deletedAt
   }
   Post {
     uuid id PK
