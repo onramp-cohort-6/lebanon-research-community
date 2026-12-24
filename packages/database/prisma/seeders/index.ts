@@ -3,6 +3,12 @@ import { seedInstitutions } from './seedInstitutions';
 import { seedPeople, PEOPLE } from './seedPeople';
 import { seedWorkspaces } from './seedWorkspaces';
 import { seedClubSessions } from './seedClubSessions';
+import {
+  seedAchievements,
+  seedConnections,
+  seedRatings,
+} from './seedCommunity';
+import { seedPapers } from './seedPapers';
 
 async function main() {
   // The platform admin approves the seeded institutions, so create it first
@@ -25,6 +31,10 @@ async function main() {
   await seedPeople(prisma, institutions);
   await seedWorkspaces(prisma, institutions);
   await seedClubSessions(prisma);
+  await seedAchievements(prisma, institutions);
+  await seedConnections(prisma);
+  await seedRatings(prisma);
+  await seedPapers(prisma);
 }
 
 main()

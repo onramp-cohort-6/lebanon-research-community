@@ -32,3 +32,6 @@ Dockerfile  text eol=lf
 *.ttf       binary
 *.otf       binary
 *.pdf       binary
+
+# Demo papers written by `npm run demo:papers`: collapsed in diffs
+packages/database/prisma/seeders/papers/*.json linguist-generated=true
