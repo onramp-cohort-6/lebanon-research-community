@@ -14,6 +14,7 @@ import {
   statusFor,
   type PairRow,
 } from '../connections/connection-rules';
+import { SUBTOPIC_ORDER, subtopicIds } from '../topics/subtopic-slugs';
 import {
   DIRECTORY_PAGE_SIZE,
   afterCursor,
@@ -33,6 +34,10 @@ const summarySelect = {
     select: { organization: institution },
     take: 1,
   },
+  interests: {
+    select: { subtopic: { select: { name: true } } },
+    orderBy: SUBTOPIC_ORDER,
+  },
 } satisfies Prisma.UserSelect;
 
 // Only people who finished the /welcome form are researchers others can see
@@ -41,8 +46,8 @@ const visible = { onboardedAt: { not: null } } satisfies Prisma.UserWhereInput;
 /**
  * Public reads about researchers (PROJECT_CONTEXT.md 4.1): the directory
  * (task-10), the summary card used in lists, and the profile. A profile's
- * clubs come with task-6, research interests with task-25. Researchers belong
- * to no workspace, so nothing here is tenant-scoped.
+ * clubs come with task-6 and research interests with task-25. Researchers
+ * belong to no workspace, so nothing here is tenant-scoped.
  */
 @Injectable()
 export class ResearchersService {
@@ -59,6 +64,8 @@ export class ResearchersService {
    */
   async list(query: ResearcherListQuery): Promise<ResearcherListResponse> {
     const cursor = decodeDirectoryCursor(query.cursor);
+    // An unknown slug is a 400, not an empty directory
+    if (query.subtopic) await subtopicIds(this.prisma, [query.subtopic]);
     const where = { AND: [visible, directoryWhere(query)] };
     const [found, total] = await Promise.all([
       this.prisma.user.findMany({
@@ -215,7 +222,7 @@ export class ResearchersService {
           city: u.profile?.city ?? '',
           isAbroad: u.profile?.isAbroad ?? false,
           primaryAffiliation: u.affiliations[0]?.organization ?? null,
-          fields: [], // research interests arrive with ResearcherInterest (task-10)
+          fields: u.interests.map((i) => i.subtopic.name),
           verifiedAchievementCount: verified.get(id) ?? 0,
           connectionCount: connections.get(id) ?? 0,
         },

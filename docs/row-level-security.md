@@ -21,8 +21,9 @@ and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
 `invitation` (its own migration, D12), and
 `paper_chunk` (migration `20261220150000_paper_chunks`, task-20), and
 `paper_chat`, `chat_message`, `chat_citation` (migration `chat`, task-27, D11),
-`paper_note` (migration `paper_note`, task-31), and
-`paper_read` (migration `paper_read`, task-18, D11).
+`paper_note` (migration `paper_note`, task-31),
+`paper_read` (migration `paper_read`, task-18, D11), and
+`workspace_subtopic` (migration `topics`, task-25).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
@@ -233,6 +234,11 @@ rules reach outside the club's members:
 - The invitation email is a job that acts for the admin who sent it: the mail
   worker reads the row in `forWorkspace(workspaceId, invitedById)`, both from
   the job.
+
+D13. **`workspace_subtopic`** (task-25). A club's topic tags are public
+directory information, like membership: **read** by anyone (the club cards and
+the directory filter run outside any scope), **added and removed** only by an
+ADMIN of the club in scope. No UPDATE policy: the set is replaced.
 
 ## Production
 

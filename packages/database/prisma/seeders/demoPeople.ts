@@ -9,12 +9,12 @@
  *
  * Every demo person's email ends with DEMO_DOMAIN, the only thing `remove`
  * matches, so real accounts are never touched. Deleting a user cascades to
- * their profile, affiliations and connections (including the ones with the
+ * their profile, interests, affiliations and connections (including the ones with the
  * real account). Re-running `add` changes nothing that already exists.
  *
  * Keep this file in step with the schema (AGENTS.md): when the user,
- * researcher_profile, affiliation or connection tables change, update it and
- * run both commands once.
+ * researcher_profile, researcher_interest, affiliation or connection tables
+ * change, update it and run both commands once.
  */
 import 'dotenv/config';
 import { prisma } from '../../src/client';
@@ -31,11 +31,13 @@ type DemoPerson = {
   isAbroad?: boolean;
   institution?: string; // Organization.shortName, top-level or not
   title?: string;
+  interests: string[]; // subtopic slugs
 };
 
 const DEMO: DemoPerson[] = [
   {
     key: 'sami.aoun',
+    interests: ['water-resources', 'civil-engineering'],
     name: 'Sami Aoun',
     headline: 'Lecturer in water resources engineering',
     city: 'Beirut',
@@ -44,6 +46,7 @@ const DEMO: DemoPerson[] = [
   },
   {
     key: 'hala.mansour',
+    interests: ['neuroscience', 'medical-imaging'],
     name: 'Hala Mansour',
     headline: 'Postdoctoral researcher in neuroscience',
     city: 'Paris',
@@ -53,6 +56,7 @@ const DEMO: DemoPerson[] = [
   },
   {
     key: 'georges.tannous',
+    interests: ['materials-science', 'chemistry'],
     name: 'Georges Tannous',
     headline: 'PhD student in materials chemistry',
     city: 'Byblos',
@@ -61,6 +65,7 @@ const DEMO: DemoPerson[] = [
   },
   {
     key: 'rima.chehab',
+    interests: ['development-economics', 'finance'],
     name: 'Rima Chehab',
     headline: 'Associate Professor of Economics',
     city: 'Tripoli',
@@ -69,6 +74,7 @@ const DEMO: DemoPerson[] = [
   },
   {
     key: 'tarek.daher',
+    interests: ['marine-science', 'remote-sensing'],
     name: 'Tarek Daher',
     headline: 'Research engineer, coastal monitoring',
     city: 'Batroun',
@@ -77,6 +83,7 @@ const DEMO: DemoPerson[] = [
   },
   {
     key: 'nour.hamdan',
+    interests: ['public-health-policy', 'nutrition'],
     name: 'Nour Hamdan',
     headline: 'Assistant Professor of Public Health',
     city: 'Hadat',
@@ -85,6 +92,7 @@ const DEMO: DemoPerson[] = [
   },
   {
     key: 'jad.karam',
+    interests: ['deep-learning', 'generative-models'],
     name: 'Jad Karam',
     headline: 'Machine learning researcher',
     city: 'Berlin',
@@ -92,6 +100,7 @@ const DEMO: DemoPerson[] = [
   },
   {
     key: 'yasmine.ghanem',
+    interests: ['migration-and-diaspora', 'education'],
     name: 'Yasmine Ghanem',
     headline: 'PhD candidate in archaeology',
     city: 'Saida',
@@ -161,6 +170,16 @@ async function add(forEmail: string) {
       select: { id: true },
     });
     ids.set(p.key, user.id);
+
+    // Subtopics that are not seeded are left out
+    const subtopics = await prisma.subtopic.findMany({
+      where: { slug: { in: p.interests } },
+      select: { id: true },
+    });
+    await prisma.researcherInterest.createMany({
+      data: subtopics.map((s) => ({ userId: user.id, subtopicId: s.id })),
+      skipDuplicates: true,
+    });
 
     if (!p.institution) continue;
     const org = await prisma.organization.findFirst({

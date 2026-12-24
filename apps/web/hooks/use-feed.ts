@@ -42,8 +42,17 @@ export function useSemanticSearch() {
 }
 
 export function useTopics() {
-  const { data } = useSWR<TopicListResponse, ApiError>('/topics', {
+  const { data, error } = useSWR<TopicListResponse, ApiError>('/topics', {
     revalidateIfStale: false,
   });
-  return { topics: data?.topics };
+  return { topics: data?.topics, error };
+}
+
+/** A topic's name from its slug; "Research" while unknown. */
+export function useTopicName() {
+  const { topics } = useTopics();
+  return useCallback(
+    (slug: string) => topics?.find((t) => t.slug === slug)?.name ?? 'Research',
+    [topics],
+  );
 }

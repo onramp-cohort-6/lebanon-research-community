@@ -1,5 +1,6 @@
 import { PrismaClient } from '../../src/generated/prisma/client';
 import type { MembershipRole } from '../../src/generated/prisma/client';
+import { subtopicIdsOf } from './seedTopics';
 
 type WorkspaceSeed = {
   slug: string;
@@ -13,12 +14,14 @@ type WorkspaceSeed = {
   unit?: string; // a unit of that institution
   // The founder is the first ADMIN; every workspace has one member per role
   members: { email: string; role: MembershipRole }[];
+  subtopics: string[]; // subtopic slugs
 };
 
 // Names and descriptions match the web app's mock fixtures
 export const WORKSPACES: WorkspaceSeed[] = [
   {
     slug: 'beirut-ai-reading-club',
+    subtopics: ['machine-learning-methods', 'natural-language-processing'],
     name: 'Beirut AI Paper Reading Club',
     kind: 'CLUB',
     joinPolicy: 'APPROVAL_REQUIRED',
@@ -35,6 +38,11 @@ export const WORKSPACES: WorkspaceSeed[] = [
   },
   {
     slug: 'biomed-journal-club',
+    subtopics: [
+      'biomedical-engineering',
+      'medical-imaging',
+      'clinical-research',
+    ],
     name: 'LAU Biomedical Journal Club',
     kind: 'CLUB',
     joinPolicy: 'OPEN',
@@ -51,6 +59,7 @@ export const WORKSPACES: WorkspaceSeed[] = [
   },
   {
     slug: 'aub-ai-lab',
+    subtopics: ['machine-learning-methods', 'data-science'],
     name: 'AUB AI & Data Science Lab',
     kind: 'LAB',
     joinPolicy: 'INVITE_ONLY',
@@ -110,6 +119,21 @@ export async function seedWorkspaces(
       update: {},
       select: { id: true },
     });
+
+    // Only for a club with none yet, so a re-run keeps what its admins chose
+    if (
+      !(await prisma.workspaceSubtopic.findFirst({
+        where: { workspaceId: workspace.id },
+      }))
+    ) {
+      const ids = await subtopicIdsOf(prisma, seed.subtopics);
+      await prisma.workspaceSubtopic.createMany({
+        data: ids.map((subtopicId) => ({
+          workspaceId: workspace.id,
+          subtopicId,
+        })),
+      });
+    }
 
     for (const member of seed.members) {
       const memberId = await userId(member.email);

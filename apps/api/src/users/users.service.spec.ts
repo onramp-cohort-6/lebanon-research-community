@@ -16,11 +16,15 @@ describe('UsersService', () => {
     researcherProfile: { upsert: jest.fn() },
     affiliation: { updateMany: jest.fn(), upsert: jest.fn() },
     workspace: { create: jest.fn() },
+    researcherInterest: { deleteMany: jest.fn(), createMany: jest.fn() },
   };
   const prisma = {
     organization: { findUnique: jest.fn() },
     user: { findUniqueOrThrow: jest.fn(), update: jest.fn() },
-    $transaction: jest.fn((fn: (t: typeof tx) => Promise<void>) => fn(tx)),
+    subtopic: { findMany: jest.fn() },
+    forUser: jest.fn((_: string, fn: (t: typeof tx) => Promise<void>) =>
+      fn(tx),
+    ),
   };
   const authService = { me: jest.fn() };
   const filesService = { requireReady: jest.fn(), remove: jest.fn() };
@@ -100,9 +104,60 @@ describe('UsersService', () => {
       await expect(
         service.updateMe('user-1', { ...body, organizationId: 'org-1' }),
       ).rejects.toBeInstanceOf(BadRequestException);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.forUser).not.toHaveBeenCalled();
     },
   );
+
+  describe('interests', () => {
+    beforeEach(() => {
+      prisma.subtopic.findMany.mockResolvedValue([
+        { id: 'id-nlp', slug: 'nlp-x' },
+        { id: 'id-bio', slug: 'bio-x' },
+      ]);
+    });
+
+    it('replaces the whole set, each subtopic once, after locking the user row', async () => {
+      await service.updateMe('user-1', {
+        ...body,
+        interests: ['nlp-x', 'bio-x', 'nlp-x'],
+      });
+
+      expect(tx.researcherInterest.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+      });
+      expect(tx.researcherInterest.createMany).toHaveBeenCalledWith({
+        data: [
+          { userId: 'user-1', subtopicId: 'id-nlp' },
+          { userId: 'user-1', subtopicId: 'id-bio' },
+        ],
+      });
+      expect(tx.user.update.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.researcherInterest.deleteMany.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it('clears them when the list is empty', async () => {
+      await service.updateMe('user-1', { ...body, interests: [] });
+
+      expect(tx.researcherInterest.deleteMany).toHaveBeenCalled();
+      expect(tx.researcherInterest.createMany).toHaveBeenCalledWith({
+        data: [],
+      });
+    });
+
+    it('keeps them when the body has none', async () => {
+      await service.updateMe('user-1', body);
+
+      expect(tx.researcherInterest.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses a slug that is not on the list, writing nothing', async () => {
+      await expect(
+        service.updateMe('user-1', { ...body, interests: ['nope'] }),
+      ).rejects.toThrow('Unknown field: nope.');
+      expect(prisma.forUser).not.toHaveBeenCalled();
+    });
+  });
 
   describe('avatar', () => {
     const old = { id: 'old-file', objectKey: 'avatars/old.jpg' };

@@ -1,9 +1,9 @@
 import { z } from 'zod';
+import { subtopicSlugSchema } from '../catalog/subtopic-slug.schema';
 
 // Query for GET /researchers (the community directory and the search page's
 // People tab). Every filter is optional and they combine with AND. Paged by
 // `cursor`: none for the first page, then the `nextCursor` of the page before.
-// The field filter comes with research interests (task-25).
 export const researcherListRequestSchema = z.object({
   // Every word must appear in the name or the primary institution's short name
   q: z.string().trim().max(100).optional(),
@@ -12,6 +12,8 @@ export const researcherListRequestSchema = z.object({
   location: z.enum(['LEBANON', 'ABROAD']).optional(),
   // Anyone with an affiliation there, primary or not
   organizationId: z.uuid().optional(),
+  // People with this research interest
+  subtopic: subtopicSlugSchema.optional(),
   // "true" for only people with at least one verified achievement
   verifiedOnly: z.stringbool().optional(),
   cursor: z

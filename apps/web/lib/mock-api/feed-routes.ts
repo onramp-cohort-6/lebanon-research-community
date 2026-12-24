@@ -114,8 +114,6 @@ function institutionsOf(p: feed.StoredPost) {
 const SINCE = { day: 1, week: 7, month: 30 } as const;
 
 export const feedRoutes: [string, string, Handler][] = [
-  ['GET', '/topics', () => ({ topics: feed.topics })],
-
   // ---- catalog
   [
     'GET',

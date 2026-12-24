@@ -9,7 +9,7 @@ export const clubCardResponseSchema = z.object({
   name: z.string(),
   kind: workspaceKindSchema,
   description: z.string(),
-  subtopics: z.array(z.string()),
+  subtopics: z.array(z.string()), // names
   city: z.string().nullable(), // null = online only
   cadence: z.string(),
   joinPolicy: joinPolicySchema,

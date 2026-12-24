@@ -7,6 +7,7 @@ import {
   type ClubCreateRequest,
 } from '@repo/contracts';
 import { joinPolicyLabel } from '@/lib/format';
+import { SubtopicPicker } from '@/components/subtopic-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -64,6 +65,19 @@ export function ClubFormFields({
           </p>
         )}
       </div>
+      <Controller
+        control={control}
+        name="subtopics"
+        render={({ field }) => (
+          <SubtopicPicker
+            id="club-subtopics"
+            label="Topics (optional)"
+            value={field.value ?? []}
+            onChange={field.onChange}
+            max={5}
+          />
+        )}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="club-cadence">How often (optional)</Label>

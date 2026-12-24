@@ -1,3 +1,5 @@
+export * from './subtopic-slug.schema';
+export * from './subtopic.schema';
 export * from './topic.schema';
 export * from './topic-list.response';
 export * from './paper-card.response';

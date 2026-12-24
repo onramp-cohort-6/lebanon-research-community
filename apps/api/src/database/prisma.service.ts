@@ -72,11 +72,13 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
    * the workspace once it has an id, which lets row-level security accept the
    * founder's first membership (a founder may join as ADMIN). `founderId` is
    * set here. Each call is its own transaction: a taken slug (P2002) throws
-   * and the caller retries with another.
+   * and the caller retries with another. The club's topic tags are written
+   * here too, once the founder is its ADMIN (the policy asks for one).
    */
   forNewWorkspace(
     userId: string,
     data: Omit<Prisma.WorkspaceUncheckedCreateInput, 'founderId'>,
+    subtopicIds: string[] = [],
   ): Promise<{ id: string; slug: string }> {
     return this.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT set_config('app.user_id', ${userId}, true)`;
@@ -88,6 +90,14 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
       await tx.membership.create({
         data: { workspaceId: workspace.id, userId, role: 'ADMIN' },
       });
+      if (subtopicIds.length > 0) {
+        await tx.workspaceSubtopic.createMany({
+          data: subtopicIds.map((subtopicId) => ({
+            workspaceId: workspace.id,
+            subtopicId,
+          })),
+        });
+      }
       return workspace;
     }, WORKSPACE_TRANSACTION);
   }

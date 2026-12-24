@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/page-header';
 import { Mark } from '@/components/provenance';
 import { AvatarEditor } from '@/components/avatar-editor';
 import { EmailSettings } from '@/components/email-settings';
+import { InterestsEditor } from '@/components/interests-editor';
 
 function Row({
   label,
@@ -29,15 +30,16 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Account"
-        description="Your photo, sign-in details and email choices. Editing the rest of your profile and connecting AI tools arrive in later milestones."
+        description="Your photo, research interests, sign-in details and email choices. Editing the rest of your profile and connecting AI tools arrive in later milestones."
       />
       <section className="space-y-3">
         <h2 className="text-lg">Profile</h2>
         {isLoading || !user ? (
           <Skeleton className="h-24 rounded-lg" />
         ) : (
-          <div className="rounded-3xl border border-border bg-card">
+          <div className="divide-y divide-gray-200 rounded-3xl border border-border bg-card">
             <AvatarEditor user={user} />
+            <InterestsEditor user={user} />
           </div>
         )}
       </section>
