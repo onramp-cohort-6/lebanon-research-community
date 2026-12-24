@@ -1,10 +1,13 @@
 import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { RedisModule } from '../redis/redis.module';
 import { AI_PROVIDER } from './ai.constants';
 import type { AiProvider } from './ai-provider';
+import { AiController } from './ai.controller';
 import { AiService } from './ai.service';
 import { FakeAiProvider } from './fake.provider';
 import { GeminiAiProvider } from './gemini.provider';
+import { QuestionLimitService } from './question-limit.service';
 
 /**
  * Gemini when GEMINI_API_KEY is set; the fake otherwise (never in production:
@@ -27,7 +30,8 @@ export function chooseAiProvider(
 
 @Global()
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, RedisModule],
+  controllers: [AiController],
   providers: [
     {
       provide: AI_PROVIDER,
@@ -40,7 +44,8 @@ export function chooseAiProvider(
       inject: [ConfigService],
     },
     AiService,
+    QuestionLimitService,
   ],
-  exports: [AiService],
+  exports: [AiService, QuestionLimitService],
 })
 export class AiModule {}
