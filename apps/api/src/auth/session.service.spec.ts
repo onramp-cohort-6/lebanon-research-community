@@ -25,7 +25,6 @@ describe('SessionService', () => {
     get: jest.fn<Promise<string | null>, [string]>(),
     setex: jest.fn<Promise<string>, [string, number, string]>(),
     del: jest.fn<Promise<number>, [string]>(),
-    quit: jest.fn<Promise<string>, []>(),
   };
 
   const user = { id: 'user-1', email: 'user@example.com' };

@@ -20,9 +20,10 @@ import {
 import { RateLimitService } from './rate-limit.service';
 import { SessionService } from './session.service';
 import { MailModule } from '../mail/mail.module';
+import { RedisModule } from '../redis/redis.module';
 
 @Module({
-  imports: [ConfigModule, MailModule],
+  imports: [ConfigModule, MailModule, RedisModule],
   providers: [
     AuthService,
     SessionService,
@@ -32,12 +33,6 @@ import { MailModule } from '../mail/mail.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
         apiRateLimits(config.get<number>('API_RATE_LIMIT_PER_IP')),
-    },
-    {
-      provide: 'REDIS_CLIENT',
-      useFactory: () => {
-        return new Redis(process.env.REDIS_URL);
-      },
     },
     // Used only by the API-wide limits: a command fails instead of waiting
     // while Redis is away or stalled

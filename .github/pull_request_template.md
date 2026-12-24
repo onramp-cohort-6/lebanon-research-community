@@ -9,7 +9,3 @@
 ### Steps to QA
 
 <!-- Include steps to test and verify the changes made in this pull request -->
-
-### Screenshots
-
-<!-- Include screenshots to help explain the changes made if this is a UI change -->
