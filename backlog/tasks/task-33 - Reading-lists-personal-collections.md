@@ -1,10 +1,14 @@
 ---
 id: TASK-33
 title: Reading lists (personal collections)
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:52:11Z'
-updated_date: '2026-12-07T12:53:40Z'
+updated_date: '2026-12-24T11:02:22Z'
+field_updated_at:
+  status: '2026-12-24T11:02:22.823Z'
+  assignee: '2026-12-24T11:02:22.823Z'
 labels:
   - backend
   - frontend
@@ -14,6 +18,10 @@ dependencies:
 priority: medium
 type: feature
 ordinal: 33000
+workflow_history:
+  - at: '2026-12-24T11:02:22Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
