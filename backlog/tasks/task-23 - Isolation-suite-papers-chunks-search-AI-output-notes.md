@@ -1,10 +1,14 @@
 ---
 id: TASK-23
 title: 'Isolation suite: papers, chunks, search, AI output, notes'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:58Z'
-updated_date: '2026-12-07T13:19:35Z'
+updated_date: '2026-12-24T08:28:53Z'
+field_updated_at:
+  status: '2026-12-24T08:28:53.740Z'
+  assignee: '2026-12-24T08:28:53.740Z'
 labels:
   - testing
 milestone: m-3
@@ -18,6 +22,10 @@ dependencies:
 priority: high
 type: feature
 ordinal: 23000
+workflow_history:
+  - at: '2026-12-24T08:28:53Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
