@@ -1,9 +1,14 @@
 ---
 id: TASK-70
 title: Keep a Redis stall from piling limiter commands onto the shared connection
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-19T11:52:06Z'
+updated_date: '2026-12-24T08:29:02Z'
+field_updated_at:
+  status: '2026-12-24T08:29:02.540Z'
+  assignee: '2026-12-24T08:29:02.540Z'
 labels:
   - backend
 milestone: m-3
@@ -13,6 +18,9 @@ ordinal: 65000
 workflow_history:
   - at: '2026-12-19T11:52:08Z'
     status: To Do
+  - at: '2026-12-24T08:29:02Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
