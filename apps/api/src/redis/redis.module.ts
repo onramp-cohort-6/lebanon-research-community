@@ -1,4 +1,5 @@
 import { Inject, Module, OnModuleDestroy } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
 /**
@@ -7,12 +8,13 @@ import Redis from 'ioredis';
  * `npm run demo:papers -- embed` starts AiModule without the rest of the app.
  */
 @Module({
+  imports: [ConfigModule],
   providers: [
     {
       provide: 'REDIS_CLIENT',
-      useFactory: () => {
-        return new Redis(process.env.REDIS_URL);
-      },
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        new Redis(config.getOrThrow<string>('REDIS_URL')),
     },
   ],
   exports: ['REDIS_CLIENT'],
