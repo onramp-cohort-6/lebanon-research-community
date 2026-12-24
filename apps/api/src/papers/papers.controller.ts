@@ -225,6 +225,7 @@ function toAskFrame(event: AskEvent): SseFrame {
           messageId: event.messageId,
           points: event.points,
           grounded: event.grounded,
+          remainingQuestions: event.remainingQuestions,
         },
       };
     case 'error':
