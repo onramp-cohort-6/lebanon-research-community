@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Compass, FileText, Library, LibraryBig, Users } from 'lucide-react';
+import { FileText, Home, Library, LibraryBig, Users } from 'lucide-react';
 
 export interface NavItem {
   title: string;
@@ -8,7 +8,7 @@ export interface NavItem {
 }
 
 export const primaryNav: NavItem[] = [
-  { title: 'Feed', url: '/home', icon: Compass },
+  { title: 'Home', url: '/home', icon: Home },
   { title: 'Papers', url: '/papers', icon: FileText },
   { title: 'Clubs', url: '/clubs', icon: LibraryBig },
   { title: 'Community', url: '/community', icon: Users },

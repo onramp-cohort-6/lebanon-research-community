@@ -11,7 +11,11 @@ import {
 } from 'lucide-react';
 import type { Citation } from '@repo/contracts';
 import { useWorkspaceBySlug } from '@/hooks/use-workspaces';
-import { usePaperText, useReindexPaper } from '@/hooks/use-papers';
+import {
+  usePaperText,
+  useRecordRead,
+  useReindexPaper,
+} from '@/hooks/use-papers';
 import { fileUrl } from '@/lib/upload';
 import { authorLine } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -19,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DraftMark } from '@/components/provenance';
 import { IndexStatus } from '@/components/index-status';
+import { PaperRating } from '@/components/paper-rating';
 import { AiPanel } from '@/components/ai-panel';
 import { PaperNotes } from '@/components/paper-notes';
 import { ReadingListButton } from '@/components/paper-actions';
@@ -111,6 +116,7 @@ export default function PaperReaderPage({
   const { workspace, notFound } = useWorkspaceBySlug(slug);
   const { reader, error, isLoading } = usePaperText(workspace?.id, paperId);
   const reindex = useReindexPaper(workspace?.id, paperId);
+  useRecordRead(workspace?.id, reader?.paper.id);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<View>('paper');
   const [side, setSide] = useState<'ai' | 'notes'>('ai'); // the right column
@@ -227,6 +233,7 @@ export default function PaperReaderPage({
           )}
         </div>
         <h1 className="max-w-4xl text-2xl md:text-[28px]">{paper.title}</h1>
+        <PaperRating workspaceId={workspace.id} paperId={paper.id} />
         <p className="text-sm text-gray-700">
           {authorLine(paper.authors, 4)}
           {paper.venue && (

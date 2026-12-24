@@ -2,7 +2,7 @@
 
 This extends the data model in `PROJECT_CONTEXT.md` §6 (42 tables) with the tables and columns the current frontend relies on. Every shape referenced here already exists as a Zod schema in `packages/contracts`, and every endpoint already has a mock in `apps/web/lib/mock-api/`. Nothing is migrated yet: this is the plan the backend implements against. Read `docs/schema-review.md` first; its rules (scoped repositories, `workspaceId` on every private table, raw SQL for pgvector and partial indexes) apply to everything below, and so do the Postgres conventions in §10 (snake_case names, `timestamptz`, UUIDv7 keys, CHECK constraints and the index list).
 
-**Totals:** 42 tables in the spec, plus 10 new ones, for 52 (`StoredFile` and `PostAttachment`, for uploads, are described in §11). Twenty-two spec tables get new columns or constraints, and every table follows the conventions in §10. Organization units, their hierarchy and links between organizations are in §8; the MCP server plan is in §9; Postgres conventions, constraints, indexes and retention are in §10; files and attachments are in §11.
+**Totals:** 42 tables in the spec, plus 11 new ones, for 53 (`PaperRead` came with the home page, task-18; `StoredFile` and `PostAttachment`, for uploads, are described in §11). Twenty-two spec tables get new columns or constraints, and every table follows the conventions in §10. Organization units, their hierarchy and links between organizations are in §8; the MCP server plan is in §9; Postgres conventions, constraints, indexes and retention are in §10; files and attachments are in §11.
 
 ## 1. How AI output is stored
 
@@ -68,6 +68,18 @@ Key: `UNIQUE(workspacePaperId, mode, promptVersion, model)` (`paper_summary_cach
 | `paper_chat`    | `id`, `workspaceId` (FK Workspace, Cascade), `userId` (FK User, Cascade), `scope` (`PAPER`, `LIBRARY`), `workspacePaperId` (null for `LIBRARY`), `title` (the first question cut at 80 characters on a word), `memory` (rolling summary of older turns), `memoryThroughMessageId`, `createdAt`, `updatedAt` (bumped by every message) | `UNIQUE(workspaceId, id)` (target of the messages' composite FK); composite FK `(workspace_id, workspace_paper_id)` → `workspace_paper`, Cascade; `CHECK paper_chat_scope_check` and `paper_chat_scope_paper_check`; index `(workspaceId, userId, workspacePaperId, updatedAt DESC)` for "my chats on this paper, newest first" (it leads with `workspace_id`, so no separate one), `(userId)`, `(workspaceId, workspacePaperId)` |
 | `chat_message`  | `id`, `workspaceId`, `userId`, `chatId`, `role` (`USER`, `ASSISTANT`), `text` (the question, or the answer's points joined by blank lines: what the next prompt sends as history), `points` (jsonb, ASSISTANT only), `grounded` (ASSISTANT only: false is "No source found"), `status` (`READY`, `FAILED`), `createdAt`               | `UNIQUE(workspaceId, id)`; composite FK `(workspace_id, chat_id)` → `paper_chat`, Cascade; `CHECK` on `role` and `status`; index `(chatId, createdAt)`. A `FAILED` answer is kept so the chat shows it and is never sent back to the model                                                                                                                                                                                        |
 | `chat_citation` | `id`, `workspaceId`, `userId`, `messageId`, `workspacePaperId`, `chunkId` (null once the chunk is re-made), `sectionNumber`, `paragraphId`, `position` (order within the message), `createdAt`                                                                                                                                        | Composite FKs `(workspace_id, message_id)` → `chat_message`, Cascade, and `(workspace_id, workspace_paper_id)` → `workspace_paper`, Cascade; `chunk_id` → `paper_chunk`, SetNull; indexes on `messageId`, `workspacePaperId`, `chunkId`                                                                                                                                                                                           |
+
+**`PaperRead`** (task-18, built): when a member last opened a paper of a club, for "Continue reading" on their home page. One row per member and paper, updated each time, so it is not a history.
+
+| Column             | Type        | Notes                                                                          |
+| :----------------- | :---------- | :----------------------------------------------------------------------------- |
+| `workspaceId`      | uuid        | FK Workspace, Cascade                                                          |
+| `workspacePaperId` | uuid        | composite FK `(workspace_id, workspace_paper_id)` → `workspace_paper`, Cascade |
+| `userId`           | uuid        | FK User, Cascade                                                               |
+| `createdAt`        | timestamptz | First opened                                                                   |
+| `lastReadAt`       | timestamptz | Last opened                                                                    |
+
+Primary key `(workspaceId, workspacePaperId, userId)`, which also serves the composite FK; index `(userId, lastReadAt DESC)`. Forced RLS (`paper_read_select`, `_insert`, `_update`): only the member's own rows, while they are in the club. The club's admins do not see who read what.
 
 Retrieval for a question is exact search over the paper's `paper_chunk` rows (`ORDER BY embedding <=> $vector LIMIT 8`, no vector index: schema-review §7), written as raw SQL that names `workspace_id` and `workspace_paper_id` itself.
 
@@ -308,7 +320,7 @@ model PostTopic {
 
 ## 7. ER diagrams
 
-All 52 tables, split into four views so each one stays readable, after a Core-only view (§7.0). A table that appears in two views (for example `User` or `Paper`) is the same table; only its key columns are repeated. Columns marked `FK` that point at a table drawn in another view are labelled with that table's name.
+All 53 tables, split into four views so each one stays readable, after a Core-only view (§7.0). A table that appears in two views (for example `User` or `Paper`) is the same table; only its key columns are repeated. Columns marked `FK` that point at a table drawn in another view are labelled with that table's name.
 
 Column names in the diagrams are the Prisma field names; the database uses snake_case (§10).
 
@@ -359,6 +371,7 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `PaperChat`              | W4      | built (task-27) |
 | `ChatMessage`            | W4      | built (task-27) |
 | `ChatCitation`           | W4      | built (task-27) |
+| `PaperRead`              | Core    | built (task-18) |
 | `CollaboratorSuggestion` | Stretch | task-46         |
 | `SessionAttendee`        | Stretch | task-44         |
 | `SessionPrep`            | Stretch | task-46         |
@@ -448,6 +461,7 @@ erDiagram
 > | Endpoint                                      | Who                                                                                           | What it does                                                                                                                                                                                                                        |
 > | :-------------------------------------------- | :-------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 > | `GET /achievements/mine`                      | the owner                                                                                     | Their entries, newest year first                                                                                                                                                                                                    |
+> | `GET /achievements/recent`                    | any signed-in user                                                                            | The five newest verified entries of the community, for the home page (task-18); partial index `achievement_recently_verified_idx`                                                                                                   |
 > | `POST /achievements`                          | the owner                                                                                     | Logs an entry, always `SELF_REPORTED`, even when it names an institution                                                                                                                                                            |
 > | `PATCH /achievements/:id`                     | the owner                                                                                     | Replaces the entry; one already asked (pending, verified or rejected) goes back to `PENDING`, or to `SELF_REPORTED` if the institution was removed                                                                                  |
 > | `DELETE /achievements/:id`                    | the owner                                                                                     | Deletes it, in any status (204)                                                                                                                                                                                                     |
@@ -457,6 +471,8 @@ erDiagram
 > | `PATCH /achievements/:id/review`              | an admin of the named institution, or of the unit asked (403 otherwise; never your own entry) | Verifies, or rejects with a reason, only the version the admin saw (the body names its `submittedAt`; 409 if the owner edited it since); writes one `AuditLog` row (`ACHIEVEMENT_VERIFIED` or `ACHIEVEMENT_REJECTED`, no workspace) |
 >
 > Someone else's entry answers 404 to its owner routes, so nothing leaks. A unit admin sees and decides only entries asked of their own unit; an organization-wide admin, every entry of the organization. The owner is notified in the same transaction (task-52). The moves are in `apps/api/src/achievements/achievement-status.ts`.
+
+> **Built (2026-12-24, task-35):** `institution_ranking` (`organization_id` primary key, cascade with the organization; `verified_count`; `rank`, shared by ties; `computed_at`) holds the institution leaderboard: achievements verified in the last 12 months per `ACTIVE` organization, rewritten nightly. No personal data and no `workspace_id`, so no row-level security. Read by `GET /institutions/leaderboard`, any signed-in user.
 
 ```mermaid
 erDiagram
@@ -768,10 +784,13 @@ erDiagram
     vector embedding "HNSW, queried with workspaceId"
   }
   PaperRating {
-    uuid workspacePaperId PK "FK WorkspacePaper"
-    uuid userId PK "FK User"
+    uuid id PK
     uuid workspaceId FK
-    int score
+    uuid workspacePaperId FK "unique with userId"
+    uuid userId FK "User"
+    int stars "1 to 5"
+    timestamptz createdAt
+    timestamptz updatedAt
   }
   PaperNote {
     uuid id PK
@@ -787,6 +806,8 @@ erDiagram
     timestamptz deletedAt
   }
 ```
+
+> **Built (2026-12-24, task-34):** `paper_rating`, migration `20261224083301_paper_rating`: unique `(workspace_paper_id, user_id)`, composite foreign key `(workspace_id, workspace_paper_id)` to `workspace_paper`, indexes on `workspace_id` and `user_id`, `paper_rating_stars_check`. RLS: members of the club read its ratings, each writes only their own. The average is computed on read.
 
 ### 7.3 Posts, reading lists and notifications
 
@@ -908,6 +929,9 @@ erDiagram
   Workspace ||--o{ PaperChat : "scopes"
   WorkspacePaper |o--o{ PaperChat : "scope PAPER"
   User ||--o{ PaperChat : "asks"
+  User ||--o{ PaperRead : "opened"
+  WorkspacePaper ||--o{ PaperRead : "opened by"
+  Workspace ||--o{ PaperRead : "scopes"
   PaperChat ||--o{ ChatMessage : "contains"
   ChatMessage ||--o{ ChatCitation : "cites"
   WorkspacePaper ||--o{ ChatCitation : "cited paper"
@@ -940,6 +964,13 @@ erDiagram
     text model
     text status "GENERATING, READY, FAILED"
     jsonb blocks "null until READY"
+  }
+  PaperRead {
+    uuid workspaceId PK,FK "NEW table"
+    uuid workspacePaperId PK,FK
+    uuid userId PK,FK
+    timestamptz createdAt
+    timestamptz lastReadAt
   }
   PaperChat {
     uuid id PK
@@ -1332,6 +1363,7 @@ These rules apply to every table in this document and in the spec. They come fro
 | `paper_note`              | `paper_note_visibility_check`; `paper_note_body_check`: 1 to 5,000 characters, empty once deleted; `paper_note_pinned_check`: only a shared, top-level, not deleted note is pinned                                |
 | `collaborator_suggestion` | `collaborator_suggestion_not_self_check`: `user_id <> suggested_user_id`                                                                                                                                          |
 | `organization_unit`       | `organization_unit_depth_check`: `depth BETWEEN 0 AND 3`; `organization_unit_kind_check`                                                                                                                          |
+| `institution_ranking`     | `institution_ranking_verified_count_check`: `verified_count > 0`; `institution_ranking_rank_check`: `rank > 0`                                                                                                    |
 | `organization`            | `organization_depth_check`: `depth BETWEEN 0 AND 2`                                                                                                                                                               |
 | `workspace`               | `workspace_lab_needs_organization_check`, `workspace_unit_needs_organization_check`, `workspace_kind_check` (CLUB or LAB; the personal checks were dropped in task-63)                                            |
 | `workspace`               | `workspace_kind_check`, `workspace_join_policy_check`, `workspace_slug_format_check`, `workspace_name_check`, `workspace_ai_monthly_limit_check`, `workspace_rating_counters_check`, `workspace_rank_score_check` |
@@ -1358,6 +1390,7 @@ Postgres does not index foreign keys by itself. Every foreign key is covered by 
 | `saved_post`          | Primary key `(user_id, post_id)`; `(user_id, saved_at DESC)`; `(post_id)`                                               | "My saved posts", newest first                          |
 | `notification`        | `(user_id, created_at DESC)`; `(user_id) WHERE NOT read`                                                                | The notification list; the unread badge                 |
 | `achievement`         | `(organization_id, status, submitted_at)`; `(user_id)`; `(reviewed_by_id)`; `(unit_id, organization_id)`                | The verification queue; the ledger; foreign keys        |
+| `institution_ranking` | Primary key `(organization_id)`; `(rank)`                                                                               | The leaderboard, best first                             |
 | `affiliation`         | `(user_id)`; `(unit_id, organization_id)`; partial unique `(user_id) WHERE is_primary`                                  | Profiles; foreign keys; one primary per user            |
 | `workspace`           | `(organization_id)`; `(unit_id, organization_id)`; `(founder_id)`; `(kind, rank_score DESC)`                            | Labs of an organization or unit; the club directory     |
 | `membership`          | Primary key `(workspace_id, user_id)`; `(user_id)`                                                                      | Members of a workspace; "my workspaces"                 |
