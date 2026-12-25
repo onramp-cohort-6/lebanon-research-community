@@ -407,6 +407,7 @@ export class PapersService {
             abstract: details.abstract,
             year: details.year,
             venue: details.venue,
+            citationCount: details.citationCount,
             lookupStatus: 'FOUND',
           },
         }),

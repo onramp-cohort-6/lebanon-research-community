@@ -29,11 +29,12 @@ function findPaper(paperId: string) {
 }
 
 export function toCard(p: (typeof feed.feedPapers)[number]): PaperCardResponse {
-  // Copy only card fields; the abstract is detail-only
+  // Copy only card fields
   const card = { ...p } as Partial<typeof p>;
   delete card.abstract;
+  delete card.publishedAt;
   return {
-    ...(card as Omit<typeof p, 'abstract'>),
+    ...(card as Omit<typeof p, 'abstract' | 'publishedAt'>),
     postCount: feed.posts.filter(
       (x) =>
         x.visibility === 'PUBLIC' &&
@@ -135,12 +136,13 @@ export const feedRoutes: [string, string, Handler][] = [
                 ...p.subtopics,
               ].some((s) => s.toLowerCase().includes(q))),
         )
+        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
         .map(toCard)
         .sort((a, b) => {
           if (sort === 'cited')
             return (b.citationCount ?? 0) - (a.citationCount ?? 0);
           if (sort === 'discussed') return b.postCount - a.postCount;
-          return String(b.publishedAt).localeCompare(String(a.publishedAt));
+          return 0;
         });
       return { papers: list, nextCursor: null };
     },

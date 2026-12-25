@@ -14,6 +14,7 @@ import type {
 } from '@repo/contracts';
 import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
+import { workspaceCopies } from '../papers/workspace-copies';
 
 const DEFAULT_NAME = 'Reading list';
 const MAX_LISTS = 50;
@@ -291,48 +292,16 @@ export class CollectionsService {
     return { ...toResponse(list), papers };
   }
 
-  /**
-   * Adds the copies of each paper in the caller's own clubs. Each club's
-   * library is read inside that club's scope, after the list's transaction.
-   */
+  /** Adds the copies in the caller's clubs, after the list's transaction. */
   private async withCopies(
     userId: string,
     list: CollectionResponse & { papers: PaperWithoutCopies[] },
   ): Promise<CollectionDetailResponse> {
-    const copies = new Map<string, CollectionPaper['workspaceCopies']>();
-    const paperIds = list.papers.map((p) => p.id);
-    if (paperIds.length > 0) {
-      const memberships = await this.prisma.forUser(userId, (tx) =>
-        tx.membership.findMany({
-          where: { userId },
-          orderBy: { joinedAt: 'asc' },
-          select: { workspaceId: true },
-        }),
-      );
-      // One at a time: each takes a pooled connection
-      for (const { workspaceId } of memberships) {
-        const rows = await this.prisma.forWorkspace(workspaceId, userId, (tx) =>
-          tx.workspacePaper.findMany({
-            where: { paperId: { in: paperIds } },
-            select: {
-              id: true,
-              paperId: true,
-              workspace: { select: { slug: true, name: true } },
-            },
-          }),
-        );
-        for (const row of rows) {
-          if (!row.paperId) continue;
-          const found = copies.get(row.paperId) ?? [];
-          found.push({
-            workspaceSlug: row.workspace.slug,
-            workspaceName: row.workspace.name,
-            workspacePaperId: row.id,
-          });
-          copies.set(row.paperId, found);
-        }
-      }
-    }
+    const copies = await workspaceCopies(
+      this.prisma,
+      userId,
+      list.papers.map((p) => p.id),
+    );
     return {
       ...list,
       papers: list.papers.map((p) => ({

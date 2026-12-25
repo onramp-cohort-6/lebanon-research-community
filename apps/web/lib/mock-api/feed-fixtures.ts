@@ -16,8 +16,11 @@ const person = (name: string, n?: number) => ({ id: n ? id(n) : null, name });
 
 type Seed = Omit<
   PaperCardResponse,
-  'postCount' | 'viewerCollectionIds' | 'workspaceCopies'
+  'takeaway' | 'topic' | 'postCount' | 'viewerCollectionIds' | 'workspaceCopies'
 > & {
+  takeaway: string;
+  topic: string;
+  publishedAt: string; // orders the mock list only
   abstract: string;
   citationCount: number | null;
 };

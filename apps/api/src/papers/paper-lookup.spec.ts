@@ -13,6 +13,7 @@ describe('paper lookup parsers', () => {
         'container-title': ['Nature'],
         abstract:
           '<jats:p>Deep learning allows <jats:italic>models</jats:italic>.</jats:p>',
+        'is-referenced-by-count': 40123,
       }),
     ).toEqual({
       title: 'Deep learning',
@@ -20,6 +21,7 @@ describe('paper lookup parsers', () => {
       year: 2015,
       venue: 'Nature',
       abstract: 'Deep learning allows models .',
+      citationCount: 40123,
     });
   });
 
@@ -42,6 +44,7 @@ describe('paper lookup parsers', () => {
       year: 2017,
       venue: 'arXiv',
       abstract: 'The dominant sequence & transduction models.',
+      citationCount: null,
     });
   });
 

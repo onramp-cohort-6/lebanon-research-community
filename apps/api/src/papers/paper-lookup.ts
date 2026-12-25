@@ -15,6 +15,7 @@ export interface PaperDetails {
   year: number | null;
   venue: string | null;
   abstract: string;
+  citationCount: number | null; // null when the source does not count them
 }
 
 /** Details found, or null when the identifier does not exist. Throws when the service could not answer. */
@@ -42,6 +43,7 @@ interface CrossrefWork {
   issued?: { 'date-parts'?: (number | null)[][] };
   'container-title'?: string[];
   abstract?: string;
+  'is-referenced-by-count'?: number;
 }
 
 /** Crossref's `message` for one work, as PaperDetails. */
@@ -58,6 +60,7 @@ export function parseCrossref(work: CrossrefWork): PaperDetails | null {
     year: work.issued?.['date-parts']?.[0]?.[0] ?? null,
     venue: clean(work['container-title']?.[0] ?? '') || null,
     abstract: clean(work.abstract ?? ''),
+    citationCount: work['is-referenced-by-count'] ?? null,
   };
 }
 
@@ -85,6 +88,7 @@ export function parseArxiv(atom: string): PaperDetails | null {
     year: Number.isFinite(year) && year > 0 ? year : null,
     venue: tag('arxiv:journal_ref') || 'arXiv',
     abstract: tag('summary'),
+    citationCount: null, // arXiv does not count citations
   };
 }
 
@@ -131,6 +135,7 @@ export class FakePaperLookup implements PaperLookup {
       year: 2024,
       venue: id.kind === 'ARXIV' ? 'arXiv' : 'Fake Journal',
       abstract: 'A fake abstract.',
+      citationCount: id.kind === 'DOI' ? 12 : null,
     });
   }
 }
