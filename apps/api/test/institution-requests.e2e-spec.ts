@@ -105,14 +105,17 @@ describe('Institution requests and their admins (e2e)', () => {
       await ownerPrisma().auditLog.deleteMany({
         where: { actorId: { in: userIds } },
       });
-      await prisma.organizationAdmin.deleteMany({
-        where: { organizationId: { in: ids } },
-      });
-      await prisma.organizationUnit.deleteMany({
-        where: { organizationId: { in: ids } },
-      });
-      await prisma.organization.deleteMany({ where: { id: { in: ids } } });
-      await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+      // Together: an institution that still exists may not lose its last admin
+      await prisma.$transaction([
+        prisma.organizationAdmin.deleteMany({
+          where: { organizationId: { in: ids } },
+        }),
+        prisma.organizationUnit.deleteMany({
+          where: { organizationId: { in: ids } },
+        }),
+        prisma.organization.deleteMany({ where: { id: { in: ids } } }),
+        prisma.user.deleteMany({ where: { id: { in: userIds } } }),
+      ]);
     }
     await app?.close();
     await ownerPrisma().$disconnect();
@@ -313,5 +316,58 @@ describe('Institution requests and their admins (e2e)', () => {
         where: { organizationId: requested.id, unitId: null },
       }),
     ).toBe(1);
+  });
+
+  describe('deleting accounts, which deletes their admin rows', () => {
+    const wholeAdmins = async () =>
+      (
+        await prisma.organizationAdmin.findMany({
+          where: { organizationId: requested.id, unitId: null },
+          select: { userId: true },
+        })
+      ).map((a) => a.userId);
+
+    it('refuses the account of the last admin', async () => {
+      const [last] = await wholeAdmins();
+      await expect(
+        prisma.user.delete({ where: { id: last as string } }),
+      ).rejects.toThrow(/needs at least one admin/);
+      expect(await wholeAdmins()).toEqual([last]);
+    });
+
+    it('lets a unit admin go', async () => {
+      await prisma.user.delete({ where: { id: people.unitadmin as string } });
+      expect(await wholeAdmins()).toHaveLength(1);
+    });
+
+    it('two admins deleted at once: one is refused', async () => {
+      await prisma.organizationAdmin.create({
+        data: {
+          organizationId: requested.id,
+          userId: people.stranger as string,
+        },
+      });
+      const both = await wholeAdmins();
+      expect(both).toHaveLength(2);
+
+      // Both run the commit-time check while neither has committed: the second
+      // must wait for the first instead of still counting the row it deleted
+      const remove = (id: string, checked: () => Promise<unknown>) =>
+        prisma.$transaction(async (tx) => {
+          await tx.user.delete({ where: { id } });
+          await tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
+          await checked();
+        });
+      let second: Promise<unknown> = Promise.resolve();
+      const first = remove(both[0] as string, async () => {
+        second = remove(both[1] as string, () => Promise.resolve());
+        second.catch(() => {}); // settled below
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      });
+      await first;
+      const results = await Promise.allSettled([first, second]);
+      expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
+      expect(await wholeAdmins()).toEqual([both[1]]);
+    });
   });
 });
