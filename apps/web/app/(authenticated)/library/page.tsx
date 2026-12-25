@@ -9,6 +9,7 @@ import { useSavedPosts } from '@/hooks/use-posts';
 import { useMyWorkspaces } from '@/hooks/use-workspaces';
 import { kindLabel, roleLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PostCard } from '@/components/post-card';
 import { CollectionCard } from '@/components/collection-card';
@@ -66,7 +67,24 @@ function ReadingLists() {
 function Workspaces() {
   const { workspaces, error, isLoading } = useMyWorkspaces();
   if (error) return <ErrorPanel error={error} />;
-  if (isLoading) return <Skeleton className="h-48 rounded-2xl" />;
+  if (isLoading || !workspaces) {
+    return <Skeleton className="h-48 rounded-2xl" />;
+  }
+  if (!workspaces.length) {
+    return (
+      <StatePanel
+        title="No workspaces yet"
+        action={
+          <Button asChild size="sm">
+            <Link href="/clubs">Browse clubs</Link>
+          </Button>
+        }
+      >
+        Join a club or create one, and its papers, notes and sessions open from
+        here.
+      </StatePanel>
+    );
+  }
   return (
     <div className="max-w-2xl space-y-3">
       <p className="text-sm text-muted-foreground">
@@ -74,7 +92,7 @@ function Workspaces() {
         only.
       </p>
       <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
-        {workspaces?.map((w) => (
+        {workspaces.map((w) => (
           <li key={w.id}>
             <Link
               href={`/w/${w.slug}`}

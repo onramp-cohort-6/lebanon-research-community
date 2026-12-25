@@ -451,6 +451,9 @@ function AskView({
                       {m.points?.[0]?.text ??
                         'The answer could not be generated.'}
                     </p>
+                    <p className="text-xs text-gray-600">
+                      This question did not count toward your hourly limit.
+                    </p>
                     {m === lastMessage && (
                       <Button
                         type="button"

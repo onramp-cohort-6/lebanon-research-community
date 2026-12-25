@@ -1,10 +1,11 @@
 ---
 id: TASK-30
 title: 'UI states: empty, loading, errors, blocked actions'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T11:52:07Z'
-updated_date: '2026-12-07T13:21:13Z'
+updated_date: '2026-12-24T18:47:31Z'
 labels:
   - frontend
 milestone: m-3
@@ -25,10 +26,10 @@ PROJECT_CONTEXT.md 4.10. Every message says what happened and what to do next.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Empty: an empty library, a search with no close match
-- [ ] #2 Loading: directory skeletons, AI answers as they stream
-- [ ] #3 Errors: the AI rate limit, an AI failure
-- [ ] #4 Blocked: a non-member rating, an admin rating their own club, a paper from another workspace (not found in this workspace)
+- [x] #1 Empty: an empty library, a search with no close match
+- [x] #2 Loading: directory skeletons, AI answers as they stream
+- [x] #3 Errors: the AI rate limit, an AI failure
+- [x] #4 Blocked: a non-member rating, an admin rating their own club, a paper from another workspace (not found in this workspace)
 <!-- AC:END -->
 
 ## Definition of Done
