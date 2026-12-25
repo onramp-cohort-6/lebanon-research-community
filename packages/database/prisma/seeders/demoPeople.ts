@@ -151,6 +151,10 @@ async function add(forEmail: string) {
 
   const ids = new Map<string, string>([['me', me.id]]);
   for (const p of DEMO) {
+    const existed = await prisma.user.findUnique({
+      where: { email: email(p.key) },
+      select: { id: true },
+    });
     const user = await prisma.user.upsert({
       where: { email: email(p.key) },
       create: {
@@ -171,15 +175,18 @@ async function add(forEmail: string) {
     });
     ids.set(p.key, user.id);
 
-    // Subtopics that are not seeded are left out
-    const subtopics = await prisma.subtopic.findMany({
-      where: { slug: { in: p.interests } },
-      select: { id: true },
-    });
-    await prisma.researcherInterest.createMany({
-      data: subtopics.map((s) => ({ userId: user.id, subtopicId: s.id })),
-      skipDuplicates: true,
-    });
+    // Only when this run creates the person, so a re-run keeps what they chose
+    // since, an empty set included
+    if (!existed) {
+      // Subtopics that are not seeded are left out
+      const subtopics = await prisma.subtopic.findMany({
+        where: { slug: { in: p.interests } },
+        select: { id: true },
+      });
+      await prisma.researcherInterest.createMany({
+        data: subtopics.map((s) => ({ userId: user.id, subtopicId: s.id })),
+      });
+    }
 
     if (!p.institution) continue;
     const org = await prisma.organization.findFirst({
