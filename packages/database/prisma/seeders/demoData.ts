@@ -189,6 +189,18 @@ export const PAPER_SUBTOPICS: Record<string, string[]> = {
   '2410.12850': ['deep-learning', 'natural-language-processing'],
 };
 
+/** One plain-English sentence for each demo paper's card, by arXiv id. */
+export const PAPER_TAKEAWAYS: Record<string, string> = {
+  '2201.11903':
+    'Showing a large language model a few worked examples with their steps makes it much better at maths and reasoning questions.',
+  '2403.18350':
+    'A simple benchmark for searching Arabic text by meaning, tested on how well it helps an AI answer questions from documents.',
+  '2106.02118':
+    'An AI that reads chest X-rays for signs of COVID-19 can support doctors in hospital, but it cannot replace their judgement.',
+  '2410.12850':
+    'Replacing some of the attention heads in a language model with a cheaper design saves memory on long texts and keeps the quality.',
+};
+
 /** Which library holds which paper (papers/<arxivId>.json), and who added it. */
 export const LIBRARY: { club: string; arxivId: string; addedBy: string }[] = [
   { club: 'beirut-ai-reading-club', arxivId: '2201.11903', addedBy: LAYLA },
