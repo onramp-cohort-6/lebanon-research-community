@@ -237,7 +237,12 @@ export class AchievementsService {
     const institutions = uniqueBy(
       scopes.map((s) => s.organization),
       (o) => o.id,
-    );
+    ).map((o) => ({
+      ...o,
+      wholeInstitution: scopes.some(
+        (s) => s.organizationId === o.id && s.unitId === null,
+      ),
+    }));
     const organizationId = query.institutionId ?? first.organizationId;
     const mine = scopes.filter((s) => s.organizationId === organizationId);
     if (mine.length === 0) {

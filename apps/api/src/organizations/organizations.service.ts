@@ -1,12 +1,16 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import type { Prisma } from '@repo/db';
 import type {
   InstitutionListResponse,
+  InstitutionRequestCreateRequest,
+  InstitutionRequestResponse,
   OrganizationDetailResponse,
   OrganizationKind,
   OrganizationListItem,
@@ -14,6 +18,8 @@ import type {
   OrganizationListResponse,
   OrganizationUnitKind,
 } from '@repo/contracts';
+
+const MAX_PENDING_REQUESTS = 3;
 
 const userSummarySelect = {
   id: true,
@@ -94,7 +100,58 @@ function toDetail(row: DetailRow): OrganizationDetailResponse {
 
 @Injectable()
 export class OrganizationsService {
+  private readonly logger = new Logger(OrganizationsService.name);
+
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Ask for an institution to be listed: a PENDING row for the platform admin.
+   * No unique key stops two equal names, so requests take one advisory lock
+   * and check behind it.
+   */
+  async request(
+    userId: string,
+    input: InstitutionRequestCreateRequest,
+  ): Promise<InstitutionRequestResponse> {
+    const created = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('institution-requests', 0))`;
+      // Raw SQL: Prisma's case-insensitive equals is ILIKE, where % and _ in
+      // a name would match other names
+      const [same] = await tx.$queryRaw<{ status: string }[]>`
+        SELECT status::text AS status FROM organization
+        WHERE lower(btrim(name)) = lower(${input.name}) AND status <> 'REJECTED'
+        ORDER BY (status = 'ACTIVE') DESC LIMIT 1`;
+      if (same) {
+        throw new ConflictException(
+          same.status === 'ACTIVE'
+            ? 'This institution is already listed.'
+            : 'This institution has already been requested.',
+        );
+      }
+      const waiting = await tx.organization.count({
+        where: { requestedById: userId, status: 'PENDING' },
+      });
+      if (waiting >= MAX_PENDING_REQUESTS) {
+        throw new BadRequestException(
+          `You can have up to ${MAX_PENDING_REQUESTS} requests waiting for review.`,
+        );
+      }
+      return tx.organization.create({
+        data: {
+          name: input.name,
+          shortName: input.shortName,
+          kind: input.kind,
+          city: input.city || null,
+          website: input.website ?? null,
+          status: 'PENDING',
+          requestedById: userId,
+        },
+        select: { id: true, name: true, shortName: true, status: true },
+      });
+    });
+    this.logger.log(`institution ${created.id} requested by ${userId}`);
+    return created;
+  }
 
   /** Every institution, for the platform admin, newest request first. */
   async findAll(
@@ -138,43 +195,94 @@ export class OrganizationsService {
     return toDetail(row);
   }
 
-  /** Approve a pending request: the institution is listed and can verify. */
+  /**
+   * Approve a pending request: the institution is listed and can verify, and
+   * whoever asked for it becomes its first admin.
+   */
   async approve(
     id: string,
     approvedById: string,
   ): Promise<OrganizationDetailResponse> {
-    return this.resolvePending(id, {
-      status: 'ACTIVE',
+    return this.resolvePending(
+      id,
       approvedById,
-      approvedAt: new Date(),
-    });
+      { status: 'ACTIVE', approvedById, approvedAt: new Date() },
+      async (tx) => {
+        const { requestedById } = await tx.organization.findUniqueOrThrow({
+          where: { id },
+          select: { requestedById: true },
+        });
+        if (requestedById) {
+          await tx.organizationAdmin.createMany({
+            data: [{ organizationId: id, userId: requestedById, unitId: null }],
+            skipDuplicates: true,
+          });
+        }
+        await tx.auditLog.create({
+          data: {
+            actorId: approvedById,
+            workspaceId: null,
+            action: 'INSTITUTION_APPROVED',
+            detail: { organizationId: id, firstAdminId: requestedById },
+          },
+        });
+      },
+    );
   }
 
-  async reject(id: string): Promise<OrganizationDetailResponse> {
-    return this.resolvePending(id, { status: 'REJECTED' });
+  async reject(
+    id: string,
+    rejectedById: string,
+  ): Promise<OrganizationDetailResponse> {
+    return this.resolvePending(
+      id,
+      rejectedById,
+      { status: 'REJECTED' },
+      async (tx) => {
+        await tx.auditLog.create({
+          data: {
+            actorId: rejectedById,
+            workspaceId: null,
+            action: 'INSTITUTION_REJECTED',
+            detail: { organizationId: id },
+          },
+        });
+      },
+    );
   }
 
   /**
    * Only PENDING requests can be approved or rejected. Filtering on status
-   * in the update itself keeps two admins from acting on the same one.
+   * in the update itself keeps two admins from acting on the same one, and
+   * `record` runs in the same transaction only for the one who won.
    */
   private async resolvePending(
     id: string,
+    actorId: string,
     data: Prisma.OrganizationUncheckedUpdateManyInput,
+    record: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<OrganizationDetailResponse> {
-    const { count } = await this.prisma.organization.updateMany({
-      where: { id, status: 'PENDING' },
-      data,
+    const decided = await this.prisma.forUser(actorId, async (tx) => {
+      const { count } = await tx.organization.updateMany({
+        where: { id, status: 'PENDING' },
+        data,
+      });
+      if (count === 0) return false;
+      await record(tx);
+      return true;
     });
 
     // Throws NotFoundException if the organization doesn't exist
     const organization = await this.findOne(id);
 
-    if (count === 0) {
+    if (!decided) {
       throw new ConflictException(
         `This institution is ${organization.status}; only pending requests can be approved or rejected`,
       );
     }
+    this.logger.log(
+      `institution ${id} ${organization.status.toLowerCase()} by ${actorId}`,
+    );
     return organization;
   }
 }

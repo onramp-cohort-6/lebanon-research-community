@@ -88,7 +88,12 @@ describe('Achievements: verification by the named institution (e2e)', () => {
     ]);
     expect(res.counts).toEqual({ pending: 4, verified: 0, rejected: 0 });
     expect(res.institutions).toEqual([
-      { id: w.org.aub, name: `Test AUB ${w.run}`, shortName: 'AUB' },
+      {
+        id: w.org.aub,
+        name: `Test AUB ${w.run}`,
+        shortName: 'AUB',
+        wholeInstitution: true,
+      },
     ]);
   });
 

@@ -369,7 +369,7 @@ A tenant row that points at another tenant row does so with a composite foreign 
 
 ## API contract
 
-95 routes, generated from the controllers on 2026-12-24. A PR that adds or changes a route updates this table (Definition of Done).
+98 routes, generated from the controllers on 2026-12-25. A PR that adds or changes a route updates this table (Definition of Done).
 
 There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
 
@@ -441,14 +441,17 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 
 ### Institutions
 
-| Method | Path                         | Who            | Request                                       | Response                               | Extra limit |
-| :----- | :--------------------------- | :------------- | :-------------------------------------------- | :------------------------------------- | :---------- |
-| GET    | `/institutions`              | signed in      | —                                             | `institutionListResponseSchema`        | —           |
-| GET    | `/institutions/leaderboard`  | signed in      | `institutionLeaderboardRequestSchema` (query) | `institutionLeaderboardResponseSchema` | —           |
-| GET    | `/organizations`             | platform admin | `organizationListRequestSchema` (query)       | `organizationListResponseSchema`       | —           |
-| GET    | `/organizations/:id`         | platform admin | —                                             | `organizationDetailResponseSchema`     | —           |
-| PATCH  | `/organizations/:id/approve` | platform admin | —                                             | `organizationActionResponseSchema`     | —           |
-| PATCH  | `/organizations/:id/reject`  | platform admin | —                                             | `organizationActionResponseSchema`     | —           |
+| Method | Path                         | Who                                    | Request                                       | Response                               | Extra limit |
+| :----- | :--------------------------- | :------------------------------------- | :-------------------------------------------- | :------------------------------------- | :---------- |
+| GET    | `/institutions`              | signed in                              | —                                             | `institutionListResponseSchema`        | —           |
+| GET    | `/institutions/leaderboard`  | signed in                              | `institutionLeaderboardRequestSchema` (query) | `institutionLeaderboardResponseSchema` | —           |
+| POST   | `/institutions/requests`     | signed in                              | `institutionRequestCreateRequestSchema`       | `institutionRequestResponseSchema`     | 10 an hour  |
+| GET    | `/organizations`             | platform admin                         | `organizationListRequestSchema` (query)       | `organizationListResponseSchema`       | —           |
+| GET    | `/organizations/:id`         | platform admin                         | —                                             | `organizationDetailResponseSchema`     | —           |
+| PATCH  | `/organizations/:id/approve` | platform admin                         | —                                             | `organizationActionResponseSchema`     | —           |
+| PATCH  | `/organizations/:id/reject`  | platform admin                         | —                                             | `organizationActionResponseSchema`     | —           |
+| GET    | `/organizations/:id/admins`  | organization admin (whole institution) | —                                             | `organizationAdminListResponseSchema`  | —           |
+| PUT    | `/organizations/:id/admins`  | organization admin (whole institution) | `organizationAdminsUpdateRequestSchema`       | `organizationAdminListResponseSchema`  | —           |
 
 ### Files
 
@@ -627,6 +630,8 @@ How Google treats what it receives is set by the account, not by this code, and 
 ## Organizations and units
 
 Organizations (universities, companies, research centres) are public identities, not tenants. Their faculties, schools, departments and divisions are `OrganizationUnit` rows: parts of one organization that nest up to four levels. An organization admin can be scoped to a unit, and the scope covers everything below it. Units can post, verify achievements and house labs. Separately, `Organization.parentId` links one real organization under another (a subsidiary under its holding company); a child organization keeps its own admins, units and name. Full rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §8.
+
+A missing institution is requested with `POST /institutions/requests` (task-55): any signed-in user, at most 3 requests waiting at a time, and no two institutions that are not `REJECTED` share a name in any letter case (the check runs behind one advisory lock). It is `PENDING`, and listed nowhere else, until a platform admin approves it; approval makes the requester its first admin of the whole institution. Those admins list and set each other with `GET` and `PUT /organizations/:id/admins`. `PUT` names the new set and the set the caller saw (409 if it changed meanwhile), keeps at least one admin and leaves unit admins alone. Approvals, rejections and every admin granted or removed write an `audit_log` row that holds ids only.
 
 ## Identity and sign-up
 
@@ -968,3 +973,6 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-25 — The public catalog lists only papers whose lookup found them; the others still open by id — until then a row is an identifier someone typed, and showing it could publish what a club is looking at (task-50)
 - 2026-12-25 — Catalog search is Postgres full-text on a generated column with a GIN index, over title and abstract only — no AI call, and unlike `paper_chunk` the table has no row-level security to rule the index out (task-50)
 - 2026-12-25 — Catalog cards carry no publication date and no institutions — Crossref and arXiv give us a year and author names; the date a club added a paper is not public (task-50)
+- 2026-12-25 — Whoever requested an institution becomes its first whole-institution admin on approval, in the same transaction — until now admins came only from the seed, and the requester is the one person known to care about it (task-55)
+- 2026-12-25 — Two institutions cannot be requested under one name by an advisory lock and a check, not a unique index — a rejected name must be free to ask again, and this needs no migration (task-55)
+- 2026-12-25 — Institution admins are set as a whole list, with the list the caller saw, under a lock on the organization row — two admins editing at once get a 409 instead of undoing each other, and the right to write is checked after the lock (task-55)

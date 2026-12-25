@@ -91,8 +91,13 @@ export default function OrganizationDetailPage() {
     setBusy(true);
     try {
       if (dialog === 'approve') {
-        await approve();
-        toast.success('Institution approved');
+        const { organization } = await approve();
+        const first = organization.requestedBy;
+        toast.success(
+          first
+            ? `Institution approved. ${first.name || first.email} is now its admin.`
+            : 'Institution approved',
+        );
       } else {
         await reject();
         toast.success('Request rejected');
@@ -298,7 +303,11 @@ export default function OrganizationDetailPage() {
             </DialogTitle>
             <DialogDescription>
               {dialog === 'approve'
-                ? 'It will appear in institution lists, researchers can add it as an affiliation, and its admins can verify achievements.'
+                ? `It will appear in institution lists, researchers can add it as an affiliation, and its admins can verify achievements.${
+                    org.requestedBy
+                      ? ` ${org.requestedBy.name || org.requestedBy.email}, who requested it, becomes its first admin.`
+                      : ''
+                  }`
                 : 'The request is closed and the institution is not listed. The requester can send a new request.'}
             </DialogDescription>
           </DialogHeader>
