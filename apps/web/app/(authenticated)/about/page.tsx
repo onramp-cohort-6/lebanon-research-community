@@ -9,7 +9,7 @@ const sections = [
   },
   {
     title: 'Clubs and labs',
-    body: 'Each club or lab has a private library, sessions and discussions that only its members see. The public directory shows a club’s name, topics, members and rating, never its papers.',
+    body: 'Each club or lab has a private library and sessions that only its members see. The public directory shows a club’s name, topics, members and rating, never its papers.',
   },
   {
     title: 'Verified achievements',
