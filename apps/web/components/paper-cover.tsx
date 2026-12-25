@@ -137,10 +137,11 @@ export function TopicChip({
   topic,
   className,
 }: {
-  topic: string;
+  topic: string | null; // null = untagged: no chip
   className?: string;
 }) {
   const topicName = useTopicName();
+  if (!topic) return null;
   return (
     <span
       className={cn('text-xs font-medium text-muted-foreground', className)}
