@@ -172,11 +172,24 @@ function JoinAction({
   );
 }
 
-const BLOCKED_TEXT = {
-  NOT_MEMBER: 'Only members can rate this club. Join it first.',
-  IS_ADMIN: 'Admins cannot rate their own club, which keeps rankings fair.',
-  IS_FOUNDER: 'Founders cannot rate their own club, which keeps rankings fair.',
-} as const;
+/** Why the viewer cannot rate the club, and what they can do about it. */
+function rateBlockedText(club: ClubDetailResponse) {
+  switch (club.rateBlockedReason) {
+    case 'IS_ADMIN':
+      return 'Admins cannot rate their own club, which keeps rankings fair. Ask your members to rate it.';
+    case 'IS_FOUNDER':
+      return 'Founders cannot rate their own club, which keeps rankings fair. Ask your members to rate it.';
+    case 'NOT_MEMBER':
+      if (club.hasPendingJoinRequest) {
+        return 'Only members can rate this club. You can rate it once an admin accepts your request.';
+      }
+      return club.joinPolicy === 'INVITE_ONLY'
+        ? 'Only members can rate this club. You can rate it once an admin invites you.'
+        : 'Only members can rate this club. Join it first.';
+    default:
+      return null;
+  }
+}
 
 type SubScoreKey = 'clarity' | 'activity' | 'mentorship';
 const SUB_SCORES: { key: SubScoreKey; label: string }[] = [
@@ -219,12 +232,9 @@ function RateAction({
     setOpen(next);
   };
 
-  if (club.rateBlockedReason) {
-    return (
-      <p className="text-sm text-gray-600">
-        {BLOCKED_TEXT[club.rateBlockedReason]}
-      </p>
-    );
+  const blockedText = rateBlockedText(club);
+  if (blockedText) {
+    return <p className="text-sm text-gray-600">{blockedText}</p>;
   }
 
   const submit = async () => {
@@ -345,7 +355,7 @@ export default function ClubPage({
   const { club, error, isLoading, join, cancelJoin, rate, update } =
     useClub(slug);
 
-  if (error) return <ErrorPanel error={error} />;
+  if (error && !club) return <ErrorPanel error={error} />;
   if (isLoading || !club) return <Skeleton className="h-80 rounded-lg" />;
 
   return (
