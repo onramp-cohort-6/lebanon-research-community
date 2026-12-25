@@ -2,6 +2,7 @@ import type { Queue } from 'bullmq';
 import { Logger } from '@nestjs/common';
 import type { PrismaService } from '../database/prisma.service';
 import type { FilesService } from '../files/files.service';
+import type { PaperDescribeService } from './describe/paper-describe.service';
 import type { PaperLookup } from './paper-lookup';
 import { PapersService } from './papers.service';
 
@@ -17,6 +18,7 @@ describe('PapersService.requeueStuckLookups', () => {
     { add } as unknown as Queue,
     {} as Queue,
     {} as PaperLookup,
+    {} as PaperDescribeService,
   );
 
   beforeEach(() => {
@@ -75,6 +77,7 @@ describe('PapersService.lookup', () => {
     {} as Queue,
     {} as Queue,
     lookupClient,
+    {} as PaperDescribeService,
   );
   const details = {
     title: 'Cedar rings',

@@ -15,13 +15,19 @@ import { PaperReadsController } from './paper-reads.controller';
 import { PaperReadsService } from './paper-reads.service';
 import { PapersController } from './papers.controller';
 import { PaperRatingsService } from './paper-ratings.service';
-import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
+import { PaperDescribeService } from './describe/paper-describe.service';
+import {
+  PaperDescribeProcessor,
+  PaperIndexProcessor,
+  PaperLookupProcessor,
+} from './papers.processor';
 import { PapersService } from './papers.service';
 import { AskService } from './ask/ask.service';
 import { PaperChatsService } from './ask/chats.service';
 import { ReadingService } from './reading/reading.service';
 import {
   LOOKUP_SWEEP_EVERY_MS,
+  PAPER_DESCRIBE_QUEUE,
   PAPER_INDEX_DEAD_QUEUE,
   PAPER_INDEX_QUEUE,
   PAPER_JOBS,
@@ -41,6 +47,16 @@ import {
           attempts: 3,
           backoff: { type: 'exponential', delay: 5000 },
           // The fixed job id lets a later add or the sweep queue it again
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
+      },
+      {
+        name: PAPER_DESCRIBE_QUEUE,
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 5000 },
+          // The fixed job id lets the next club that adds the paper try again
           removeOnComplete: true,
           removeOnFail: true,
         },
@@ -72,7 +88,9 @@ import {
     AskService,
     PaperChatsService,
     LibrarySearchService,
+    PaperDescribeService,
     PaperLookupProcessor,
+    PaperDescribeProcessor,
     PaperIndexProcessor,
     PaperIndexService,
     {

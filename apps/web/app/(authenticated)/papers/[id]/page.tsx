@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton, ShareButton } from '@/components/paper-actions';
 import { PaperTile } from '@/components/paper-card';
+import { AiMark } from '@/components/provenance';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { ErrorPanel } from '@/components/state-panel';
 
@@ -121,7 +122,9 @@ export default function PaperPage({
 
           {paper.takeaway && (
             <section className="border-l-2 border-cedar-500 pl-5">
-              <p className="eyebrow mb-2">In one sentence</p>
+              <p className="eyebrow mb-2 flex items-center gap-2">
+                In one sentence <AiMark />
+              </p>
               <p className="font-display text-xl leading-snug font-semibold md:text-2xl">
                 {paper.takeaway}
               </p>

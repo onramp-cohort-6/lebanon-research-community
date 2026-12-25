@@ -1,9 +1,16 @@
+import { Logger } from '@nestjs/common';
 import { UnrecoverableError, type Job } from 'bullmq';
+import { AiProviderError } from '../ai/ai-provider';
+import type { PaperDescribeService } from './describe/paper-describe.service';
 import type {
   PaperIndexJob,
   PaperIndexService,
 } from './indexing/paper-index.service';
-import { PaperIndexProcessor, PaperLookupProcessor } from './papers.processor';
+import {
+  PaperDescribeProcessor,
+  PaperIndexProcessor,
+  PaperLookupProcessor,
+} from './papers.processor';
 import type { PaperLookupJob, PapersService } from './papers.service';
 
 const data: PaperIndexJob = {
@@ -79,11 +86,58 @@ describe('PaperLookupProcessor', () => {
     };
     const processor = new PaperLookupProcessor(
       papers as unknown as PapersService,
+      {} as PaperDescribeService,
     );
 
     await expect(
       processor.process({ name: 'sweep', data: {} } as Job<PaperLookupJob>),
     ).resolves.toBe('queued 3');
     expect(papers.lookup).not.toHaveBeenCalled();
+  });
+
+  // SKIPPED: the try before saved the details but could not queue
+  it.each([
+    ['FOUND', 1],
+    ['SKIPPED', 1],
+    ['NOT_FOUND', 0],
+    ['FAILED', 0],
+  ])(
+    'after a lookup that ends %s, asks for %i description',
+    async (status, times) => {
+      jest.spyOn(Logger.prototype, 'log').mockImplementation();
+      const request = jest.fn();
+      const processor = new PaperLookupProcessor(
+        {
+          lookup: jest.fn().mockResolvedValue(status),
+        } as unknown as PapersService,
+        { request } as unknown as PaperDescribeService,
+      );
+      await processor.process({
+        name: 'lookup',
+        data: { paperId: 'p1' },
+        attemptsMade: 0,
+        opts: {},
+      } as Job<PaperLookupJob>);
+      expect(request).toHaveBeenCalledTimes(times);
+    },
+  );
+});
+
+describe('PaperDescribeProcessor', () => {
+  it.each([
+    ['REFUSED', true],
+    ['RATE_LIMITED', false],
+  ] as const)('a %s call ends the job for good: %s', async (status, final) => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const describing = {
+      describe: jest.fn().mockRejectedValue(new AiProviderError(status, 'no')),
+    };
+    const processor = new PaperDescribeProcessor(
+      describing as unknown as PaperDescribeService,
+    );
+    const error: unknown = await processor
+      .process({ data: { paperId: 'p1' }, attemptsMade: 0, opts: {} } as never)
+      .catch((e: unknown) => e);
+    expect(error instanceof UnrecoverableError).toBe(final);
   });
 });
