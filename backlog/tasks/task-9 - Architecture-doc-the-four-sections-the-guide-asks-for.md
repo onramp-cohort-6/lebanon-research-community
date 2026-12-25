@@ -1,9 +1,11 @@
 ---
 id: TASK-9
 title: 'Architecture doc: the four sections the guide asks for'
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:51:39Z'
+updated_date: '2026-12-24T11:12:22Z'
 labels:
   - docs
 milestone: m-0
@@ -11,6 +13,13 @@ dependencies: []
 priority: medium
 type: docs
 ordinal: 9000
+field_updated_at:
+  status: '2026-12-24T11:02:46.034Z'
+  assignee: '2026-12-24T11:02:46.034Z'
+workflow_history:
+  - at: '2026-12-24T11:02:46Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -21,9 +30,9 @@ The guide's architecture document needs: an ERD of all domain models with the te
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ARCHITECTURE.md has the four sections
-- [ ] #2 Every endpoint already on main is in the API contract table
-- [ ] #3 Data privacy lists what we send to the AI provider and what we never send
+- [x] #1 ARCHITECTURE.md has the four sections
+- [x] #2 Every endpoint already on main is in the API contract table
+- [x] #3 Data privacy lists what we send to the AI provider and what we never send
 <!-- AC:END -->
 
 ## Definition of Done

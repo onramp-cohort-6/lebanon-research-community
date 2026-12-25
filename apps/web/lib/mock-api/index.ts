@@ -1,7 +1,7 @@
 /**
- * In-browser stand-in for the public paper catalog, the only endpoints the API
- * does not have yet. Enabled with NEXT_PUBLIC_API_MOCKS=true; task-50 builds
- * the real ones and deletes this folder.
+ * In-browser stand-in for the public paper catalog. Enabled with
+ * NEXT_PUBLIC_API_MOCKS=true. The API has the real endpoints; task-50 moves the
+ * screens to them and deletes this folder.
  */
 import type {
   PaperCardResponse,
@@ -14,11 +14,12 @@ import { catalogPapers } from './papers';
 export const NOT_MOCKED = Symbol('not-mocked');
 
 function toCard(p: (typeof catalogPapers)[number]): PaperCardResponse {
-  // Copy only card fields; the abstract is detail-only
+  // Copy only card fields
   const card = { ...p } as Partial<typeof p>;
   delete card.abstract;
+  delete card.publishedAt;
   return {
-    ...(card as Omit<typeof p, 'abstract'>),
+    ...(card as Omit<typeof p, 'abstract' | 'publishedAt'>),
     viewerCollectionIds: [],
     workspaceCopies: [],
   };
@@ -41,12 +42,12 @@ function list(query: URLSearchParams): PaperFeedResponse {
             ...p.subtopics,
           ].some((s) => s.toLowerCase().includes(q))),
     )
-    .map(toCard)
     .sort((a, b) =>
       cited
         ? (b.citationCount ?? 0) - (a.citationCount ?? 0)
-        : String(b.publishedAt).localeCompare(String(a.publishedAt)),
-    );
+        : b.publishedAt.localeCompare(a.publishedAt),
+    )
+    .map(toCard);
   return { papers, nextCursor: null };
 }
 

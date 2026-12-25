@@ -2,7 +2,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 /**
  * When true, the public paper catalog is answered by lib/mock-api in the
- * browser until the API has it (task-50). Everything else is real.
+ * browser until its screens move to the API (task-50). Everything else is real.
  */
 const USE_MOCKS = process.env.NEXT_PUBLIC_API_MOCKS === 'true';
 

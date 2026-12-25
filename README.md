@@ -64,7 +64,7 @@ The URLs are the same as above. Stop `npm run dev` first, because both use ports
 
 ### Mock API mode
 
-The public paper catalog (`/papers`, and the papers tab of the search page) has screens before its API endpoints exist (task-50). With `NEXT_PUBLIC_API_MOCKS=true` (the default in `apps/web/.env.example` and the Docker image), the browser answers those two endpoints from `apps/web/lib/mock-api`. Everything else, sign-in included, is always real.
+The public paper catalog (`/papers`, and the papers tab of the search page) is on the API, but its screens still read demo data (task-50). With `NEXT_PUBLIC_API_MOCKS=true` (the default in `apps/web/.env.example` and the Docker image), the browser answers those two endpoints from `apps/web/lib/mock-api`. Everything else, sign-in included, is always real.
 
 ### Signing in
 

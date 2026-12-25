@@ -14,6 +14,618 @@ The product, the tenant model and the privacy rules are described in [`PROJECT_C
 | `api`      | `apps/api/Dockerfile`, NestJS (`app` profile)             | 3001        |
 | `web`      | `apps/web/Dockerfile`, Next.js standalone (`app` profile) | 3000        |
 
+## Data model
+
+Every model in [`schema.prisma`](packages/database/prisma/schema.prisma), with its keys only. Columns, constraints and indexes are in [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md), which also describes tables that are not built yet. Table and column names are the database names. A column marked `TENANT` is the `workspace_id` that scopes a row to one workspace.
+
+```mermaid
+erDiagram
+  %% ---- people and sign-in
+  User {
+    uuid id PK
+    uuid avatar_file_id FK
+  }
+  ResearcherProfile {
+    uuid user_id PK, FK
+  }
+  EmailPreference {
+    uuid user_id PK, FK
+  }
+  EmailConsentEvent {
+    uuid id PK
+    uuid user_id FK
+  }
+  ClubUpdatesEmail {
+    uuid user_id PK, FK
+    date day PK
+  }
+  Session {
+    string id PK
+    uuid user_id FK
+  }
+  MagicLink {
+    uuid id PK
+    uuid user_id FK
+  }
+  Connection {
+    uuid id PK
+    uuid user_low_id FK
+    uuid user_high_id FK
+    uuid requester_id FK
+  }
+  ResearcherInterest {
+    uuid user_id PK, FK
+    uuid subtopic_id PK, FK
+  }
+  User ||--o| ResearcherProfile : "has"
+  User ||--o{ ResearcherInterest : "picks"
+  User ||--o| EmailPreference : "has"
+  User ||--o{ EmailConsentEvent : "gave"
+  User ||--o{ ClubUpdatesEmail : "gets"
+  User ||--o{ Session : "signed in"
+  User |o--o{ MagicLink : "for"
+  User ||--o{ Connection : "low id"
+  User ||--o{ Connection : "high id"
+  User ||--o{ Connection : "requester"
+
+  %% ---- institutions and achievements
+  Organization {
+    uuid id PK
+    uuid parent_id FK
+    uuid requested_by_id FK
+    uuid approved_by_id FK
+  }
+  OrganizationUnit {
+    uuid id PK
+    uuid organization_id FK
+    uuid parent_id FK
+  }
+  OrganizationAdmin {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    uuid unit_id FK
+  }
+  Affiliation {
+    uuid id PK
+    uuid user_id FK
+    uuid organization_id FK
+    uuid unit_id FK
+  }
+  Achievement {
+    uuid id PK
+    uuid user_id FK
+    uuid organization_id FK
+    uuid unit_id FK
+    uuid reviewed_by_id FK
+  }
+  InstitutionRanking {
+    uuid organization_id PK, FK
+  }
+  Organization ||--o| InstitutionRanking : "ranked as"
+  Organization |o--o{ Organization : "parent of"
+  User |o--o{ Organization : "requested"
+  User |o--o{ Organization : "approved"
+  Organization ||--o{ OrganizationUnit : "has"
+  OrganizationUnit |o--o{ OrganizationUnit : "parent of"
+  Organization ||--o{ OrganizationAdmin : "has"
+  OrganizationUnit |o--o{ OrganizationAdmin : "scopes"
+  User ||--o{ OrganizationAdmin : "is"
+  User ||--o{ Affiliation : "has"
+  Organization ||--o{ Affiliation : "at"
+  OrganizationUnit |o--o{ Affiliation : "in"
+  User ||--o{ Achievement : "logs"
+  Organization |o--o{ Achievement : "asked to verify"
+  OrganizationUnit |o--o{ Achievement : "asked to verify"
+  User |o--o{ Achievement : "reviewed"
+
+  %% ---- files
+  StoredFile {
+    uuid id PK
+    uuid owner_id FK
+    uuid workspace_id FK "TENANT, paper PDFs only"
+  }
+  User ||--o{ StoredFile : "owns"
+  StoredFile |o--o| User : "avatar of"
+
+  %% ---- workspaces (the tenant)
+  Workspace {
+    uuid id PK "the tenant"
+    uuid founder_id FK
+    uuid organization_id FK
+    uuid unit_id FK
+  }
+  Membership {
+    uuid workspace_id PK, FK "TENANT"
+    uuid user_id PK, FK
+  }
+  ClubSession {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid host_id FK
+  }
+  JoinRequest {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid user_id FK
+    uuid decided_by_id FK
+  }
+  Invitation {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid user_id FK
+    uuid invited_by_id FK
+  }
+  ClubRating {
+    uuid workspace_id PK, FK "TENANT"
+    uuid user_id PK, FK
+  }
+  Notification {
+    uuid id PK
+    uuid user_id FK
+    uuid workspace_id FK "TENANT, nullable"
+  }
+  AuditLog {
+    uuid id PK
+    uuid actor_id FK
+    uuid workspace_id FK "TENANT, nullable"
+  }
+  WorkspaceSubtopic {
+    uuid workspace_id PK, FK "TENANT"
+    uuid subtopic_id PK, FK
+  }
+  Workspace ||--o{ WorkspaceSubtopic : "tagged"
+  User |o--o{ Workspace : "founded"
+  Organization |o--o{ Workspace : "houses"
+  OrganizationUnit |o--o{ Workspace : "houses"
+  Workspace ||--o{ Membership : "has"
+  User ||--o{ Membership : "has"
+  Workspace ||--o{ ClubSession : "holds"
+  User |o--o{ ClubSession : "hosts"
+  Workspace ||--o{ JoinRequest : "receives"
+  User ||--o{ JoinRequest : "asks"
+  User |o--o{ JoinRequest : "decided"
+  Workspace ||--o{ Invitation : "sends"
+  User |o--o{ Invitation : "invited"
+  User |o--o{ Invitation : "invited by"
+  Workspace ||--o{ ClubRating : "rated by"
+  User ||--o{ ClubRating : "gives"
+  Workspace |o--o{ StoredFile : "holds"
+  User ||--o{ Notification : "receives"
+  Workspace |o--o{ Notification : "about"
+  User |o--o{ AuditLog : "acted"
+  Workspace |o--o{ AuditLog : "about"
+
+  %% ---- library and AI
+  Paper {
+    uuid id PK
+  }
+  PaperAuthor {
+    uuid paper_id PK, FK
+    int position PK
+  }
+  WorkspacePaper {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid paper_id FK
+    uuid pdf_file_id FK
+    uuid added_by_id FK
+  }
+  PaperChunk {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid workspace_paper_id FK
+  }
+  PaperSummary {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid workspace_paper_id FK
+  }
+  PaperNote {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid workspace_paper_id FK
+    uuid user_id FK
+    uuid parent_id FK
+  }
+  PaperChat {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid user_id FK
+    uuid workspace_paper_id FK
+  }
+  ChatMessage {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid chat_id FK
+  }
+  ChatCitation {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid message_id FK
+    uuid workspace_paper_id FK
+    uuid chunk_id FK
+  }
+  AiRun {
+    uuid id PK
+    uuid user_id FK
+    uuid workspace_id FK "TENANT, nullable"
+  }
+  PaperRead {
+    uuid workspace_id PK, FK "TENANT"
+    uuid workspace_paper_id PK, FK
+    uuid user_id PK, FK
+  }
+  PaperRating {
+    uuid id PK
+    uuid workspace_id FK "TENANT"
+    uuid workspace_paper_id FK
+    uuid user_id FK
+  }
+  Paper ||--o{ PaperAuthor : "lists"
+  WorkspacePaper ||--o{ PaperRead : "opened"
+  User ||--o{ PaperRead : "opened"
+  WorkspacePaper ||--o{ PaperRating : "rated"
+  User ||--o{ PaperRating : "gives"
+  Paper |o--o{ WorkspacePaper : "copied as"
+  Workspace ||--o{ WorkspacePaper : "keeps"
+  User |o--o{ WorkspacePaper : "added"
+  StoredFile |o--o| WorkspacePaper : "PDF of"
+  WorkspacePaper ||--o{ PaperChunk : "split into"
+  WorkspacePaper ||--o{ PaperSummary : "cached answers"
+  WorkspacePaper ||--o{ PaperNote : "noted in"
+  Workspace ||--o{ PaperNote : "holds"
+  Workspace ||--o{ PaperRating : "scopes"
+  Workspace ||--o{ PaperRead : "scopes"
+  User ||--o{ PaperNote : "writes"
+  PaperNote |o--o{ PaperNote : "reply to"
+  Workspace ||--o{ PaperChat : "holds"
+  User ||--o{ PaperChat : "owns"
+  WorkspacePaper |o--o{ PaperChat : "about"
+  PaperChat ||--o{ ChatMessage : "has"
+  ChatMessage ||--o{ ChatCitation : "cites"
+  WorkspacePaper ||--o{ ChatCitation : "cited in"
+  PaperChunk |o--o{ ChatCitation : "passage"
+  User |o--o{ AiRun : "made"
+  Workspace |o--o{ AiRun : "metered"
+
+  %% ---- topics and reading lists
+  Topic {
+    uuid id PK
+  }
+  Subtopic {
+    uuid id PK
+    uuid topic_id FK
+  }
+  PaperSubtopic {
+    uuid paper_id PK, FK
+    uuid subtopic_id PK, FK
+  }
+  Collection {
+    uuid id PK
+    uuid user_id FK
+  }
+  CollectionPaper {
+    uuid collection_id PK, FK
+    uuid paper_id PK, FK
+    uuid user_id FK
+  }
+  Topic ||--o{ Subtopic : "has"
+  Subtopic ||--o{ ResearcherInterest : "picked in"
+  Subtopic ||--o{ WorkspaceSubtopic : "tags"
+  Subtopic ||--o{ PaperSubtopic : "tags"
+  Paper ||--o{ PaperSubtopic : "tagged"
+  User ||--o{ Collection : "keeps"
+  Collection ||--o{ CollectionPaper : "holds"
+  Paper ||--o{ CollectionPaper : "saved in"
+```
+
+A tenant row that points at another tenant row does so with a composite foreign key that includes `workspace_id`, except `ChatCitation.chunk_id`, which references the chunk's id alone. `ChatMessage.user_id` and `ChatCitation.user_id` hold the chat's author for row-level security and are not foreign keys.
+
+"Tenant-scoped" means the model has a `workspace_id` column (see [Workspaces](#workspaces) and [`docs/row-level-security.md`](docs/row-level-security.md)).
+
+| Model              | Tenant-scoped                                     | Schema  |
+| :----------------- | :------------------------------------------------ | :------ |
+| User               | no                                                | public  |
+| ResearcherProfile  | no                                                | public  |
+| EmailPreference    | no                                                | public  |
+| EmailConsentEvent  | no                                                | public  |
+| ClubUpdatesEmail   | no                                                | public  |
+| ResearcherInterest | no                                                | public  |
+| Session            | no                                                | private |
+| MagicLink          | no                                                | private |
+| Connection         | no                                                | public  |
+| Organization       | no                                                | public  |
+| OrganizationUnit   | no                                                | public  |
+| OrganizationAdmin  | no                                                | public  |
+| Affiliation        | no                                                | public  |
+| Achievement        | no                                                | public  |
+| InstitutionRanking | no                                                | public  |
+| StoredFile         | yes for paper PDFs (`workspace_id` null if not)   | public  |
+| Workspace          | the tenant itself                                 | public  |
+| Membership         | yes (readable by everyone, written only in scope) | public  |
+| ClubSession        | yes                                               | public  |
+| JoinRequest        | yes                                               | public  |
+| Invitation         | yes                                               | public  |
+| ClubRating         | yes                                               | public  |
+| WorkspaceSubtopic  | yes (readable by everyone, written only in scope) | public  |
+| Notification       | when `workspace_id` is set                        | public  |
+| AuditLog           | when `workspace_id` is set                        | public  |
+| Paper              | no (shared catalog)                               | public  |
+| PaperAuthor        | no (shared catalog)                               | public  |
+| WorkspacePaper     | yes                                               | public  |
+| PaperChunk         | yes                                               | public  |
+| PaperSummary       | yes                                               | public  |
+| PaperRead          | yes (each member reads only their own)            | public  |
+| PaperRating        | yes                                               | public  |
+| PaperNote          | yes                                               | public  |
+| PaperChat          | yes                                               | public  |
+| ChatMessage        | yes                                               | public  |
+| ChatCitation       | yes                                               | public  |
+| AiRun              | when `workspace_id` is set                        | public  |
+| Topic              | no                                                | public  |
+| Subtopic           | no                                                | public  |
+| PaperSubtopic      | no (shared catalog)                               | public  |
+| Collection         | no (private to its owner)                         | public  |
+| CollectionPaper    | no (private to its owner)                         | public  |
+
+## API contract
+
+97 routes, generated from the controllers on 2026-12-25. A PR that adds or changes a route updates this table (Definition of Done).
+
+There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
+
+"Who" means:
+
+- **public**: no session.
+- **signed in**: any signed-in user. A note in brackets is a further check made in the service.
+- **member**, **moderator**, **admin**: that role or higher in the workspace in the path, checked by `WorkspaceGuard` (a non-member gets 404).
+- **platform admin**: `@PlatformAdmin()`.
+- **organization admin**: an `OrganizationAdmin` row, checked in the service.
+
+### Health and sign-in
+
+| Method | Path                      | Who       | Request                        | Response                        | Extra limit                                  |
+| :----- | :------------------------ | :-------- | :----------------------------- | :------------------------------ | :------------------------------------------- |
+| GET    | `/`                       | public    | —                              | plain text                      | none (skips all limits)                      |
+| POST   | `/auth/magic-link`        | public    | `magicLinkRequestSchema`       | `magicLinkResponseSchema`       | 3 per address per 15 min, 20 per IP per hour |
+| POST   | `/auth/magic-link/verify` | public    | `magicLinkVerifyRequestSchema` | `magicLinkVerifyResponseSchema` | —                                            |
+| POST   | `/auth/logout`            | signed in | —                              | `logoutResponseSchema`          | 60 per IP per min, instead of the usual ones |
+| GET    | `/auth/me`                | signed in | —                              | `userResponseSchema`            | —                                            |
+
+### Own account
+
+| Method | Path                            | Who       | Request                               | Response                           | Extra limit |
+| :----- | :------------------------------ | :-------- | :------------------------------------ | :--------------------------------- | :---------- |
+| PATCH  | `/me`                           | signed in | `meUpdateRequestSchema`               | `userResponseSchema`               | —           |
+| PUT    | `/me/avatar`                    | signed in | `avatarSetRequestSchema`              | `userResponseSchema`               | —           |
+| DELETE | `/me/avatar`                    | signed in | —                                     | `userResponseSchema`               | —           |
+| GET    | `/me/email-preferences`         | signed in | —                                     | `emailPreferencesResponseSchema`   | —           |
+| PUT    | `/me/email-preferences`         | signed in | `emailPreferencesUpdateRequestSchema` | `emailPreferencesResponseSchema`   | —           |
+| POST   | `/me/email-preferences/dismiss` | signed in | —                                     | — (204)                            | —           |
+| POST   | `/me/email-preferences/shown`   | signed in | —                                     | — (204)                            | —           |
+| GET    | `/me/notifications`             | signed in | —                                     | `notificationListResponseSchema`   | —           |
+| PUT    | `/me/notifications/read`        | signed in | —                                     | — (204)                            | —           |
+| GET    | `/me/reading`                   | signed in | —                                     | `workspacePaperListResponseSchema` | —           |
+
+### Email unsubscribe
+
+| Method | Path                 | Who                   | Request                               | Response                         | Extra limit |
+| :----- | :------------------- | :-------------------- | :------------------------------------ | :------------------------------- | :---------- |
+| POST   | `/email/unsubscribe` | public (signed token) | `emailUnsubscribeQuerySchema` (query) | `emailUnsubscribeResponseSchema` | 20 per min  |
+
+### Researchers and connections
+
+| Method | Path                                  | Who                          | Request                                      | Response                              | Extra limit |
+| :----- | :------------------------------------ | :--------------------------- | :------------------------------------------- | :------------------------------------ | :---------- |
+| GET    | `/researchers`                        | signed in                    | `researcherListRequestSchema` (query)        | `researcherListResponseSchema`        | —           |
+| GET    | `/researchers/:id`                    | signed in                    | —                                            | `researcherProfileResponseSchema`     | —           |
+| POST   | `/researchers/:id/connection`         | signed in (finished profile) | —                                            | `connectionStateResponseSchema`       | 30 per hour |
+| POST   | `/researchers/:id/connection/accept`  | signed in                    | `connectionAnswerRequestSchema`              | `connectionStateResponseSchema`       | —           |
+| POST   | `/researchers/:id/connection/decline` | signed in                    | `connectionAnswerRequestSchema`              | `connectionStateResponseSchema`       | —           |
+| DELETE | `/researchers/:id/connection`         | signed in                    | `connectionRemoveRequestSchema` (query)      | `connectionStateResponseSchema`       | —           |
+| GET    | `/researchers/:id/connections`        | signed in                    | `connectionPageRequestSchema` (query)        | `connectionListResponseSchema`        | —           |
+| GET    | `/me/connection-requests`             | signed in                    | `connectionRequestListRequestSchema` (query) | `connectionRequestListResponseSchema` | —           |
+
+### Achievements
+
+| Method | Path                                     | Who                                   | Request                                  | Response                          | Extra limit |
+| :----- | :--------------------------------------- | :------------------------------------ | :--------------------------------------- | :-------------------------------- | :---------- |
+| GET    | `/achievements/mine`                     | signed in                             | —                                        | `achievementListResponseSchema`   | —           |
+| GET    | `/achievements/recent`                   | signed in                             | —                                        | `achievementListResponseSchema`   | —           |
+| GET    | `/achievements/verification-queue`       | organization admin                    | `verificationQueueRequestSchema` (query) | `verificationQueueResponseSchema` | —           |
+| POST   | `/achievements`                          | signed in                             | `achievementCreateRequestSchema`         | `achievementResponseSchema`       | —           |
+| PATCH  | `/achievements/:id`                      | signed in (owner)                     | `achievementUpdateRequestSchema`         | `achievementResponseSchema`       | —           |
+| DELETE | `/achievements/:id`                      | signed in (owner)                     | —                                        | — (204)                           | —           |
+| POST   | `/achievements/:id/request-verification` | signed in (owner)                     | —                                        | `achievementResponseSchema`       | —           |
+| POST   | `/achievements/:id/withdraw`             | signed in (owner)                     | —                                        | `achievementResponseSchema`       | —           |
+| PATCH  | `/achievements/:id/review`               | organization admin (not on own entry) | `achievementReviewRequestSchema`         | `achievementResponseSchema`       | —           |
+
+### Institutions
+
+| Method | Path                         | Who            | Request                                       | Response                               | Extra limit |
+| :----- | :--------------------------- | :------------- | :-------------------------------------------- | :------------------------------------- | :---------- |
+| GET    | `/institutions`              | signed in      | —                                             | `institutionListResponseSchema`        | —           |
+| GET    | `/institutions/leaderboard`  | signed in      | `institutionLeaderboardRequestSchema` (query) | `institutionLeaderboardResponseSchema` | —           |
+| GET    | `/organizations`             | platform admin | `organizationListRequestSchema` (query)       | `organizationListResponseSchema`       | —           |
+| GET    | `/organizations/:id`         | platform admin | —                                             | `organizationDetailResponseSchema`     | —           |
+| PATCH  | `/organizations/:id/approve` | platform admin | —                                             | `organizationActionResponseSchema`     | —           |
+| PATCH  | `/organizations/:id/reject`  | platform admin | —                                             | `organizationActionResponseSchema`     | —           |
+
+### Files
+
+| Method | Path                  | Who                                                                        | Request                     | Response                     | Extra limit |
+| :----- | :-------------------- | :------------------------------------------------------------------------- | :-------------------------- | :--------------------------- | :---------- |
+| POST   | `/files/uploads`      | signed in (a paper PDF: moderator of the workspace in the body)            | `uploadCreateRequestSchema` | `uploadCreateResponseSchema` | 30 per hour |
+| POST   | `/files/:id/complete` | signed in (owner)                                                          | —                           | `fileResponseSchema`         | —           |
+| GET    | `/files/:id/content`  | signed in (avatar: anyone; paper PDF: its members; other files: the owner) | —                           | 302 to a signed link         | —           |
+
+### Clubs (public directory)
+
+| Method | Path                  | Who                                       | Request                          | Response                   | Extra limit |
+| :----- | :-------------------- | :---------------------------------------- | :------------------------------- | :------------------------- | :---------- |
+| GET    | `/clubs`              | signed in                                 | `clubListRequestSchema` (query)  | `clubListResponseSchema`   | —           |
+| POST   | `/clubs`              | signed in (finished profile)              | `clubCreateRequestSchema`        | `clubDetailResponseSchema` | —           |
+| GET    | `/clubs/:slug`        | signed in                                 | —                                | `clubDetailResponseSchema` | —           |
+| POST   | `/clubs/:slug/join`   | signed in (finished profile)              | `joinRequestCreateRequestSchema` | `clubDetailResponseSchema` | 20 per hour |
+| DELETE | `/clubs/:slug/join`   | signed in                                 | —                                | `clubDetailResponseSchema` | —           |
+| PUT    | `/clubs/:slug/rating` | club member (not an admin or the founder) | `clubRatingCreateRequestSchema`  | `clubDetailResponseSchema` | —           |
+
+### Workspaces and members
+
+| Method | Path                                                     | Who       | Request                          | Response                         | Extra limit |
+| :----- | :------------------------------------------------------- | :-------- | :------------------------------- | :------------------------------- | :---------- |
+| GET    | `/workspaces/mine`                                       | signed in | —                                | `workspaceListResponseSchema`    | —           |
+| GET    | `/workspaces/:workspaceId`                               | member    | —                                | `workspaceSummaryResponseSchema` | —           |
+| PATCH  | `/workspaces/:workspaceId`                               | admin     | `clubUpdateRequestSchema`        | `clubDetailResponseSchema`       | —           |
+| GET    | `/workspaces/:workspaceId/members`                       | member    | —                                | `memberListResponseSchema`       | —           |
+| PATCH  | `/workspaces/:workspaceId/members/:userId`               | admin     | `memberRoleUpdateRequestSchema`  | `memberListResponseSchema`       | —           |
+| PATCH  | `/workspaces/:workspaceId/join-requests/:requestId`      | admin     | `joinRequestReviewRequestSchema` | `memberListResponseSchema`       | —           |
+| POST   | `/workspaces/:workspaceId/join-requests/:requestId/undo` | admin     | —                                | `memberListResponseSchema`       | —           |
+| GET    | `/workspaces/:workspaceId/ai/usage`                      | member    | —                                | `aiUsageResponseSchema`          | —           |
+
+### Invitations
+
+| Method | Path                                                 | Who                                              | Request                         | Response                          | Extra limit |
+| :----- | :--------------------------------------------------- | :----------------------------------------------- | :------------------------------ | :-------------------------------- | :---------- |
+| GET    | `/workspaces/:workspaceId/invitations`               | admin                                            | —                               | `invitationListResponseSchema`    | —           |
+| POST   | `/workspaces/:workspaceId/invitations`               | admin                                            | `invitationCreateRequestSchema` | `invitationListResponseSchema`    | 30 per hour |
+| DELETE | `/workspaces/:workspaceId/invitations/:invitationId` | admin                                            | —                               | `invitationListResponseSchema`    | —           |
+| POST   | `/invitations/preview`                               | signed in (the person invited)                   | `invitationTokenRequestSchema`  | `invitationPreviewResponseSchema` | —           |
+| POST   | `/invitations/accept`                                | signed in (the person invited, finished profile) | `invitationTokenRequestSchema`  | `workspaceSummaryResponseSchema`  | —           |
+
+### Club sessions
+
+| Method | Path                                           | Who       | Request                          | Response                        | Extra limit |
+| :----- | :--------------------------------------------- | :-------- | :------------------------------- | :------------------------------ | :---------- |
+| GET    | `/me/sessions`                                 | signed in | —                                | `clubSessionListResponseSchema` | —           |
+| GET    | `/workspaces/:workspaceId/sessions`            | member    | —                                | `clubSessionListResponseSchema` | —           |
+| POST   | `/workspaces/:workspaceId/sessions`            | moderator | `clubSessionCreateRequestSchema` | `clubSessionResponseSchema`     | —           |
+| PATCH  | `/workspaces/:workspaceId/sessions/:sessionId` | moderator | `clubSessionUpdateRequestSchema` | `clubSessionResponseSchema`     | —           |
+
+### Library and AI
+
+All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
+
+| Method | Path                       | Who                 | Request                                     | Response                                                                                     | Extra limit                      |
+| :----- | :------------------------- | :------------------ | :------------------------------------------ | :------------------------------------------------------------------------------------------- | :------------------------------- |
+| GET    | `…`                        | member              | —                                           | `workspacePaperListResponseSchema`                                                           | —                                |
+| POST   | `…`                        | moderator           | `paperAddRequestSchema`                     | `workspacePaperResponseSchema`                                                               | —                                |
+| POST   | `…/semantic-search`        | member              | `librarySearchRequestSchema`                | `librarySearchResponseSchema`                                                                | 20 per min                       |
+| GET    | `…/search`                 | member              | `libraryKeywordSearchRequestSchema` (query) | `libraryKeywordSearchResponseSchema`                                                         | —                                |
+| GET    | `…/:paperId/text`          | member              | —                                           | `paperReaderResponseSchema`                                                                  | —                                |
+| PUT    | `…/:paperId/read`          | member              | —                                           | — (204)                                                                                      | —                                |
+| GET    | `…/:paperId/rating`        | member              | —                                           | `paperRatingResponseSchema`                                                                  | —                                |
+| PUT    | `…/:paperId/rating`        | member              | `paperRatingSetRequestSchema`               | `paperRatingResponseSchema`                                                                  | —                                |
+| DELETE | `…/:paperId/rating`        | member (own rating) | —                                           | — (204)                                                                                      | —                                |
+| GET    | `…/:paperId/ai/:mode`      | member              | `aiModeSchema` (path)                       | SSE: `readingPointEventSchema`, then `paperSummaryResponseSchema`; or an `error` event       | 20 per min                       |
+| POST   | `…/:paperId/ask`           | member              | `askPaperRequestSchema`                     | SSE: `askChatEventSchema`, `askPointEventSchema`, `askPaperResponseSchema`; or `error` event | 20 per min, 20 per hour per club |
+| GET    | `…/:paperId/chats`         | member (own chats)  | —                                           | `paperChatListResponseSchema`                                                                | —                                |
+| GET    | `…/:paperId/chats/:chatId` | member (own chat)   | —                                           | `paperChatResponseSchema`                                                                    | —                                |
+| DELETE | `…/:paperId/chats/:chatId` | member (own chat)   | —                                           | — (204)                                                                                      | —                                |
+| POST   | `…/:paperId/reindex`       | member              | —                                           | `workspacePaperResponseSchema` (202)                                                         | 20 per min                       |
+| DELETE | `…/:paperId`               | moderator           | —                                           | — (204)                                                                                      | —                                |
+
+### Paper notes
+
+`…` is `/workspaces/:workspaceId/papers/:paperId/notes`.
+
+| Method | Path            | Who                                            | Request                              | Response                      | Extra limit |
+| :----- | :-------------- | :--------------------------------------------- | :----------------------------------- | :---------------------------- | :---------- |
+| GET    | `…`             | member                                         | `paperNoteListRequestSchema` (query) | `paperNoteListResponseSchema` | —           |
+| POST   | `…`             | member                                         | `paperNoteCreateRequestSchema`       | `paperNoteResponseSchema`     | —           |
+| PATCH  | `…/:noteId`     | member (author)                                | `paperNoteUpdateRequestSchema`       | `paperNoteResponseSchema`     | —           |
+| DELETE | `…/:noteId`     | member (author; a moderator for a shared note) | —                                    | — (204)                       | —           |
+| PUT    | `…/:noteId/pin` | moderator                                      | —                                    | — (204)                       | —           |
+| DELETE | `…/:noteId/pin` | moderator                                      | —                                    | — (204)                       | —           |
+
+### Topics and reading lists
+
+| Method | Path                                  | Who                   | Request                          | Response                         | Extra limit |
+| :----- | :------------------------------------ | :-------------------- | :------------------------------- | :------------------------------- | :---------- |
+| GET    | `/topics`                             | signed in             | —                                | `topicListResponseSchema`        | —           |
+| GET    | `/papers`                             | signed in             | `paperFeedRequestSchema` (query) | `paperFeedResponseSchema`        | —           |
+| GET    | `/papers/:id`                         | signed in             | —                                | `paperDetailResponseSchema`      | —           |
+| GET    | `/me/collections`                     | signed in             | —                                | `collectionListResponseSchema`   | —           |
+| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema`  | `collectionResponseSchema`       | —           |
+| GET    | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDeleteResponseSchema` | —           |
+| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`   | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                                | — (204)                          | —           |
+| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`         | `paperSaveResponseSchema`        | —           |
+
+## AI integration
+
+Members read papers with AI help inside their workspace, so a club's text stays in the club. Every call goes through `AiService` (`apps/api/src/ai/ai.service.ts`) to one provider, Google Gemini. The reasons and the choice of models are in [AI provider](#ai-provider) and the Decision Log (2026-12-14).
+
+| Feature                                  | What it does                                            | Called from (`apps/api/src/`)            | Model and settings                                                      | `ai_run` feature, prompt version       | Stored                                                  |
+| :--------------------------------------- | :------------------------------------------------------ | :--------------------------------------- | :---------------------------------------------------------------------- | :------------------------------------- | :------------------------------------------------------ |
+| [Paper indexing](#paper-indexing)        | Embeds a paper's chunks                                 | `papers/indexing/paper-index.service.ts` | `gemini-embedding-001`, 1,536 numbers, `RETRIEVAL_DOCUMENT`             | `PAPER_INDEX`, `paper-index-v1`        | `paper_chunk` (text and vector)                         |
+| [Library search](#library-search)        | Finds passages by meaning                               | `papers/library-search.service.ts`       | `gemini-embedding-001`, 1,536 numbers, `RETRIEVAL_QUERY`                | `SEMANTIC_SEARCH`, `library-search-v1` | nothing: neither the query nor its vector               |
+| [Reading modes](#ai-reading-modes)       | Summary, Plain English, Technical, Gaps of one paper    | `papers/reading/reading.service.ts`      | `gemini-3.5-flash-lite`, up to 8,192 output tokens, default temperature | `PAPER_SUMMARY`, `v2`                  | `paper_summary`, cached per paper, mode, version, model |
+| [Ask this paper](#ask-this-paper): query | Embeds the question (with the previous one) to retrieve | `papers/ask/ask.service.ts`              | `gemini-embedding-001`, `RETRIEVAL_QUERY`                               | `PAPER_QUESTION`, `v1`                 | nothing from this call                                  |
+| Ask this paper: answer                   | Answers from the 8 closest passages, with citations     | `papers/ask/ask.service.ts`              | `gemini-3.5-flash-lite`, up to 2,048 output tokens, temperature 0.2     | `PAPER_QUESTION`, `v1`                 | `chat_message`, `chat_citation`                         |
+| Ask this paper: chat memory              | Folds older turns into a summary                        | `papers/ask/ask.service.ts`              | `gemini-3.5-flash-lite`, up to 512 output tokens, temperature 0.2       | `PAPER_QUESTION`, `memory-v1`          | `paper_chat.memory`                                     |
+
+No other code in the running API calls the model. One script does: `apps/api/scripts/demo-papers.ts embed` embeds the demo papers' chunks for the seed (feature `PAPER_INDEX`, no user or workspace).
+
+- **Metering.** Each `embed` or `streamChat` call writes one `ai_run` row: feature, user, workspace, model, prompt version, token counts, cost, latency and status (`OK`, `ERROR`, `RATE_LIMITED`, `REFUSED`). No prompt, no answer. The chat model reports its token counts; embedding tokens are estimated at 4 characters each. A failed write is logged and does not break the answer.
+- **Quota.** A workspace gets `aiMonthlyLimit` (default 1,000) successful calls per UTC month, checked before each call. Past it the answer is 429, and a caller who has left the workspace gets 403. Inside an open SSE stream, the quota message arrives as an `error` event.
+- **Rate limits.** Search, reading modes, Ask and Retry indexing are limited to 20 a minute per user. Adding a paper queues indexing and has only the general limits. Ask also allows each member 20 questions an hour in each club; a question whose answer failed does not count (task-28).
+- **Batching.** `embed` sends up to 100 texts per request. Indexing calls it once per 100 chunks. The Gemini Batch API is not used.
+- **Network.** 60 s timeout; up to 3 attempts with backoff and jitter on 408, 429 and 5xx. A streamed answer is not retried once it has started.
+- **Without `GEMINI_API_KEY`** (refused at startup in production), and always when `NODE_ENV=test`, a fake provider answers: no network, repeatable vectors, canned answers. Its rows are labelled `fake:<model>` and cost zero, and its cached reading answers are kept under the model name `fake`.
+
+What happens when a call fails:
+
+| Call           | Provider error or refusal                                                                          | Answer cut short (not a normal stop) |
+| :------------- | :------------------------------------------------------------------------------------------------- | :----------------------------------- |
+| Indexing       | 3 tries, then `FAILED` with Retry and a copy on the dead-letter queue; quota used up fails at once | —                                    |
+| Library search | 503                                                                                                | —                                    |
+| Reading modes  | the row is `FAILED`, an `error` event; the next open tries again                                   | the same; never saved as `READY`     |
+| Ask            | the answer is saved as `FAILED`, an `error` event                                                  | the same                             |
+| Chat memory    | logged; the old summary stays and a later answer tries again                                       | the same                             |
+
+A reading answer with no usable point is asked for once more; an Ask answer with none is saved as `FAILED`.
+
+## Data privacy: what we send to the AI provider
+
+Read from the prompt builders: `papers/indexing/paper-text.ts`, `papers/library-search.service.ts`, `papers/reading/reading-prompts.ts`, `papers/ask/ask-prompts.ts` and `papers/ask/ask-memory.ts`. All go to Google's Gemini API, authenticated with the project's API key.
+
+| Call                 | Exactly what goes into the request                                                                                                                                                                                 |
+| :------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Indexing             | The text of each chunk. For a paper indexed from its abstract only, the title and the abstract                                                                                                                     |
+| Library search       | The search query as typed                                                                                                                                                                                          |
+| Reading modes        | The fixed instructions; the paper's title (for a draft, the title read from its PDF, or "Untitled"); its section headings and paragraphs with their ids, without the references section, cut at 400,000 characters |
+| Ask: query embedding | The question, preceded by the previous question of the same chat                                                                                                                                                   |
+| Ask: answer          | The fixed instructions; the chat's summary and its messages not yet summarised (at most 60); up to 8 passages of this paper with their section heading and paragraph ids; the question                             |
+| Ask: chat memory     | The fixed instructions; the previous summary; the questions and answers being folded in                                                                                                                            |
+
+**Personal data inside that text.** Nothing is redacted. A PDF's text is sent as extracted, so author names, affiliations, emails and acknowledgements printed in the paper go with it, including in an unpublished draft. Whatever a member types into a question or a search is sent as typed.
+
+**Never added to a request** by these builders:
+
+- account data: names, email addresses, user ids, profiles, affiliations, avatars;
+- workspace data: the workspace's name, slug or id, its member list, ratings, sessions, join requests and invitations;
+- paper notes, private or shared, and other members' chats;
+- what a member opened, their paper ratings, reading lists and research interests;
+- text from another workspace's copy of a paper, or from another paper in an Ask or reading request;
+- the PDF file itself or its file name, and the catalog's author list, venue, year, DOI and arXiv id as fields (any of these printed in the paper's text are part of that text);
+- session cookies, magic-link and invitation tokens.
+
+The references section is recognised by a heading "References" or "Bibliography". If the PDF text loses that heading, the references are sent like any other text.
+
+**What we keep, and who reads it.** `AiRun` rows hold counts only. The AI code logs counts, ids and error reasons, not prompts or answers; indexing also logs the title it reads from a PDF. Outputs are in PostgreSQL under row-level security:
+
+| Stored                                                    | Who can read it                                                  |
+| :-------------------------------------------------------- | :--------------------------------------------------------------- |
+| Extracted text, chunks and vectors, reading-mode answers  | members of the workspace                                         |
+| Ask chats: questions, answers, citations, rolling summary | the member who wrote them, while still a member of the workspace |
+
+They are deleted with the paper, and a member can delete their own chat. The API has no job that deletes AI data by age.
+
+How Google treats what it receives is set by the account, not by this code, and was not verified here: the project's intent is the paid tier, which does not train on the data (see [AI provider](#ai-provider)).
+
 ## Organizations and units
 
 Organizations (universities, companies, research centres) are public identities, not tenants. Their faculties, schools, departments and divisions are `OrganizationUnit` rows: parts of one organization that nest up to four levels. An organization admin can be scoped to a unit, and the scope covers everything below it. Units can post, verify achievements and house labs. Separately, `Organization.parentId` links one real organization under another (a subsidiary under its holding company); a child organization keeps its own admins, units and name. Full rules: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) §8.
@@ -124,6 +736,15 @@ Every question and answer is saved in `paper_chat` / `chat_message` / `chat_cita
 
 A session is a club's meeting (task-32): a title, a time, a place, an online link or both, and a host. `GET /workspaces/:workspaceId/sessions` lists a club's upcoming sessions for its members, soonest first, and `GET /me/sessions` the caller's across all their clubs and labs (the home page); both return `ClubSessionListResponse`. Moderators and admins schedule with `POST /workspaces/:workspaceId/sessions` and edit with `PATCH /workspaces/:workspaceId/sessions/:sessionId`, which sends the whole session again; both return `ClubSessionResponse`. The host must be a moderator or admin of the club, and a new time must be in the future. The rules are in `apps/api/src/club-sessions/session-rules.ts`. `focusPaper` is always null until the club library (task-17); RSVP is task-44.
 
+## Public paper catalog
+
+The papers every signed-in user can browse (task-50, `apps/api/src/catalog/`): each `paper` row whose lookup found it. A club's private draft has no `paper` row, so it cannot appear, and nothing on a card says which clubs hold a paper, except the caller's own.
+
+- `GET /papers`: `PaperFeedRequest` (`q`, `topic`, `sort`, `cursor`), returns `PaperFeedResponse`, 20 a page. `q` matches words in the title and abstract as a library search does (stems, "quotes", `OR`, `-word`), a title match ranking higher. Order: best match when searching, else newest year first; `sort=cited` puts the most cited first. Unknown topic: 400.
+- `GET /papers/:id`: `PaperDetailResponse`, with the abstract, the DOI and up to 3 similar papers (those sharing the most subtopics). Unknown id: 404.
+
+The words are kept in `paper.search_text`, a column Postgres generates, with a GIN index (the table has no row-level security, so the index is usable). `citation_count` comes from Crossref when a paper's details are looked up; arXiv has none. `takeaway`, one plain-English sentence, comes from the seed for now.
+
 ## Reading lists
 
 A person's own ordered lists of public catalog papers (task-33). They belong to the user, not to a workspace: `collection` and `collection_paper` have forced row-level security on `user_id`, and every access goes through `prisma.forUser`. A row carries its owner and points at its list with a composite foreign key `(user_id, collection_id)`, so it can never point at another user's list. Only a `Paper` can be saved: a club's private draft has no catalog entry. Each user has one default list, "Reading list", made the first time it is needed and never deleted.
@@ -172,7 +793,7 @@ Every model call goes through `AiService` in `apps/api/src/ai/` (`embed` and `st
 
 **Batch calls where you can, to save cost.** `embed` takes a list: give it every text a job has (a paper's chunks, a set of queries) in one call, which sends up to 100 per request, instead of one call per text. Background work that no one is watching (the embedding worker, digests, recommendations, cached summaries) should go through the Gemini Batch API, which costs half the normal price and answers within hours; it is task-64. Live answers a user is reading stream through `streamChat`.
 
-What leaves our system: the text of each request (a passage, a question, the passages an answer is built from) goes to Google's Gemini API on the paid tier, which does not use it to train models. Nothing else is sent: no user ids, emails or workspace names. Prompts and answers are not logged on our side.
+What leaves our system is listed in [Data privacy](#data-privacy-what-we-send-to-the-ai-provider). The key is meant to be on the paid tier, which does not use requests to train models. The AI code does not log prompts or answers.
 
 ## MCP server (cut 2026-12-13, task-63)
 
@@ -348,3 +969,6 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-24 — New papers are tagged, and papers filtered by topic, in task-50; until then only the seeded papers carry tags — the public catalog they belong to is not built yet (task-25)
 - 2026-12-24 — Screens of stretch features (posts and saved posts, recommendations, AI search and summaries of public papers, key terms, collaborator suggestions, session prep, library-wide ask, CV extract) are removed with their contracts, not hidden — no screen may show invented data, and a stretch task that is picked up brings its screen back from git history (task-36)
 - 2026-12-24 — The mock API answers only `GET /papers` and `GET /papers/:id` until task-50 builds the catalog, then the folder and `NEXT_PUBLIC_API_MOCKS` go (task-36)
+- 2026-12-25 — The public catalog lists only papers whose lookup found them; the others still open by id — until then a row is an identifier someone typed, and showing it could publish what a club is looking at (task-50)
+- 2026-12-25 — Catalog search is Postgres full-text on a generated column with a GIN index, over title and abstract only — no AI call, and unlike `paper_chunk` the table has no row-level security to rule the index out (task-50)
+- 2026-12-25 — Catalog cards carry no publication date and no institutions — Crossref and arXiv give us a year and author names; the date a club added a paper is not public (task-50)

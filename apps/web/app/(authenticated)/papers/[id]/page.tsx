@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { use } from 'react';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { usePaperDetail } from '@/hooks/use-paper-detail';
-import { compactNumber, timeAgo } from '@/lib/format';
+import { compactNumber } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton, ShareButton } from '@/components/paper-actions';
@@ -77,7 +77,6 @@ export default function PaperPage({
                   {s}
                 </span>
               ))}
-              <span>· {timeAgo(paper.publishedAt)}</span>
             </div>
             <h1 className="text-2xl leading-[1.1] md:text-3xl">
               {paper.title}
@@ -123,12 +122,14 @@ export default function PaperPage({
             </div>
           </header>
 
-          <section className="border-l-2 border-cedar-500 pl-5">
-            <p className="eyebrow mb-2">In one sentence</p>
-            <p className="font-display text-xl leading-snug font-semibold md:text-2xl">
-              {paper.takeaway}
-            </p>
-          </section>
+          {paper.takeaway && (
+            <section className="border-l-2 border-cedar-500 pl-5">
+              <p className="eyebrow mb-2">In one sentence</p>
+              <p className="font-display text-xl leading-snug font-semibold md:text-2xl">
+                {paper.takeaway}
+              </p>
+            </section>
+          )}
 
           <section aria-label="Abstract">
             <details className="group rounded-2xl border border-border bg-card p-4">

@@ -12,8 +12,11 @@ const id = (n: number) =>
 
 type Seed = Omit<
   PaperCardResponse,
-  'viewerCollectionIds' | 'workspaceCopies'
+  'takeaway' | 'topic' | 'viewerCollectionIds' | 'workspaceCopies'
 > & {
+  takeaway: string;
+  topic: string;
+  publishedAt: string; // orders the mock list only
   abstract: string;
   citationCount: number | null;
 };
