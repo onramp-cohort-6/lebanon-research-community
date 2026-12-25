@@ -734,6 +734,15 @@ Every question and answer is saved in `paper_chat` / `chat_message` / `chat_cita
 
 A session is a club's meeting (task-32): a title, a time, a place, an online link or both, and a host. `GET /workspaces/:workspaceId/sessions` lists a club's upcoming sessions for its members, soonest first, and `GET /me/sessions` the caller's across all their clubs and labs (the home page); both return `ClubSessionListResponse`. Moderators and admins schedule with `POST /workspaces/:workspaceId/sessions` and edit with `PATCH /workspaces/:workspaceId/sessions/:sessionId`, which sends the whole session again; both return `ClubSessionResponse`. The host must be a moderator or admin of the club, and a new time must be in the future. The rules are in `apps/api/src/club-sessions/session-rules.ts`. `focusPaper` is always null until the club library (task-17); RSVP is task-44.
 
+## Public paper catalog
+
+The papers every signed-in user can browse (task-50, `apps/api/src/catalog/`): each `paper` row whose lookup found it. A club's private draft has no `paper` row, so it cannot appear, and nothing on a card says which clubs hold a paper, except the caller's own.
+
+- `GET /papers`: `PaperFeedRequest` (`q`, `topic`, `sort`, `cursor`), returns `PaperFeedResponse`, 20 a page. `q` matches words in the title and abstract as a library search does (stems, "quotes", `OR`, `-word`), a title match ranking higher. Order: best match when searching, else newest year first; `sort=cited` puts the most cited first. Unknown topic: 400.
+- `GET /papers/:id`: `PaperDetailResponse`, with the abstract, the DOI and up to 3 similar papers (those sharing the most subtopics). Unknown id: 404.
+
+The words are kept in `paper.search_text`, a column Postgres generates, with a GIN index (the table has no row-level security, so the index is usable). `citation_count` comes from Crossref when a paper's details are looked up; arXiv has none. `takeaway`, one plain-English sentence, comes from the seed for now.
+
 ## Reading lists
 
 A person's own ordered lists of public catalog papers (task-33). They belong to the user, not to a workspace: `collection` and `collection_paper` have forced row-level security on `user_id`, and every access goes through `prisma.forUser`. A row carries its owner and points at its list with a composite foreign key `(user_id, collection_id)`, so it can never point at another user's list. Only a `Paper` can be saved: a club's private draft has no catalog entry. Each user has one default list, "Reading list", made the first time it is needed and never deleted.
@@ -956,3 +965,6 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-24 — A subtopic is named by its slug on the wire, never by id or name — the list is fixed and seeded, so slugs are stable across databases and readable in a URL (task-25)
 - 2026-12-24 — A club's topic tags are public directory information, readable outside its scope and written by its admins only — the cards and the directory filter show them to everyone (task-25)
 - 2026-12-24 — New papers are tagged, and papers filtered by topic, in task-50; until then only the seeded papers carry tags — the public catalog they belong to is not built yet (task-25)
+- 2026-12-25 — The public catalog lists only papers whose lookup found them; the others still open by id — until then a row is an identifier someone typed, and showing it could publish what a club is looking at (task-50)
+- 2026-12-25 — Catalog search is Postgres full-text on a generated column with a GIN index, over title and abstract only — no AI call, and unlike `paper_chunk` the table has no row-level security to rule the index out (task-50)
+- 2026-12-25 — Catalog cards carry no publication date and no institutions — Crossref and arXiv give us a year and author names; the date a club added a paper is not public (task-50)

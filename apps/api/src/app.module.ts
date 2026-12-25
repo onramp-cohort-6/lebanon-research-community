@@ -19,6 +19,7 @@ import { StorageModule } from './storage/storage.module';
 import { FilesModule } from './files/files.module';
 import { PapersModule } from './papers/papers.module';
 import { PaperNotesModule } from './paper-notes/paper-notes.module';
+import { CatalogModule } from './catalog/catalog.module';
 import { CollectionsModule } from './collections/collections.module';
 import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
@@ -53,6 +54,7 @@ import { validateEnv } from './config/env';
     PapersModule,
     PaperNotesModule,
     CollectionsModule,
+    CatalogModule,
     AiModule,
     RankingModule,
     ClubUpdatesModule,

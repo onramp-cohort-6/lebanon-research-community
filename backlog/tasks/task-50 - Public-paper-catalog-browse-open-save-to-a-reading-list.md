@@ -1,10 +1,11 @@
 ---
 id: TASK-50
 title: 'Public paper catalog: browse, open, save to a reading list'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T12:41:06Z'
-updated_date: '2026-12-24T11:35:30Z'
+updated_date: '2026-12-25T06:37:16Z'
 labels:
   - backend
   - frontend
@@ -45,3 +46,9 @@ The Papers page, the paper page and the papers part of the search page call GET 
 - [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Three pull requests: 1) API: GET /papers and GET /papers/:id on real data, search column, takeaway and citation count columns; 2) screens: Papers, paper page and search on the real API, topic filter in the club library, mock routes removed; 3) AI: 1-3 subtopics and the takeaway for new papers at lookup.
+<!-- SECTION:PLAN:END -->
