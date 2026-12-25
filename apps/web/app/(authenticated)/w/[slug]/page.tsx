@@ -29,7 +29,8 @@ function Library({
 }) {
   const { papers, error, isLoading, addPaper } =
     useWorkspacePapers(workspaceId);
-  if (error) return <ErrorPanel error={error} />;
+  // A failed refresh (the list polls while a paper is indexing) keeps the list
+  if (error && !papers) return <ErrorPanel error={error} />;
   if (isLoading) return <Skeleton className="h-64 rounded-lg" />;
   return (
     <div className="space-y-4">
@@ -49,8 +50,8 @@ function Library({
       ) : (
         <StatePanel title="No papers yet">
           {canAdd
-            ? 'Add a paper by arXiv ID or DOI to start the library.'
-            : 'A moderator will add the first paper.'}
+            ? 'Add a paper by arXiv ID, by DOI or as a PDF to start the library.'
+            : 'An admin or a moderator adds the papers. See the Sessions tab for what is planned.'}
         </StatePanel>
       )}
     </div>
@@ -114,7 +115,7 @@ export default function WorkspacePage({
     : 'library';
   const { workspace, isLoading, error, notFound } = useWorkspaceBySlug(slug);
 
-  if (error) return <ErrorPanel error={error} />;
+  if (error && !workspace) return <ErrorPanel error={error} />;
   if (notFound) {
     return (
       <StatePanel

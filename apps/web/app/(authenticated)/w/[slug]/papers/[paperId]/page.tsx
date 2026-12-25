@@ -113,7 +113,11 @@ export default function PaperReaderPage({
   const { slug, paperId } = use(params);
   // A library search result opens the paper at its passage (?p=s2p3)
   const { p: openAt } = use(searchParams);
-  const { workspace, notFound } = useWorkspaceBySlug(slug);
+  const {
+    workspace,
+    error: workspaceError,
+    notFound,
+  } = useWorkspaceBySlug(slug);
   const { reader, error, isLoading } = usePaperText(workspace?.id, paperId);
   const reindex = useReindexPaper(workspace?.id, paperId);
   useRecordRead(workspace?.id, reader?.paper.id);
@@ -179,14 +183,41 @@ export default function PaperReaderPage({
 
   if (notFound) {
     return (
-      <StatePanel kind="error" title="Not found in this workspace">
+      <StatePanel
+        kind="error"
+        title="Not found in this workspace"
+        action={
+          <Button asChild size="sm">
+            <Link href="/clubs">Browse clubs</Link>
+          </Button>
+        }
+      >
         This paper belongs to a workspace you are not a member of, or it does
-        not exist.
+        not exist. Join the club to read its papers.
+      </StatePanel>
+    );
+  }
+  // The API answers the same for a paper of another workspace and for one
+  // that does not exist
+  if (workspace && !reader && error?.status === 404) {
+    return (
+      <StatePanel
+        kind="error"
+        title="Not found in this workspace"
+        action={
+          <Button asChild size="sm">
+            <Link href={`/w/${slug}`}>Open the library</Link>
+          </Button>
+        }
+      >
+        {workspace.name} has no such paper. It may have been removed, or the
+        link may be for another club.
       </StatePanel>
     );
   }
   // A failed refresh keeps the page, and a note being written
-  if (error && !reader) return <ErrorPanel error={error} />;
+  const loadError = error ?? workspaceError;
+  if (loadError && !reader) return <ErrorPanel error={loadError} />;
   if (isLoading || !reader || !workspace) {
     return (
       <div className="space-y-4">
