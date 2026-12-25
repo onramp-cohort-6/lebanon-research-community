@@ -275,6 +275,8 @@ erDiagram
   WorkspacePaper ||--o{ PaperSummary : "cached answers"
   WorkspacePaper ||--o{ PaperNote : "noted in"
   Workspace ||--o{ PaperNote : "holds"
+  Workspace ||--o{ PaperRating : "scopes"
+  Workspace ||--o{ PaperRead : "scopes"
   User ||--o{ PaperNote : "writes"
   PaperNote |o--o{ PaperNote : "reply to"
   Workspace ||--o{ PaperChat : "holds"
@@ -369,7 +371,7 @@ A tenant row that points at another tenant row does so with a composite foreign 
 
 ## API contract
 
-95 routes, generated from the controllers on 2026-12-24. A PR that adds or changes a route updates this table (Definition of Done).
+97 routes, generated from the controllers on 2026-12-25. A PR that adds or changes a route updates this table (Definition of Done).
 
 There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
 
@@ -539,18 +541,20 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
 ### Topics and reading lists
 
-| Method | Path                                  | Who                   | Request                         | Response                         | Extra limit |
-| :----- | :------------------------------------ | :-------------------- | :------------------------------ | :------------------------------- | :---------- |
-| GET    | `/topics`                             | signed in             | —                               | `topicListResponseSchema`        | —           |
-| GET    | `/me/collections`                     | signed in             | —                               | `collectionListResponseSchema`   | —           |
-| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema` | `collectionResponseSchema`       | —           |
-| GET    | `/me/collections/:id`                 | signed in (owner)     | —                               | `collectionDetailResponseSchema` | —           |
-| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                               | `collectionDeleteResponseSchema` | —           |
-| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`  | `collectionDetailResponseSchema` | —           |
-| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                               | — (204)                          | —           |
-| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`        | `paperSaveResponseSchema`        | —           |
+| Method | Path                                  | Who                   | Request                          | Response                         | Extra limit |
+| :----- | :------------------------------------ | :-------------------- | :------------------------------- | :------------------------------- | :---------- |
+| GET    | `/topics`                             | signed in             | —                                | `topicListResponseSchema`        | —           |
+| GET    | `/papers`                             | signed in             | `paperFeedRequestSchema` (query) | `paperFeedResponseSchema`        | —           |
+| GET    | `/papers/:id`                         | signed in             | —                                | `paperDetailResponseSchema`      | —           |
+| GET    | `/me/collections`                     | signed in             | —                                | `collectionListResponseSchema`   | —           |
+| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema`  | `collectionResponseSchema`       | —           |
+| GET    | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDeleteResponseSchema` | —           |
+| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`   | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                                | — (204)                          | —           |
+| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`         | `paperSaveResponseSchema`        | —           |
 
-`packages/contracts` also holds shapes (posts, the public paper feed and several AI features) that no route on this API serves yet.
+`packages/contracts` also holds shapes (posts and several AI features) that no route on this API serves yet.
 
 ## AI integration
 
