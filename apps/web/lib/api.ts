@@ -1,11 +1,5 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-/**
- * When true, the public paper catalog is answered by lib/mock-api in the
- * browser until its screens move to the API (task-50). Everything else is real.
- */
-const USE_MOCKS = process.env.NEXT_PUBLIC_API_MOCKS === 'true';
-
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -23,12 +17,6 @@ async function request<T>(
   endpoint: string,
   data?: unknown,
 ): Promise<T> {
-  if (USE_MOCKS) {
-    const { mockRequest, NOT_MOCKED } = await import('./mock-api');
-    const mocked = mockRequest(method, endpoint);
-    if (mocked !== NOT_MOCKED) return mocked as T;
-  }
-
   const res = await fetch(`${API_URL}${endpoint}`, {
     method,
     headers: data ? { 'Content-Type': 'application/json' } : undefined,

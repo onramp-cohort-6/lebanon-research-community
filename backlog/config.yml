@@ -7,7 +7,6 @@ definition_of_done:
   - "Tests cover the business logic this task adds"
   - "Every query on a tenant table filters by workspaceId (AGENTS.md)"
   - "Request and response shapes live in packages/contracts"
-  - "The mock routes this task replaces are deleted from apps/web/lib/mock-api"
   - "New endpoints are listed in the API contract in ARCHITECTURE.md"
   - "PR template filled, this task linked, under about 1,500 changed lines"
   - "Approved by a teammate before merge"

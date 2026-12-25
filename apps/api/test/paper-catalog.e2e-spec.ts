@@ -9,6 +9,7 @@ import {
   type CollectionResponse,
   type PaperDetailResponse,
   type PaperFeedResponse,
+  type WorkspacePaperListResponse,
 } from '@repo/contracts';
 import type { PrismaClient } from '@repo/db';
 import { AppModule } from '../src/app.module';
@@ -349,6 +350,16 @@ describe('Public paper catalog (e2e)', () => {
       },
     ]);
     expect((await list({ q: secret })).papers).toEqual([]);
+  });
+
+  it('names each paper’s topics in a club’s library, once each, for its filter', async () => {
+    const [club] = clubs; // the reader's
+    const { papers: library } = (
+      await get('reader', `/workspaces/${club}/papers`).expect(200)
+    ).body as WorkspacePaperListResponse;
+    const topicsOf = (id?: string) => library.find((p) => p.id === id)?.topics;
+    expect(topicsOf(copies.mine)).toEqual([topic]); // two subtopics, one topic
+    expect(topicsOf(copies['draft-mine'])).toEqual([]);
   });
 
   it('shows which of my reading lists hold a paper, not anyone else’s', async () => {

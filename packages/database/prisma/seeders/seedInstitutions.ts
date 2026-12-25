@@ -9,7 +9,7 @@ type UnitSeed = {
 
 type InstitutionSeed = {
   key: string; // used by seedPeople to find the institution
-  fixtureId?: number; // matches apps/web/lib/mock-api/fixtures.ts
+  fixtureId?: number; // gives it the same id in every database
   name: string;
   shortName: string;
   kind: 'UNIVERSITY' | 'COMPANY' | 'RESEARCH_CENTRE' | 'NGO' | 'GOVERNMENT';

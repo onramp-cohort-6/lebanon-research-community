@@ -109,9 +109,6 @@ export default function PaperPage({
                 );
               })}
             </ul>
-            <p className="text-sm text-muted-foreground">
-              {paper.institutions.join(' · ')}
-            </p>
             <div className="flex flex-wrap items-center gap-2 border-y border-border py-3">
               <ReadingListButton paper={paper} size="lg" />
               <ShareButton
@@ -131,19 +128,21 @@ export default function PaperPage({
             </section>
           )}
 
-          <section aria-label="Abstract">
-            <details className="group rounded-2xl border border-border bg-card p-4">
-              <summary className="cursor-pointer list-none font-semibold marker:hidden">
-                Abstract{' '}
-                <span className="text-sm font-normal text-muted-foreground group-open:hidden">
-                  · tap to read
-                </span>
-              </summary>
-              <p className="mt-3 text-[15px] leading-relaxed text-gray-700">
-                {paper.abstract}
-              </p>
-            </details>
-          </section>
+          {paper.abstract && (
+            <section aria-label="Abstract">
+              <details className="group rounded-2xl border border-border bg-card p-4">
+                <summary className="cursor-pointer list-none font-semibold marker:hidden">
+                  Abstract{' '}
+                  <span className="text-sm font-normal text-muted-foreground group-open:hidden">
+                    · tap to read
+                  </span>
+                </summary>
+                <p className="mt-3 text-[15px] leading-relaxed text-gray-700">
+                  {paper.abstract}
+                </p>
+              </details>
+            </section>
+          )}
 
           {paper.similar.length > 0 && (
             <section aria-labelledby="similar" className="space-y-4">
@@ -193,6 +192,23 @@ export default function PaperPage({
               </a>
             )}
           </section>
+          {paper.workspaceCopies.length > 0 && (
+            <section className="space-y-2 rounded-2xl border border-border bg-card p-4 text-sm">
+              <h2 className="text-base">In your clubs</h2>
+              <ul className="space-y-1">
+                {paper.workspaceCopies.map((copy) => (
+                  <li key={copy.workspacePaperId}>
+                    <Link
+                      href={`/w/${copy.workspaceSlug}/papers/${copy.workspacePaperId}`}
+                      className="font-medium text-cedar-700 hover:underline"
+                    >
+                      Read in {copy.workspaceName}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </aside>
       </div>
     </div>

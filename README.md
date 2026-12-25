@@ -62,10 +62,6 @@ npm run docker:down   # stop (data volumes are kept)
 
 The URLs are the same as above. Stop `npm run dev` first, because both use ports 3000 and 3001. If another project already uses 5433 or 6380, override the host ports: `POSTGRES_HOST_PORT=5434 REDIS_HOST_PORT=6381 npm run docker:up`.
 
-### Mock API mode
-
-The public paper catalog (`/papers`, and the papers tab of the search page) is on the API, but its screens still read demo data (task-50). With `NEXT_PUBLIC_API_MOCKS=true` (the default in `apps/web/.env.example` and the Docker image), the browser answers those two endpoints from `apps/web/lib/mock-api`. Everything else, sign-in included, is always real.
-
 ### Signing in
 
 There are no passwords. Request a link at <http://localhost:3000/login>, then open it from Mailpit. Any new address works too: the link creates the account and opens the first-visit form. The seed creates Lebanese institutions (AUB, LAU, USJ, LU, UOB, CNRS-L and its marine centre, plus one pending request) and these accounts:

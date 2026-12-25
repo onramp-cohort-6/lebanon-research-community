@@ -1,3 +1,5 @@
+'use client';
+
 import { AlertTriangle, Inbox, RotateCw, SearchX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ApiError } from '@/lib/api';

@@ -6,13 +6,7 @@
       "dependsOn": ["^build", "^db:generate", "^db:build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": [
-        "DATABASE_URL",
-        "REDIS_URL",
-        "NODE_ENV",
-        "NEXT_PUBLIC_API_URL",
-        "NEXT_PUBLIC_API_MOCKS"
-      ]
+      "env": ["DATABASE_URL", "REDIS_URL", "NODE_ENV", "NEXT_PUBLIC_API_URL"]
     },
     "lint": {
       "dependsOn": ["^lint", "^build", "^db:generate", "^db:build"]
@@ -57,7 +51,6 @@
         "API_URL",
         "EMAIL_LINK_SECRET",
         "NEXT_PUBLIC_API_URL",
-        "NEXT_PUBLIC_API_MOCKS",
         "GEMINI_API_KEY",
         "TRUST_PROXY_HOPS"
       ]

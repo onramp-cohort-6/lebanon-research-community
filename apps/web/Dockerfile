@@ -16,9 +16,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY --from=pruner /app/out/full/ .
 # NEXT_PUBLIC_* values are inlined into the browser bundle at build time
 ARG NEXT_PUBLIC_API_URL=http://localhost:3001
-ARG NEXT_PUBLIC_API_MOCKS=true
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
-    NEXT_PUBLIC_API_MOCKS=$NEXT_PUBLIC_API_MOCKS \
     NEXT_TELEMETRY_DISABLED=1
 RUN npx turbo run build --filter=web
 
