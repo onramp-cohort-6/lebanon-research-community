@@ -12,8 +12,9 @@ export const organizationAdminsUpdateRequestSchema = z.object({
     .min(1, 'An institution needs at least one admin')
     .max(20, 'At most 20 admins')
     .refine((ids) => new Set(ids).size === ids.length, 'Name each person once'),
-  // Who they were when the caller loaded the list: a change since is a 409
-  previousUserIds: z.array(userId).max(20),
+  // Who they were when the caller loaded the list: a change since is a 409.
+  // Wider than userIds: a list that is already too long can still be cut
+  previousUserIds: z.array(userId).max(200),
 });
 export type OrganizationAdminsUpdateRequest = z.infer<
   typeof organizationAdminsUpdateRequestSchema

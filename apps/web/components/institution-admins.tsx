@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Search, UserPlus, X } from 'lucide-react';
+import { ChevronDown, Loader2, Search, UserPlus, X } from 'lucide-react';
 import { useUser } from '@/hooks/use-auth';
 import { useOrganizationAdmins } from '@/hooks/use-organization-admins';
 import { useResearchers } from '@/hooks/use-researchers';
@@ -39,13 +39,11 @@ function AddAdmin({
   const [q, setQ] = useState('');
   const term = q.trim();
   const searching = term.length >= 2;
-  const { researchers, error, isLoading } = useResearchers(
+  const { researchers, error, isLoading, hasMore, showMore } = useResearchers(
     { q: term },
     searching,
   );
-  const found = researchers
-    ?.filter((r) => !adminIds.includes(r.id))
-    .slice(0, 5);
+  const found = researchers?.filter((r) => !adminIds.includes(r.id));
 
   return (
     <div className="space-y-2 border-t border-border pt-3">
@@ -65,8 +63,8 @@ function AddAdmin({
           <p className="text-sm text-error">The search failed. Try again.</p>
         ) : isLoading || !found ? (
           <Skeleton className="h-10 rounded-xl" />
-        ) : found.length ? (
-          <ul className="divide-y divide-border">
+        ) : found.length || hasMore ? (
+          <ul className="max-h-72 divide-y divide-border overflow-y-auto">
             {found.map((r) => (
               <li key={r.id} className="flex items-center gap-3 py-2 text-sm">
                 <ResearcherAvatar name={r.name} />
@@ -90,6 +88,13 @@ function AddAdmin({
                 </Button>
               </li>
             ))}
+            {hasMore && (
+              <li className="py-2">
+                <Button variant="ghost" size="sm" onClick={showMore}>
+                  <ChevronDown className="h-4 w-4" /> Show more
+                </Button>
+              </li>
+            )}
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">Nobody else matches.</p>

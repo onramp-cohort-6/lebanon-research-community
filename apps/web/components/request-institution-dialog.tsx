@@ -68,7 +68,11 @@ export function RequestInstitutionDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      // Stays open while sending: a late answer must not clear a newer draft
+      onOpenChange={(next) => !isSubmitting && setOpen(next)}
+    >
       <DialogTrigger asChild>
         <button
           type="button"
@@ -156,6 +160,7 @@ export function RequestInstitutionDialog() {
             <Button
               type="button"
               variant="outline"
+              disabled={isSubmitting}
               onClick={() => setOpen(false)}
             >
               Cancel
