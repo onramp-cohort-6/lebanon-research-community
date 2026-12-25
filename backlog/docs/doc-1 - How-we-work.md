@@ -94,14 +94,13 @@ The guide grades each of us on contributing "across frontend, backend, infrastru
 - Tests cover the business logic the task adds
 - Every query on a tenant table filters by `workspaceId` (AGENTS.md)
 - Request and response shapes live in `packages/contracts`
-- The mock routes the task replaces are deleted from `apps/web/lib/mock-api`
 - New endpoints are listed in the API contract in `ARCHITECTURE.md`
 - PR template filled, the task linked, under about 1,500 changed lines
 - Approved by a teammate before merge
 
 Docs and setup tasks carry a shorter list.
 
-**How the mock layer goes away:** each feature task deletes the mock routes for the screens it makes real. The mock layer shrinks with every PR, and the last bit goes in Sprint 5 (task-36).
+**No mock layer:** every screen runs on the real API since task-50. The mock API is deleted, so a new screen comes with its endpoint.
 
 **The design documents are part of every task.** A task's criteria name the main points, but the full design lives in `docs/DATABASE_DESIGN.md` (tables, constraints, endpoints, the MCP and unit plans), `docs/schema-review.md` (the week-1 decisions) and the Decision Log in `ARCHITECTURE.md`. Read the sections your task touches before you start. Two rules from `DATABASE_DESIGN.md` §10 apply to every PR: a list that grows pages with a `(created_at, id)` cursor, never `OFFSET`; and a new index ships with its `EXPLAIN (ANALYZE, BUFFERS)` plan, before and after, in the PR.
 

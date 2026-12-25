@@ -3,7 +3,7 @@ import type { PaperCardResponse } from '@repo/contracts';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton } from '@/components/paper-actions';
 
-/** Compact paper tile for grids: reading lists and similar papers. */
+/** Compact paper tile for the grid of similar papers. */
 export function PaperTile({ paper }: { paper: PaperCardResponse }) {
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-gray-300">
@@ -20,9 +20,11 @@ export function PaperTile({ paper }: { paper: PaperCardResponse }) {
             {paper.title}
           </Link>
         </h3>
-        <p className="line-clamp-2 text-sm text-muted-foreground">
-          {paper.takeaway}
-        </p>
+        {paper.takeaway && (
+          <p className="line-clamp-2 text-sm text-muted-foreground">
+            {paper.takeaway}
+          </p>
+        )}
         <div className="relative z-10 mt-auto flex items-center justify-between pt-2">
           <span className="text-xs text-muted-foreground">
             {paper.venue ?? 'Preprint'}

@@ -60,12 +60,13 @@ export function PaperListItem({
                 .slice(0, 3)
                 .map((a) => a.name)
                 .join(', ')}
-              {paper.authors.length > 3 ? ` +${paper.authors.length - 3}` : ''}{' '}
-              · {paper.institutions.join(', ')}
+              {paper.authors.length > 3 ? ` +${paper.authors.length - 3}` : ''}
             </p>
-            <p className="line-clamp-2 text-sm leading-relaxed text-gray-700">
-              {paper.takeaway}
-            </p>
+            {paper.takeaway && (
+              <p className="line-clamp-2 text-sm leading-relaxed text-gray-700">
+                {paper.takeaway}
+              </p>
+            )}
           </>
         )}
         {reason && (

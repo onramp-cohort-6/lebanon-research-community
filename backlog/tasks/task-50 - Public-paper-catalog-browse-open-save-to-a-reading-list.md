@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@RaefKrayem'
 created_date: '2026-12-07T12:41:06Z'
-updated_date: '2026-12-25T06:37:16Z'
+updated_date: '2026-12-25T12:20:52Z'
 labels:
   - backend
   - frontend
@@ -26,13 +26,13 @@ The Papers page, the paper page and the papers part of the search page call GET 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Browse and filter public papers by topic, with keyword search over title and abstract
-- [ ] #2 A paper page shows public metadata only; private drafts and workspace data never appear (test)
-- [ ] #3 Save a paper into one of my reading lists
-- [ ] #4 The search page's paper results use keyword search until task-53 is decided
+- [x] #1 Browse and filter public papers by topic, with keyword search over title and abstract
+- [x] #2 A paper page shows public metadata only; private drafts and workspace data never appear (test)
+- [x] #3 Save a paper into one of my reading lists
+- [x] #4 The search page's paper results use keyword search until task-53 is decided
 - [ ] #5 Each card shows its one-sentence plain-English takeaway and the citation count when known (Paper.takeaway, citationCount, DATABASE_DESIGN.md section 3); this task decides where the takeaway comes from (AI when the paper is added, or the seed)
 - [ ] #6 New public papers are tagged with 1–3 subtopics from the fixed list when their details are looked up (Gemini, public title and abstract only)
-- [ ] #7 The Papers page and the club library filter by topic
+- [x] #7 The Papers page and the club library filter by topic
 <!-- AC:END -->
 
 ## Definition of Done

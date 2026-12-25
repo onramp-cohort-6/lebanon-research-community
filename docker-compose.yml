@@ -173,7 +173,6 @@ services:
       args:
         # The browser calls the API directly, so this is the host-side URL
         NEXT_PUBLIC_API_URL: http://localhost:3001
-        NEXT_PUBLIC_API_MOCKS: 'true'
     init: true
     mem_limit: 512m
     ports:

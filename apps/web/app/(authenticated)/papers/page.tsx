@@ -7,16 +7,20 @@ import type { PaperFeedRequest } from '@repo/contracts';
 import { usePaperSearch, useTopics } from '@/hooks/use-feed';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { Skeleton } from '@/components/ui/skeleton';
-import { PaperListItem } from '@/components/paper-list-item';
+import { PaperResults } from '@/components/paper-results';
 import { LimitedList, RailSection, SideRail } from '@/components/side-rail';
-import { ErrorPanel, StatePanel } from '@/components/state-panel';
+import { StatePanel } from '@/components/state-panel';
 
-type Sort = NonNullable<PaperFeedRequest['sort']>;
-const SORTS: { value: Sort; label: string }[] = [
+// Without a sort the API puts the best match first when searching, else the
+// newest, so the first button of each row leaves it out
+type Sort = PaperFeedRequest['sort'];
+const CITED = { value: 'cited', label: 'Most cited' } as const;
+const BROWSE_SORTS = [{ value: undefined, label: 'Newest' }, CITED] as const;
+const SEARCH_SORTS = [
+  { value: undefined, label: 'Best match' },
   { value: 'new', label: 'Newest' },
-  { value: 'cited', label: 'Most cited' },
-];
+  CITED,
+] as const;
 
 function Rail({
   topic,
@@ -69,11 +73,12 @@ function Rail({
 function Papers() {
   const router = useRouter();
   const params = useSearchParams();
-  const sort = (params.get('sort') as Sort | null) ?? 'new';
   const topic = params.get('topic') ?? undefined;
-  const q = params.get('q') ?? undefined;
+  const q = params.get('q')?.trim() || undefined;
+  const sorts = q ? SEARCH_SORTS : BROWSE_SORTS;
+  const sort: Sort = sorts.find((s) => s.value === params.get('sort'))?.value;
   const [draft, setDraft] = useState(q ?? '');
-  const { papers, error, isLoading } = usePaperSearch({ sort, topic, q });
+  const feed = usePaperSearch({ sort, topic, q });
   const { topics } = useTopics();
 
   const setParam = (key: string, value: string | undefined) => {
@@ -94,7 +99,7 @@ function Papers() {
         <header className="space-y-1">
           <h1 className="text-2xl">Papers</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Public papers by researchers in Lebanon and the work they discuss.
+            Published papers that clubs and labs in Lebanon are reading.
           </p>
         </header>
 
@@ -108,7 +113,8 @@ function Papers() {
               id="paper-q"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Title, author or institution"
+              maxLength={200}
+              placeholder="Words from a title or an abstract"
               className="h-10 w-full rounded-xl border border-border bg-card pr-28 pl-11 text-[15px] outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
             />
             <button
@@ -133,15 +139,16 @@ function Papers() {
                 ? (topics?.find((t) => t.slug === topic)?.name ?? 'Research')
                 : 'All topics'}
               {q && ` · “${q}”`}
-              {papers && ` · ${plural(papers.length, 'paper')}`}
+              {feed.papers &&
+                (feed.hasMore
+                  ? ` · ${feed.papers.length}+ papers`
+                  : ` · ${plural(feed.papers.length, 'paper')}`)}
             </p>
             <div className="flex gap-1">
-              {SORTS.map((s) => (
+              {sorts.map((s) => (
                 <button
-                  key={s.value}
-                  onClick={() =>
-                    setParam('sort', s.value === 'new' ? undefined : s.value)
-                  }
+                  key={s.label}
+                  onClick={() => setParam('sort', s.value)}
                   aria-pressed={sort === s.value}
                   className={cn(
                     'rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors',
@@ -155,25 +162,21 @@ function Papers() {
               ))}
             </div>
           </div>
-          {error ? (
-            <ErrorPanel error={error} />
-          ) : isLoading && !papers ? (
-            <div className="space-y-4 pt-5">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-28 rounded-xl" />
-              ))}
-            </div>
-          ) : papers?.length ? (
-            <div className="divide-y divide-border">
-              {papers.map((p) => (
-                <PaperListItem key={p.id} paper={p} />
-              ))}
-            </div>
-          ) : (
-            <StatePanel kind="no-results" title="No papers match">
-              Try a broader keyword or another topic.
-            </StatePanel>
-          )}
+          <PaperResults
+            feed={feed}
+            empty={
+              q || topic ? (
+                <StatePanel kind="no-results" title="No papers match">
+                  Try a broader keyword or another topic.
+                </StatePanel>
+              ) : (
+                <StatePanel title="No papers yet">
+                  A published paper appears here once a club or a lab adds it by
+                  DOI or arXiv ID.
+                </StatePanel>
+              )
+            }
+          />
         </section>
       </div>
       <Rail topic={topic} onTopic={(t) => setParam('topic', t)} />

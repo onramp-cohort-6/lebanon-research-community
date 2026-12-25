@@ -166,10 +166,8 @@ export class CatalogService {
       return [
         {
           ...metadata,
-          // Names only: Crossref and arXiv do not say whose account it is, or
-          // where the authors work
+          // Names only: Crossref and arXiv do not say whose account it is
           authors: authors.map(({ name }) => ({ id: null, name })),
-          institutions: [],
           topic: subtopics[0]?.subtopic.topic.slug ?? null,
           subtopics: subtopics.map(({ subtopic }) => subtopic.name),
           viewerCollectionIds: saved

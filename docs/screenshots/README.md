@@ -1,6 +1,6 @@
 # Frontend screenshots
 
-Every page of the web app, taken on 2026-12-06 from the `web` container running on the mock API (`NEXT_PUBLIC_API_MOCKS=true`), signed in as the seeded member account. Desktop shots are 1440 px wide and show the whole page; mobile shots are 390 px wide at 2x.
+Every page of the web app, taken on 2026-12-06 from the `web` container running on a mock API that has since been removed, signed in as the seeded member account. Desktop shots are 1440 px wide and show the whole page; mobile shots are 390 px wide at 2x.
 
 Mocked pages look the same for every account. `/organizations` (the platform admin console) and `/welcome` (first visit after sign-up) call the real API and were retaken after the identity change: the first as `admin@cedarscholar.local`, the second as a new address. The pages that change by account are under [By role](#by-role).
 
