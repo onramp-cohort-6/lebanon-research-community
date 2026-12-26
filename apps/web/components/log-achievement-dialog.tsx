@@ -14,6 +14,7 @@ import {
   type AchievementResponse,
 } from '@repo/contracts';
 import { useInstitutions } from '@/hooks/use-institutions';
+import { RequestInstitutionDialog } from '@/components/request-institution-dialog';
 import { ApiError } from '@/lib/api';
 import { useAchievementExtract } from '@/hooks/use-ai-tools';
 import { Textarea } from '@/components/ui/textarea';
@@ -352,6 +353,7 @@ export function LogAchievementDialog({
                 </Select>
               )}
             />
+            <RequestInstitutionDialog />
           </div>
           <DialogFooter>
             <Button

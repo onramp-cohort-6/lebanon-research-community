@@ -197,7 +197,8 @@ export class OrganizationsService {
 
   /**
    * Approve a pending request: the institution is listed and can verify, and
-   * whoever asked for it becomes its first admin.
+   * whoever asked for it becomes its first admin. With their account gone it
+   * would have none, so it is refused.
    */
   async approve(
     id: string,
@@ -212,12 +213,16 @@ export class OrganizationsService {
           where: { id },
           select: { requestedById: true },
         });
-        if (requestedById) {
-          await tx.organizationAdmin.createMany({
-            data: [{ organizationId: id, userId: requestedById, unitId: null }],
-            skipDuplicates: true,
-          });
+        // Thrown inside the transaction, so the request stays PENDING
+        if (!requestedById) {
+          throw new ConflictException(
+            'The account that asked for this institution is gone, so it would have no admin. Reject the request instead.',
+          );
         }
+        await tx.organizationAdmin.createMany({
+          data: [{ organizationId: id, userId: requestedById, unitId: null }],
+          skipDuplicates: true,
+        });
         await tx.auditLog.create({
           data: {
             actorId: approvedById,

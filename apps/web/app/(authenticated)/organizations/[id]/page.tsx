@@ -303,11 +303,9 @@ export default function OrganizationDetailPage() {
             </DialogTitle>
             <DialogDescription>
               {dialog === 'approve'
-                ? `It will appear in institution lists, researchers can add it as an affiliation, and its admins can verify achievements.${
-                    org.requestedBy
-                      ? ` ${org.requestedBy.name || org.requestedBy.email}, who requested it, becomes its first admin.`
-                      : ''
-                  }`
+                ? org.requestedBy
+                  ? `It will appear in institution lists, researchers can add it as an affiliation, and its admins can verify achievements. ${org.requestedBy.name || org.requestedBy.email}, who requested it, becomes its first admin.`
+                  : 'The account that asked for it is gone, so it would have no admin. Reject the request instead.'
                 : 'The request is closed and the institution is not listed. The requester can send a new request.'}
             </DialogDescription>
           </DialogHeader>
@@ -322,7 +320,7 @@ export default function OrganizationDetailPage() {
             <Button
               variant={dialog === 'reject' ? 'destructive' : 'default'}
               onClick={decide}
-              disabled={busy}
+              disabled={busy || (dialog === 'approve' && !org.requestedBy)}
             >
               {dialog === 'approve' ? 'Approve' : 'Reject'}
             </Button>

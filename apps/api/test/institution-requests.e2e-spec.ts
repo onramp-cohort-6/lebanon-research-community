@@ -22,6 +22,7 @@ describe('Institution requests and their admins (e2e)', () => {
   let prisma: PrismaService;
   const run = Date.now().toString(36);
   const userIds: string[] = [];
+  const orphans: string[] = []; // requests whose requester was deleted
   const cookies: Record<string, string> = {};
   const people: Record<string, string> = {};
   let requested: InstitutionRequestResponse;
@@ -98,7 +99,9 @@ describe('Institution requests and their admins (e2e)', () => {
     // Guarded: an undefined or empty filter must never reach deleteMany
     if (prisma && userIds.length > 0) {
       const organizations = await prisma.organization.findMany({
-        where: { requestedById: { in: userIds } },
+        where: {
+          OR: [{ requestedById: { in: userIds } }, { id: { in: orphans } }],
+        },
         select: { id: true },
       });
       const ids = organizations.map((o) => o.id);
@@ -160,6 +163,25 @@ describe('Institution requests and their admins (e2e)', () => {
       message: 'This institution has already been requested.',
     });
   });
+
+  it('is a 409 for the same name with other spaces', () =>
+    ask('second', name('One').replace(' ', '  \u00a0')).expect(409));
+
+  it.each([
+    ['name', { name: 'Hidden\u0000 Institute' }],
+    ['shortName', { shortName: 'A\u0000B' }],
+    ['city', { city: 'Bei\u0000rut' }],
+    ['website', { website: 'https://a.example/\u0000' }],
+  ])('is a 400 for a hidden character in %s', (_field, bad) =>
+    as('second')
+      .post('/institutions/requests', {
+        name: name('Hidden'),
+        shortName: 'HID',
+        kind: 'UNIVERSITY',
+        ...bad,
+      })
+      .expect(400),
+  );
 
   it('lets one of two identical requests sent at once through', async () => {
     const both = await Promise.all([
@@ -316,6 +338,27 @@ describe('Institution requests and their admins (e2e)', () => {
         where: { organizationId: requested.id, unitId: null },
       }),
     ).toBe(1);
+  });
+
+  it('refuses to approve a request whose requester’s account is gone', async () => {
+    const orphan = (await ask('newcomer', name('Orphan')).expect(201))
+      .body as InstitutionRequestResponse;
+    orphans.push(orphan.id);
+    await prisma.user.delete({ where: { id: people.newcomer as string } });
+
+    await as('platform')
+      .patch(`/organizations/${orphan.id}/approve`)
+      .expect(409);
+    expect(
+      await prisma.organization.findUnique({
+        where: { id: orphan.id },
+        select: { status: true, approvedById: true },
+      }),
+    ).toEqual({ status: 'PENDING', approvedById: null });
+    expect(await audit(orphan.id)).toEqual([]);
+    await as('platform')
+      .patch(`/organizations/${orphan.id}/reject`)
+      .expect(200);
   });
 
   describe('deleting accounts, which deletes their admin rows', () => {

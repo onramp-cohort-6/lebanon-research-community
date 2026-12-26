@@ -110,17 +110,19 @@ describe('OrganizationsService', () => {
     });
   });
 
-  it('adds no admin when nobody requested the institution', async () => {
+  it('refuses to approve once the requester’s account is gone', async () => {
     prisma.organization.updateMany.mockResolvedValue({ count: 1 });
     prisma.organization.findUnique.mockResolvedValue(row('ACTIVE'));
     prisma.organization.findUniqueOrThrow.mockResolvedValue({
       requestedById: null,
     });
 
-    await service.approve('org-1', 'admin-1');
+    await expect(service.approve('org-1', 'admin-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
 
     expect(prisma.organizationAdmin.createMany).not.toHaveBeenCalled();
-    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('refuses to act on an organization that is not pending', async () => {

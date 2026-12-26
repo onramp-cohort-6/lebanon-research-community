@@ -89,8 +89,8 @@ export function RequestInstitutionDialog() {
             </DialogTitle>
             <DialogDescription>
               A platform admin checks it before it appears in the list, so
-              choose &ldquo;None for now&rdquo; until then. If it is approved,
-              you become its first admin.
+              continue without it for now. If it is approved, you become its
+              first admin.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
