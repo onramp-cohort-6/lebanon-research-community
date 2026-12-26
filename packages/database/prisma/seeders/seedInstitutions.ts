@@ -14,6 +14,7 @@ type InstitutionSeed = {
   shortName: string;
   kind: 'UNIVERSITY' | 'COMPANY' | 'RESEARCH_CENTRE' | 'NGO' | 'GOVERNMENT';
   status: 'ACTIVE' | 'PENDING';
+  requestedBy?: string; // email of the person in seedPeople who asked
   city: string;
   website?: string;
   parentKey?: string; // a link to another real organization
@@ -144,6 +145,7 @@ export const INSTITUTIONS: InstitutionSeed[] = [
     shortName: 'BAAI',
     kind: 'NGO',
     status: 'PENDING',
+    requestedBy: 'omar.itani@example.com',
     city: 'Beirut',
   },
 ];
@@ -179,6 +181,24 @@ async function seedUnits(
         select: { id: true },
       }));
     await seedUnits(prisma, organizationId, unit.children ?? [], id, depth + 1);
+  }
+}
+
+/**
+ * Names who asked for each waiting request, once the people exist: only a
+ * request with a requester can be approved. Also mends one seeded without.
+ */
+export async function seedInstitutionRequesters(prisma: PrismaClient) {
+  for (const seed of INSTITUTIONS) {
+    if (!seed.requestedBy) continue;
+    const { id } = await prisma.user.findUniqueOrThrow({
+      where: { email: seed.requestedBy },
+      select: { id: true },
+    });
+    await prisma.organization.updateMany({
+      where: { name: seed.name, status: 'PENDING', requestedById: null },
+      data: { requestedById: id },
+    });
   }
 }
 

@@ -18,6 +18,7 @@ import { ApiError } from '@/lib/api';
 import { returnTo } from '@/lib/return-to';
 import { Wordmark } from '@/components/brand';
 import { SubtopicPicker } from '@/components/subtopic-picker';
+import { RequestInstitutionDialog } from '@/components/request-institution-dialog';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -141,6 +142,7 @@ export default function WelcomePage() {
                     ))}
                   </select>
                   <FieldError message={errors.organizationId?.message} />
+                  <RequestInstitutionDialog />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="title">Title</Label>
@@ -188,11 +190,6 @@ export default function WelcomePage() {
                 onChange={(v) => setValue('interests', v)}
                 max={10}
               />
-
-              <p className="text-[13px] text-muted-foreground">
-                Your institution isn&apos;t listed? Pick none for now. New
-                institutions are added after a platform admin checks them.
-              </p>
 
               <Button
                 type="submit"

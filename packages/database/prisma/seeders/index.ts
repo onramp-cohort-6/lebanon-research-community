@@ -1,6 +1,9 @@
 import { prisma } from '../../src/client';
 import { seedTopics } from './seedTopics';
-import { seedInstitutions } from './seedInstitutions';
+import {
+  seedInstitutionRequesters,
+  seedInstitutions,
+} from './seedInstitutions';
 import { seedPeople, PEOPLE } from './seedPeople';
 import { seedWorkspaces } from './seedWorkspaces';
 import { seedClubSessions } from './seedClubSessions';
@@ -31,6 +34,7 @@ async function main() {
   await seedTopics(prisma); // before the people, clubs and papers it tags
   const institutions = await seedInstitutions(prisma, admin.id);
   await seedPeople(prisma, institutions);
+  await seedInstitutionRequesters(prisma);
   await seedWorkspaces(prisma, institutions);
   await seedClubSessions(prisma);
   await seedAchievements(prisma, institutions);
