@@ -1,11 +1,17 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
+import { AiProviderError } from '../ai/ai-provider';
 import {
+  PAPER_DESCRIBE_QUEUE,
   PAPER_INDEX_QUEUE,
   PAPER_JOBS,
   PAPER_LOOKUP_QUEUE,
 } from './papers.constants';
+import {
+  PaperDescribeService,
+  type PaperDescribeJob,
+} from './describe/paper-describe.service';
 import {
   PaperIndexService,
   type PaperIndexJob,
@@ -14,13 +20,17 @@ import { PapersService, type PaperLookupJob } from './papers.service';
 
 /**
  * Looks up a catalog entry's details from Crossref or arXiv, and runs the
- * scheduled sweep that re-queues lookups stuck in PENDING (task-74).
+ * scheduled sweep that re-queues lookups stuck in PENDING (task-74). A paper
+ * that was found is then described (task-50).
  */
 @Processor(PAPER_LOOKUP_QUEUE)
 export class PaperLookupProcessor extends WorkerHost {
   private readonly logger = new Logger(PaperLookupProcessor.name);
 
-  constructor(private readonly papers: PapersService) {
+  constructor(
+    private readonly papers: PapersService,
+    private readonly describing: PaperDescribeService,
+  ) {
     super();
   }
 
@@ -37,7 +47,42 @@ export class PaperLookupProcessor extends WorkerHost {
     this.logger.log(
       `job ${job.id} paper ${job.data.paperId}: ${status} in ${Date.now() - started} ms (attempt ${job.attemptsMade + 1} of ${attempts})`,
     );
+    // SKIPPED too: queueing may have failed on the try before, after the
+    // details were saved. A paper already described costs no AI call.
+    if (status === 'FOUND' || status === 'SKIPPED') {
+      await this.describing.request(job.data.paperId);
+    }
     return status;
+  }
+}
+
+/**
+ * Describes a public paper with AI (task-50). A failure shows nowhere: the
+ * paper keeps no topics and no takeaway, and is tried again when the next club
+ * adds it.
+ */
+@Processor(PAPER_DESCRIBE_QUEUE)
+export class PaperDescribeProcessor extends WorkerHost {
+  private readonly logger = new Logger(PaperDescribeProcessor.name);
+
+  constructor(private readonly describing: PaperDescribeService) {
+    super();
+  }
+
+  async process(job: Job<PaperDescribeJob>): Promise<string> {
+    const about = `paper ${job.data.paperId}, attempt ${job.attemptsMade + 1} of ${job.opts.attempts ?? 1}`;
+    try {
+      const outcome = await this.describing.describe(job.data.paperId);
+      this.logger.log(`${about}: ${outcome}`);
+      return outcome;
+    } catch (error) {
+      this.logger.warn(`${about} failed: ${String(error)}`);
+      // The same text would be refused again
+      if (error instanceof AiProviderError && error.status === 'REFUSED') {
+        throw new UnrecoverableError(error.message);
+      }
+      throw error;
+    }
   }
 }
 

@@ -6,9 +6,11 @@ import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
+  PaperDetailResponse,
   WorkspacePaperListResponse,
   WorkspacePaperResponse,
 } from '@repo/contracts';
+import { FAKE_TAKEAWAY } from '../src/ai/fake.provider';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
 import type { PrismaClient } from '@repo/db';
@@ -178,6 +180,55 @@ describe('Club library (e2e)', () => {
       year: 2024,
       venue: 'Fake Journal',
     });
+  }, 20_000);
+
+  // The AI's part (task-50), with the fake provider
+  const publicPaper = async (id: string) =>
+    (await as('mira').get(`/papers/${id}`).expect(200))
+      .body as PaperDetailResponse;
+
+  it('gives the paper found topics and a takeaway, for its public page', async () => {
+    const { id } = await prisma.paper.findUniqueOrThrow({
+      where: { doi: doi.toLowerCase() },
+    });
+    await until(async () => (await publicPaper(id)).takeaway !== null);
+    const described = await publicPaper(id);
+    expect(described.takeaway).toBe(FAKE_TAKEAWAY);
+    const first = await prisma.subtopic.findMany({
+      orderBy: [{ topic: { position: 'asc' } }, { position: 'asc' }],
+      take: 2,
+    });
+    expect(described.subtopics).toEqual(first.map((s) => s.name));
+    // Metered with no club and no person: only public text was sent
+    const runs = await prisma.aiRun.findMany({
+      where: { feature: 'PAPER_DESCRIBE' },
+    });
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs.every((r) => !r.workspaceId && !r.userId)).toBe(true);
+  }, 20_000);
+
+  it('describes a paper found earlier when another club adds it', async () => {
+    const paper = await prisma.paper.create({
+      data: {
+        doi: `10.5555/run-${run}-older`,
+        title: 'Found before task-50',
+        abstract: 'An abstract.',
+        lookupStatus: 'FOUND',
+      },
+    });
+    expect((await publicPaper(paper.id)).takeaway).toBeNull();
+    await as('bilal')
+      .post(`/workspaces/${ids.B}/papers`, {
+        source: 'DOI',
+        identifier: paper.doi!,
+      })
+      .expect(201);
+    await until(async () => (await publicPaper(paper.id)).takeaway !== null);
+    // Leave B's library as the next tests expect it
+    const copy = (await library('bilal', 'B')).find((p) => p.doi === paper.doi);
+    await as('bilal')
+      .delete(`/workspaces/${ids.B}/papers/${copy!.id}`)
+      .expect(204);
   }, 20_000);
 
   it('queues the indexing job with the workspace it belongs to', async () => {
