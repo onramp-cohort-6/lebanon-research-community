@@ -6,6 +6,7 @@ import {
   parseLine,
   toBlocks,
   toPoint,
+  pointText,
 } from './reading-parse';
 
 const sections: ReaderSection[] = [
@@ -161,5 +162,25 @@ describe('toBlocks', () => {
       { heading: 'Problem', points: [point('p1')] },
       { heading: 'Key results', points: [point('r1'), point('r2')] },
     ]);
+  });
+});
+
+describe('pointText (task-97)', () => {
+  it('removes the paragraph codes a real answer had in its text', () => {
+    expect(
+      pointText(
+        'They struggle with tasks like math word problems [s2p2, s4p0]. Standard prompting often fails for complex reasoning [s2p2, s5p2].',
+      ),
+    ).toBe(
+      'They struggle with tasks like math word problems. Standard prompting often fails for complex reasoning.',
+    );
+  });
+
+  it.each([
+    ['A claim (s3p1–s3p4), then more.', 'A claim, then more.'],
+    ['A claim [s1p0; s3p0 and s4p1].', 'A claim.'],
+    ['It cites [12] and uses f(x) on S2P [see 3].', null],
+  ])('%s', (text, expected) => {
+    expect(pointText(text)).toBe(expected ?? text);
   });
 });

@@ -286,6 +286,7 @@ export class AskService {
       const request = buildAskPrompt({
         history: historyMessages(turn.memory, turn.window),
         passages,
+        sections: turn.sections,
         question: turn.question,
       });
       const splitter = new LineSplitter();

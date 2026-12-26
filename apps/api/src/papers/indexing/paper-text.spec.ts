@@ -1,4 +1,9 @@
-import { chunkSections, toSections, type ReaderSection } from './paper-text';
+import {
+  chunkSections,
+  splitChunk,
+  toSections,
+  type ReaderSection,
+} from './paper-text';
 
 const para = (words: number, word = 'word') =>
   Array.from({ length: words }, () => word).join(' ') + '.';
@@ -268,5 +273,41 @@ describe('chunkSections', () => {
     // 400 words, 2,000 characters, 500 tokens: in pieces of at most 200
     expect(chunks.length).toBe(3);
     expect(chunks.every((c) => c.tokenCount <= 200)).toBe(true);
+  });
+});
+
+describe('splitChunk (task-97)', () => {
+  const options = { targetTokens: 30, overlapTokens: 10 };
+  const paragraphs = Array.from({ length: 12 }, (_, i) => ({
+    id: `s1p${i}`,
+    // Repeated sentences: matching text alone would label the wrong paragraph
+    text: `We thank them. Paragraph ${i} has its own claim here. It is short.`,
+  }));
+  const sections: ReaderSection[] = [
+    { number: '1', heading: 'Results', isReferences: false, paragraphs },
+  ];
+
+  it('gives back every paragraph of every chunk, with its own id', () => {
+    const chunks = chunkSections(sections, options);
+    expect(chunks.length).toBeGreaterThan(3);
+
+    for (const chunk of chunks) {
+      const parts = splitChunk(sections, chunk, options)!;
+      expect(parts.map((p) => p.text).join(' ')).toBe(chunk.text);
+      expect(parts[0]!.id).toBe(chunk.firstParagraphId);
+      expect(parts.at(-1)!.id).toBe(chunk.lastParagraphId);
+      for (const part of parts) {
+        const whole = paragraphs.find((p) => p.id === part.id)!.text;
+        expect(whole).toContain(part.text);
+      }
+    }
+  });
+
+  it('is null for a text these paragraphs do not make', () => {
+    const [chunk] = chunkSections(sections, options);
+    expect(splitChunk(sections, { ...chunk!, text: 'Other text.' })).toBeNull();
+    expect(
+      splitChunk(sections, { ...chunk!, firstParagraphId: 's9p9' }),
+    ).toBeNull();
   });
 });

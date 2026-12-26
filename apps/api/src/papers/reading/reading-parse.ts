@@ -34,6 +34,23 @@ export class LineSplitter {
   }
 }
 
+// "[s2p2, s4p0]" or "(s3p1–s3p4)", with the space before it
+const PARAGRAPH_CODES =
+  /\s*[[(]\s*s\d+p\d+(?:\s*(?:,|;|–|-|and)\s*s\d+p\d+)*\s*[\])]/gi;
+
+/**
+ * A point's text without the paragraph codes the model writes into it at
+ * times, though told not to: they mean nothing to a reader, who gets the
+ * citations as links (task-97).
+ */
+export function pointText(text: string): string {
+  return text
+    .replace(PARAGRAPH_CODES, '')
+    .trim()
+    .slice(0, MAX_POINT_CHARS)
+    .trim();
+}
+
 export interface RawPoint {
   heading: string;
   text: string;
@@ -95,7 +112,7 @@ export function toPoint(
     (h) => h.toLowerCase() === raw.heading.toLowerCase(),
   );
   if (!heading) return null;
-  const text = raw.text.trim().slice(0, MAX_POINT_CHARS).trim();
+  const text = pointText(raw.text);
   if (!text) return null;
   const seen = new Set<string>();
   const citations: Citation[] = [];
