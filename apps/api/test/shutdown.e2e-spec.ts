@@ -95,14 +95,23 @@ describe('Shutdown (e2e)', () => {
 
     // Holds the save that follows the paid model call, so the app closes
     // while its transaction is open
-    const embed = jest.spyOn(app.get(AiService), 'embed');
+    const ai: AiService = app.get(AiService);
+    const realEmbed = ai.embed.bind(ai) as typeof ai.embed;
+    let paid = false; // the quota check and the ai_run row come before it
+    const embed = jest
+      .spyOn(ai, 'embed')
+      .mockImplementation(async (...args) => {
+        const vectors = await realEmbed(...args);
+        paid = true;
+        return vectors;
+      });
     const db: PrismaService = app.get(PrismaService);
     const forWorkspace = db.forWorkspace.bind(db) as typeof db.forWorkspace;
     let saving: () => void;
     const saveOpen = new Promise<void>((resolve) => (saving = resolve));
     const held = (id: string, user: string, work: SaveWork) =>
       forWorkspace(id, user, async (tx) => {
-        if (embed.mock.calls.length > 0) {
+        if (paid) {
           saving();
           await new Promise((resolve) => setTimeout(resolve, 300));
         }
