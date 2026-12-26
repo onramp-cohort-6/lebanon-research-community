@@ -116,7 +116,8 @@ export function SiteHeader() {
         <div className="flex shrink-0 items-center gap-1">
           <ThemeToggle />
           <NotificationsMenu />
-          <DropdownMenu>
+          {/* Not modal: the menu leaves the page behind it alone */}
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger
               className="relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cedar-500"
               aria-label={
