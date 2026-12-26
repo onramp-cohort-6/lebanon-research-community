@@ -14,12 +14,17 @@ describe('UsersService', () => {
   const tx = {
     user: { update: jest.fn() },
     researcherProfile: { upsert: jest.fn() },
-    affiliation: { updateMany: jest.fn(), upsert: jest.fn() },
+    affiliation: {
+      updateMany: jest.fn(),
+      upsert: jest.fn(),
+      deleteMany: jest.fn(),
+    },
     workspace: { create: jest.fn() },
     researcherInterest: { deleteMany: jest.fn(), createMany: jest.fn() },
   };
   const prisma = {
     organization: { findUnique: jest.fn() },
+    affiliation: { findFirst: jest.fn() },
     user: { findUniqueOrThrow: jest.fn(), update: jest.fn() },
     subtopic: { findMany: jest.fn() },
     forUser: jest.fn((_: string, fn: (t: typeof tx) => Promise<void>) =>
@@ -34,6 +39,7 @@ describe('UsersService', () => {
     jest.clearAllMocks();
     prisma.user.findUniqueOrThrow.mockResolvedValue({ onboardedAt: null });
     authService.me.mockResolvedValue({ id: 'user-1' });
+    prisma.affiliation.findFirst.mockResolvedValue(null);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -93,6 +99,61 @@ describe('UsersService', () => {
     });
     expect(firstArg(tx.affiliation.upsert)).toMatchObject({
       create: { organizationId: 'org-1', isPrimary: true },
+    });
+  });
+
+  it('removes only the primary affiliation when the institution is null', async () => {
+    await service.updateMe('user-1', { ...body, organizationId: null });
+
+    expect(tx.affiliation.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', isPrimary: true },
+    });
+    expect(tx.affiliation.updateMany).not.toHaveBeenCalled();
+    expect(tx.affiliation.upsert).not.toHaveBeenCalled();
+    expect(tx.user.update.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.affiliation.deleteMany.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('touches no affiliation when the institution is left out', async () => {
+    await service.updateMe('user-1', body);
+
+    expect(tx.affiliation.deleteMany).not.toHaveBeenCalled();
+    expect(tx.affiliation.updateMany).not.toHaveBeenCalled();
+    expect(tx.affiliation.upsert).not.toHaveBeenCalled();
+  });
+
+  describe('a primary institution that is no longer active', () => {
+    const edit = { ...body, organizationId: 'org-1', title: 'Professor' };
+
+    beforeEach(() => {
+      prisma.organization.findUnique.mockResolvedValue({ status: 'SUSPENDED' });
+      prisma.affiliation.findFirst.mockResolvedValue({ userId: 'user-1' });
+    });
+
+    it('is accepted, changing only the title', async () => {
+      tx.affiliation.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.updateMe('user-1', edit);
+
+      expect(prisma.affiliation.findFirst).toHaveBeenCalledWith({
+        where: { userId: 'user-1', organizationId: 'org-1', isPrimary: true },
+        select: { userId: true },
+      });
+      expect(tx.affiliation.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', organizationId: 'org-1', isPrimary: true },
+        data: { title: 'Professor' },
+      });
+      expect(tx.affiliation.upsert).not.toHaveBeenCalled();
+    });
+
+    it('is refused when the primary changed during the save', async () => {
+      tx.affiliation.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.updateMe('user-1', edit)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(tx.affiliation.upsert).not.toHaveBeenCalled();
     });
   });
 

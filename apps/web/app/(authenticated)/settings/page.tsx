@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/page-header';
 import { Mark } from '@/components/provenance';
 import { AvatarEditor } from '@/components/avatar-editor';
+import { AffiliationEditor } from '@/components/affiliation-editor';
 import { EmailSettings } from '@/components/email-settings';
 import { InterestsEditor } from '@/components/interests-editor';
 
@@ -30,7 +31,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Account"
-        description="Your photo, research interests, sign-in details and email choices. Editing the rest of your profile and connecting AI tools arrive in later milestones."
+        description="Your photo, institution, research interests, sign-in details and email choices. Editing the rest of your profile and connecting AI tools arrive in later milestones."
       />
       <section className="space-y-3">
         <h2 className="text-lg">Profile</h2>
@@ -39,6 +40,7 @@ export default function SettingsPage() {
         ) : (
           <div className="divide-y divide-gray-200 rounded-3xl border border-border bg-card">
             <AvatarEditor user={user} />
+            <AffiliationEditor user={user} />
             <InterestsEditor user={user} />
           </div>
         )}

@@ -10,7 +10,8 @@ const optionalText = (max: number) =>
     .optional();
 
 // Body for PATCH /me: the first-visit form, and later profile edits.
-// An organizationId adds or replaces the primary affiliation.
+// An organizationId adds or replaces the primary affiliation; null removes it;
+// left out, it is kept.
 export const meUpdateRequestSchema = z
   .object({
     name: z
@@ -21,7 +22,7 @@ export const meUpdateRequestSchema = z
     headline: optionalText(140),
     city: optionalText(80),
     isAbroad: z.boolean().default(false),
-    organizationId: z.uuid().optional(),
+    organizationId: z.uuid().nullable().optional(),
     title: optionalText(100),
     // Replaces the whole set; left out, the interests stay as they are
     interests: z
