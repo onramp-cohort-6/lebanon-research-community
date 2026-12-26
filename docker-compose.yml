@@ -145,6 +145,8 @@ services:
       S3_ACCESS_KEY_ID: cedarscholar
       S3_SECRET_ACCESS_KEY: cedarscholar-dev-secret
       S3_FORCE_PATH_STYLE: 'true'
+    # Running jobs finish before it exits (task-96); Docker's default is 10 s
+    stop_grace_period: 30s
     ports:
       - '127.0.0.1:3001:3001'
     depends_on:

@@ -32,6 +32,7 @@ export function setupApp(app: INestApplication) {
   // a Retry-After header
   app.useGlobalFilters(new ApiExceptionFilter());
 
-  // Run onModuleDestroy hooks (close Prisma + Redis) on SIGTERM/SIGINT
+  // On SIGTERM/SIGINT: finish running jobs (WorkerDrainService), then open
+  // requests, then close Prisma, Redis and SMTP
   app.enableShutdownHooks();
 }

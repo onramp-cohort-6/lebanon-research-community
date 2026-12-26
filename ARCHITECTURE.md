@@ -762,6 +762,16 @@ A person's own ordered lists of public catalog papers (task-33). They belong to 
 
 The club reader (`PaperReaderResponse`) carries the public `paperId` (null for a draft) and the caller's `viewerCollectionIds`, for its "Reading list" button.
 
+## Shutdown
+
+On SIGTERM the API stops in three steps (task-96), so a deploy loses no work:
+
+1. **Jobs** (`onModuleDestroy`): `WorkerDrainService` stops every BullMQ worker from taking jobs and waits for the running ones.
+2. **Requests**: Nest closes the HTTP server once the open requests are answered.
+3. **Connections** (`onApplicationShutdown`): the queues, Prisma, Redis and SMTP close.
+
+A job cut off in the middle is not lost: BullMQ gives it to another worker, but a model call it already made is paid for again. So the platform must allow time to finish: `stop_grace_period` is 30 s in `docker-compose.yml`, and a production host needs at least the same.
+
 ## Email
 
 Every email goes through `MailService.enqueue` (task-77): it adds a job to the BullMQ `mail` queue and returns, so nothing in a request waits for SMTP and a failed email never fails the operation. Callers enqueue after their transaction commits. Only the sign-in link passes `{ required: true }`, because there the email is the operation. A worker renders the template from `packages/emails` (React Email: one branded layout, HTML and plain text from the same component; `npm run preview -w @repo/emails` serves a preview on :3003) and sends it over SMTP with nodemailer (`SMTP_URL`: Mailpit locally, any provider in production). A job gets 8 attempts with exponential backoff from 15 s and jitter (about half an hour, so a short mail outage delays an email instead of losing it); production refuses to start with a localhost `API_URL` (the one-click unsubscribe link calls it) or the public development `EMAIL_LINK_SECRET`; a job that runs out of attempts stays in Redis for 7 days as the dead-letter list and logs `mail job <id> (<template>) failed for good` once, which is the line an alert watches for.
@@ -977,3 +987,4 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-25 — Two institutions cannot be requested under one name by an advisory lock and a check, not a unique index — a rejected name must be free to ask again, and this needs no migration (task-55)
 - 2026-12-25 — Institution admins are set as a whole list, with the list the caller saw, under a lock on the organization row — two admins editing at once get a 409 instead of undoing each other, and the right to write is checked after the lock (task-55)
 - 2026-12-25 — An institution keeps its last whole-institution admin by a deferred constraint trigger, not only a check in the API — admin rows cascade when an account is deleted, and a rule in one service would not see that (task-55)
+- 2026-12-26 — On shutdown, workers drain in `onModuleDestroy` and connections close in `onApplicationShutdown` — `@nestjs/bullmq` waits for its workers only in the last step, after Prisma had closed, which cut off saves and paid for model calls twice (task-96)
