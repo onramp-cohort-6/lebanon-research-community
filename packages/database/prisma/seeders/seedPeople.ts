@@ -151,6 +151,10 @@ export async function seedPeople(
   };
 
   for (const person of PEOPLE) {
+    const existed = await prisma.user.findUnique({
+      where: { email: person.email },
+      select: { id: true },
+    });
     const user = await prisma.user.upsert({
       where: { email: person.email },
       create: {
@@ -177,13 +181,9 @@ export async function seedPeople(
       });
     }
 
-    // Only for someone with none yet, so a re-run keeps what they chose since
-    if (
-      person.interests &&
-      !(await prisma.researcherInterest.findFirst({
-        where: { userId: user.id },
-      }))
-    ) {
+    // Only when this run creates the person, so a re-run keeps what they chose
+    // since, an empty set included
+    if (person.interests && !existed) {
       const ids = await subtopicIdsOf(prisma, person.interests);
       await prisma.researcherInterest.createMany({
         data: ids.map((subtopicId) => ({ userId: user.id, subtopicId })),
