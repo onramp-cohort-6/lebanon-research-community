@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-26T08:30:19Z'
-updated_date: '2026-12-26T08:44:29Z'
+updated_date: '2026-12-26T10:12:31Z'
 labels:
   - frontend
   - backend
@@ -36,6 +36,6 @@ Only the welcome form sets a primary affiliation. Someone whose requested instit
 - [x] #4 Request and response shapes live in packages/contracts
 - [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
