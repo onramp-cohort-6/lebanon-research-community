@@ -20,7 +20,8 @@ export default function PaperPage({
   const { id } = use(params);
   const { paper, error, isLoading } = usePaperDetail(id);
 
-  if (error) return <ErrorPanel error={error} />;
+  // A failed refresh keeps the paper already on screen
+  if (error && !paper) return <ErrorPanel error={error} />;
   if (isLoading || !paper) {
     return (
       <div className="space-y-4">

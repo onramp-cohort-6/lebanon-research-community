@@ -8,27 +8,95 @@ import type {
   CollectionDetailResponse,
   CollectionListResponse,
   CollectionResponse,
+  PaperDetailResponse,
+  PaperFeedResponse,
+  PaperReaderResponse,
   PaperSaveResponse,
 } from '@repo/contracts';
 import { apiDelete, apiPost, apiPut, type ApiError } from '@/lib/api';
+
+// Cache entries holding papers with their saved state: the lists ("$inf$" marks
+// the "Show more" ones), the paper page and the club reader
+const PAPER_VIEWS = /^(\$inf\$)?\/papers|^\/workspaces\/.+\/text$/;
+type PaperView =
+  | PaperFeedResponse[]
+  | PaperFeedResponse
+  | PaperDetailResponse
+  | PaperReaderResponse;
 
 /**
  * Revalidates every view that shows saved state: papers, the club
  * reader and collections. `except` is a list that no longer exists.
  */
 export function useRefreshLibrary() {
-  const { mutate } = useSWRConfig();
+  const { mutate, cache } = useSWRConfig();
   return useCallback(
     (except?: string) =>
-      mutate(
-        (key) =>
-          typeof key === 'string' &&
-          key !== except &&
-          (key.startsWith('/papers') ||
-            key.startsWith('/me/collections') ||
-            (key.startsWith('/workspaces/') && key.endsWith('/text'))),
+      // A key filter skips "Show more" lists, so name each cached key
+      Promise.all(
+        [...cache.keys()]
+          .filter(
+            (key) =>
+              key !== except &&
+              (PAPER_VIEWS.test(key) || key.startsWith('/me/collections')),
+          )
+          .map((key) => mutate(key)),
       ),
-    [mutate],
+    [mutate, cache],
+  );
+}
+
+/** The view with the paper's lists replaced wherever it shows that paper. */
+function withSavedLists(
+  view: PaperView,
+  paperId: string,
+  viewerCollectionIds: string[],
+): PaperView {
+  const mark = <T extends { id: string }>(paper: T): T =>
+    paper.id === paperId ? { ...paper, viewerCollectionIds } : paper;
+  const markPage = (page: PaperFeedResponse) => ({
+    ...page,
+    papers: page.papers.map(mark),
+  });
+  if (Array.isArray(view)) return view.map(markPage);
+  if ('papers' in view) return markPage(view);
+  if ('similar' in view) {
+    return { ...mark(view), similar: view.similar.map(mark) };
+  }
+  return view.paperId === paperId ? { ...view, viewerCollectionIds } : view;
+}
+
+/**
+ * Replaces the reading lists a paper is in. Refreshing reloads only what is on
+ * screen, so the result is also written into every cached view: a list opened
+ * again must not offer the old lists, or the next save would drop the paper
+ * from the new ones.
+ */
+export function useSetPaperCollections() {
+  const { mutate, cache } = useSWRConfig();
+  const refresh = useRefreshLibrary();
+  return useCallback(
+    async (paperId: string, collectionIds: string[]) => {
+      const saved = await apiPut<PaperSaveResponse>(
+        `/papers/${paperId}/collections`,
+        { collectionIds },
+      );
+      await Promise.all(
+        [...cache.keys()]
+          .filter((key) => PAPER_VIEWS.test(key) && cache.get(key)?.data)
+          .map((key) =>
+            mutate<PaperView>(
+              key,
+              (view) =>
+                view && withSavedLists(view, paperId, saved.collectionIds),
+              { revalidate: false },
+            ),
+          ),
+      );
+      void refresh();
+      return saved.collectionIds;
+    },
+    [mutate, cache, refresh],
   );
 }
 
@@ -128,10 +196,4 @@ export function useCollection(id: string) {
     reorder,
     removePaper,
   };
-}
-
-export function setPaperCollections(paperId: string, collectionIds: string[]) {
-  return apiPut<PaperSaveResponse>(`/papers/${paperId}/collections`, {
-    collectionIds,
-  });
 }
