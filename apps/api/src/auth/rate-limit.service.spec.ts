@@ -58,7 +58,7 @@ describe('RateLimitService', () => {
   });
 
   it('closes the limiter’s connection on shutdown', () => {
-    service.onModuleDestroy();
+    service.onApplicationShutdown();
 
     expect(limiter.disconnect).toHaveBeenCalled();
     expect(shared.disconnect).not.toHaveBeenCalled();
