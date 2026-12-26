@@ -5,6 +5,11 @@ import { FilesService } from '../files/files.service';
 import { subtopicIds } from '../topics/subtopic-slugs';
 import type { MeUpdateBody, UserResponse } from '@repo/contracts';
 
+const institutionNotListed = () =>
+  new BadRequestException(
+    'Choose an institution from the list. New institutions are added after a platform admin approves them.',
+  );
+
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
@@ -52,19 +57,30 @@ export class UsersService {
    * Saves the first-visit form or a later profile edit. The first time, it
    * marks the account as onboarded; no workspace is created (a user's own
    * papers are reading lists, task-63). An organizationId becomes the primary
-   * affiliation; the previous primary stays as a secondary affiliation.
+   * affiliation; the previous primary stays as a secondary affiliation. null
+   * removes the primary affiliation and promotes no other.
    * `interests` replaces the whole set; left out, the set is kept.
    */
   async updateMe(userId: string, body: MeUpdateBody): Promise<UserResponse> {
+    // An institution that is no longer active is accepted only to edit the
+    // title of the caller's primary affiliation there
+    let titleOnly = false;
     if (body.organizationId) {
       const organization = await this.prisma.organization.findUnique({
         where: { id: body.organizationId },
         select: { status: true },
       });
       if (organization?.status !== 'ACTIVE') {
-        throw new BadRequestException(
-          'Choose an institution from the list. New institutions are added after a platform admin approves them.',
-        );
+        const primary = await this.prisma.affiliation.findFirst({
+          where: {
+            userId,
+            organizationId: body.organizationId,
+            isPrimary: true,
+          },
+          select: { userId: true },
+        });
+        if (!primary) throw institutionNotListed();
+        titleOnly = true;
       }
     }
 
@@ -103,7 +119,22 @@ export class UsersService {
           data: interests.map((subtopicId) => ({ userId, subtopicId })),
         });
       }
-      if (body.organizationId) {
+      if (body.organizationId === null) {
+        await tx.affiliation.deleteMany({
+          where: { userId, isPrimary: true },
+        });
+      } else if (titleOnly) {
+        // Conditional: another save may have changed the primary since the check
+        const { count } = await tx.affiliation.updateMany({
+          where: {
+            userId,
+            organizationId: body.organizationId,
+            isPrimary: true,
+          },
+          data: { title: body.title ?? null },
+        });
+        if (count === 0) throw institutionNotListed();
+      } else if (body.organizationId) {
         // Clear the old primary first: a partial unique index allows one
         await tx.affiliation.updateMany({
           where: { userId, isPrimary: true },

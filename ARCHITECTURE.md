@@ -635,7 +635,7 @@ A missing institution is requested with `POST /institutions/requests` (task-55):
 
 ## Identity and sign-up
 
-There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; no workspace is created (a user's own papers are reading lists). Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
+There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; no workspace is created (a user's own papers are reading lists). Settings changes the affiliation through the same route (task-94): an `organizationId` replaces the primary one (the old one stays as secondary), `null` removes it, and left out keeps it; institution admin rights and verified achievements do not change with it. Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
 
 ## Achievements
 
@@ -977,3 +977,4 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-25 — Two institutions cannot be requested under one name by an advisory lock and a check, not a unique index — a rejected name must be free to ask again, and this needs no migration (task-55)
 - 2026-12-25 — Institution admins are set as a whole list, with the list the caller saw, under a lock on the organization row — two admins editing at once get a 409 instead of undoing each other, and the right to write is checked after the lock (task-55)
 - 2026-12-25 — An institution keeps its last whole-institution admin by a deferred constraint trigger, not only a check in the API — admin rows cascade when an account is deleted, and a rule in one service would not see that (task-55)
+- 2026-12-26 — `organizationId: null` on `PATCH /me` removes the primary affiliation; past ones stay as secondary — old achievements were done there (task-94)
