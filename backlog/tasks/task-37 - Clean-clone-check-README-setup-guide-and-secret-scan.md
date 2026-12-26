@@ -1,10 +1,11 @@
 ---
 id: TASK-37
 title: Clean clone check, README setup guide and secret scan
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-07T11:52:18Z'
-updated_date: '2026-12-07T13:19:42Z'
+updated_date: '2026-12-26T08:31:00Z'
 labels:
   - infra
   - docs
