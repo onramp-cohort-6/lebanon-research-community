@@ -343,13 +343,18 @@ export function splitChunk(
     if (all[start]!.paragraphId !== chunk.firstParagraphId) break;
     const parts: { id: string; text: string }[] = [];
     let used = 0; // characters of the chunk matched so far
-    for (const unit of all.slice(start)) {
+    for (let i = start; i < all.length; i++) {
+      const unit = all[i]!;
       if (!chunk.text.startsWith(unit.text, used)) break;
       const last = parts.at(-1);
       if (last?.id === unit.paragraphId) last.text += ` ${unit.text}`;
       else parts.push({ id: unit.paragraphId, text: unit.text });
       used += unit.text.length + 1; // the space chunkSections joins with
-      if (used > chunk.text.length) return parts;
+      if (used > chunk.text.length) {
+        // Repeated sentences can match too early: the end must fit as well
+        if (unit.paragraphId === chunk.lastParagraphId) return parts;
+        break;
+      }
       if (chunk.text[used - 1] !== ' ') break;
     }
   }

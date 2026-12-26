@@ -179,8 +179,19 @@ describe('pointText (task-97)', () => {
   it.each([
     ['A claim (s3p1–s3p4), then more.', 'A claim, then more.'],
     ['A claim [s1p0; s3p0 and s4p1].', 'A claim.'],
+    ['A claim [s1p0, s2p1, and s3p2].', 'A claim.'],
+    ['A claim [s1p0—s1p4] holds.', 'A claim holds.'],
+    ['The [s1p0]claim is supported.', 'The claim is supported.'],
+    ['They call it "a claim [s1p0]" twice.', 'They call it "a claim" twice.'],
+    ['[s1p0] [s2p0].', ''],
     ['It cites [12] and uses f(x) on S2P [see 3].', null],
   ])('%s', (text, expected) => {
     expect(pointText(text)).toBe(expected ?? text);
+  });
+
+  it('stays fast on a long run of spaces', () => {
+    // Took over 10 s when the pattern began with the space before a code
+    expect(pointText(`x${' '.repeat(100_000)}[s1p0]y`)).toBe('x y');
+    expect(pointText(`x${' '.repeat(100_000)}y`)).toHaveLength(1);
   });
 });

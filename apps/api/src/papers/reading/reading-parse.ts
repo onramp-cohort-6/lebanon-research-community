@@ -34,21 +34,26 @@ export class LineSplitter {
   }
 }
 
-// "[s2p2, s4p0]" or "(s3p1–s3p4)", with the space before it
+// "[s2p2, s4p0]", "(s3p1–s3p4)" or "[s1p0, s2p1, and s3p2]"
 const PARAGRAPH_CODES =
-  /\s*[[(]\s*s\d+p\d+(?:\s*(?:,|;|–|-|and)\s*s\d+p\d+)*\s*[\])]/gi;
+  /[[(]\s*s\d+p\d+(?:\s*(?:[,;&–—-]|,?\s*and)\s*s\d+p\d+)*\s*[\])]/gi;
+// What follows a removed code with no space before it
+const CLOSES = /^(?:\s*[.,;:!?)\]}”’]|["'])/;
 
 /**
  * A point's text without the paragraph codes the model writes into it at
  * times, though told not to: they mean nothing to a reader, who gets the
- * citations as links (task-97).
+ * citations as links (task-97). Empty when no word is left.
  */
 export function pointText(text: string): string {
-  return text
-    .replace(PARAGRAPH_CODES, '')
-    .trim()
-    .slice(0, MAX_POINT_CHARS)
-    .trim();
+  let out = '';
+  for (const part of text.split(PARAGRAPH_CODES)) {
+    const words = part.trim();
+    if (!words) continue;
+    out += out && !CLOSES.test(part) ? ` ${words}` : words;
+  }
+  out = out.slice(0, MAX_POINT_CHARS).trim();
+  return /[\p{L}\p{N}]/u.test(out) ? out : '';
 }
 
 export interface RawPoint {

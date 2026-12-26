@@ -310,4 +310,24 @@ describe('splitChunk (task-97)', () => {
       splitChunk(sections, { ...chunk!, firstParagraphId: 's9p9' }),
     ).toBeNull();
   });
+
+  it('does not stop at an earlier copy of the same sentences', () => {
+    const repeated: ReaderSection[] = [
+      {
+        number: '1',
+        heading: 'Results',
+        isReferences: false,
+        paragraphs: [
+          { id: 's0p0', text: `A. B. ${'x'.repeat(3190)}. A.` },
+          { id: 's0p1', text: 'B.' },
+        ],
+      },
+    ];
+    const last = chunkSections(repeated).at(-1)!;
+    expect(last).toMatchObject({ text: 'A. B.', lastParagraphId: 's0p1' });
+    expect(splitChunk(repeated, last)).toEqual([
+      { id: 's0p0', text: 'A.' },
+      { id: 's0p1', text: 'B.' },
+    ]);
+  });
 });
