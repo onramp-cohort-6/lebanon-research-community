@@ -766,7 +766,7 @@ The club reader (`PaperReaderResponse`) carries the public `paperId` (null for a
 
 On SIGTERM the API stops in three steps (task-96), so a deploy loses no work:
 
-1. **Jobs** (`onModuleDestroy`): `WorkerDrainService` stops every BullMQ worker from taking jobs and waits for the running ones.
+1. **Jobs** (`onModuleDestroy`): `WorkerDrainService` stops every BullMQ worker from taking jobs and waits up to 20 s for the running ones, so a slow job cannot use up the time the open requests need.
 2. **Requests**: Nest closes the HTTP server once the open requests are answered.
 3. **Connections** (`onApplicationShutdown`): the queues, Prisma, Redis and SMTP close.
 
