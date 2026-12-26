@@ -103,7 +103,23 @@ describe('parseDescription', () => {
     ['a blank takeaway', { subtopics: ['genomics'], takeaway: ' \u0000 ' }],
     ['one too long', { subtopics: [], takeaway: 'x'.repeat(301) }],
     ['a link', { subtopics: [], takeaway: 'Visit www.spam.example now.' }],
+    [
+      'an address with a path',
+      { subtopics: [], takeaway: 'Get the data at spam.example/x' },
+    ],
+    [
+      'an address with a common ending',
+      { subtopics: [], takeaway: 'Get the data at Free-Data.COM.' },
+    ],
   ])('refuses %s, so the job tries again', (_name, value) => {
     expect(parse(value)).toBeNull();
+  });
+
+  it.each([
+    'Water use fell by 2.5 litres/day, e.g./i.e. a third less.',
+    'U.S./EU rules differ on men and/or women.',
+    'It scored 4.5/5 in a Node.js tool.',
+  ])('does not mistake plain text for a link: %s', (takeaway) => {
+    expect(parse({ subtopics: [], takeaway })?.takeaway).toBe(takeaway);
   });
 });

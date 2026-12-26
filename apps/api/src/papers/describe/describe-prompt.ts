@@ -10,6 +10,9 @@ export const DESCRIBE_PROMPT_VERSION = 'paper-describe-v1';
 
 export const MAX_SUBTOPICS = 3;
 const MAX_TAKEAWAY_CHARS = 300; // paper_takeaway_check
+// Also an address without http or www: one with a path, or a common ending
+const LINK =
+  /https?:|www\.|[\p{L}\p{N}-]+\.(?:\p{L}{2,}\/\S|(?:com|org|net|edu|gov|info|biz|xyz|io|co|app|dev|link|site|online|shop|top)(?![\p{L}\p{N}]))/iu;
 const MAX_ABSTRACT_CHARS = 10_000; // most have under 3,000
 // The answer is about 80 tokens; the rest is room for the model's thinking
 const MAX_OUTPUT_TOKENS = 2_048;
@@ -97,6 +100,6 @@ export function parseDescription(
   const usable =
     takeaway.length > 0 &&
     takeaway.length <= MAX_TAKEAWAY_CHARS &&
-    !/https?:|www\./i.test(takeaway);
+    !LINK.test(takeaway);
   return usable ? { subtopics, takeaway } : null;
 }
