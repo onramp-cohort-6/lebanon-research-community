@@ -53,6 +53,7 @@ The rules are checked by the repo wherever that is possible, so mistakes are cau
 | The api and web Docker images build | Pass-bar item 12; nothing else in CI builds them |
 | High-severity advisories in production dependencies (**a warning, it never blocks**) | Security is graded, but today's are inside Prisma, which has no fixed release yet |
 | `ci-passed`: every `CI` job above succeeded | One check to look at, and the only `CI` job a ruleset needs |
+| A PR that changes only task files and docs (`backlog/`, `docs/`, `.agents/`, `.claude/`, Markdown except the root `README.md`) runs only the format check and the PR rules; `ci-passed` accepts the skipped jobs only for such a PR | They cannot break the code, and the full CI takes about 10 minutes of runners per push |
 
 **Needs a repo admin (optional, task-1).** None of us is an admin of this repo (only the instructor is), so GitHub does not block a red or unreviewed merge: **the merge rule below is ours to keep.** If an admin ever switches protection on, these are the settings, in Settings → Rules → Rulesets, a ruleset on `main` with:
 
