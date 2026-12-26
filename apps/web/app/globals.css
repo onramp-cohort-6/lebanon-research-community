@@ -10,6 +10,17 @@ body {
 }
 
 /*
+ * An open Radix dropdown or dialog hides the page's scrollbar and pads the
+ * body for it, one frame apart, so the page jumps sideways. Keep both as they
+ * are: Radix still stops the wheel and touch from scrolling the page behind.
+ * "html" makes this win over the rule Radix adds later.
+ */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  overflow: clip visible !important;
+}
+
+/*
  * CedarScholar tokens. Every scale is a CSS variable so light and dark mode
  * flip together. Two roles only: ink (text, primary actions) and cedar, the
  * single accent (brand, links, verified, AI, active state). Red is errors only.
