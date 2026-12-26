@@ -591,16 +591,17 @@ A reading answer with no usable point is asked for once more; an Ask answer with
 
 ## Data privacy: what we send to the AI provider
 
-Read from the prompt builders: `papers/indexing/paper-text.ts`, `papers/library-search.service.ts`, `papers/reading/reading-prompts.ts`, `papers/ask/ask-prompts.ts` and `papers/ask/ask-memory.ts`. All go to Google's Gemini API, authenticated with the project's API key.
+Read from the prompt builders: `papers/indexing/paper-text.ts`, `papers/library-search.service.ts`, `papers/reading/reading-prompts.ts`, `papers/ask/ask-prompts.ts`, `papers/ask/ask-memory.ts` and `papers/describe/describe-prompt.ts`. All go to Google's Gemini API, authenticated with the project's API key.
 
-| Call                 | Exactly what goes into the request                                                                                                                                                                                 |
-| :------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Indexing             | The text of each chunk. For a paper indexed from its abstract only, the title and the abstract                                                                                                                     |
-| Library search       | The search query as typed                                                                                                                                                                                          |
-| Reading modes        | The fixed instructions; the paper's title (for a draft, the title read from its PDF, or "Untitled"); its section headings and paragraphs with their ids, without the references section, cut at 400,000 characters |
-| Ask: query embedding | The question, preceded by the previous question of the same chat                                                                                                                                                   |
-| Ask: answer          | The fixed instructions; the chat's summary and its messages not yet summarised (at most 60); up to 8 passages of this paper with their section heading and paragraph ids; the question                             |
-| Ask: chat memory     | The fixed instructions; the previous summary; the questions and answers being folded in                                                                                                                            |
+| Call                    | Exactly what goes into the request                                                                                                                                                                                 |
+| :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Indexing                | The text of each chunk. For a paper indexed from its abstract only, the title and the abstract                                                                                                                     |
+| Library search          | The search query as typed                                                                                                                                                                                          |
+| Reading modes           | The fixed instructions; the paper's title (for a draft, the title read from its PDF, or "Untitled"); its section headings and paragraphs with their ids, without the references section, cut at 400,000 characters |
+| Ask: query embedding    | The question, preceded by the previous question of the same chat                                                                                                                                                   |
+| Ask: answer             | The fixed instructions; the chat's summary and its messages not yet summarised (at most 60); up to 8 passages of this paper with their section heading and paragraph ids; the question                             |
+| Ask: chat memory        | The fixed instructions; the previous summary; the questions and answers being folded in                                                                                                                            |
+| Describe a public paper | The fixed instructions; our own list of subtopics; the paper's public title and its abstract, cut at 10,000 characters                                                                                             |
 
 **Personal data inside that text.** Nothing is redacted. A PDF's text is sent as extracted, so author names, affiliations, emails and acknowledgements printed in the paper go with it, including in an unpublished draft. Whatever a member types into a question or a search is sent as typed.
 
@@ -746,7 +747,7 @@ The papers every signed-in user can browse (task-50, `apps/api/src/catalog/`): e
 
 **Topics and takeaway.** When a lookup finds a paper, the `paper-describe` queue makes one AI call with its public title and abstract and saves 0 to 3 subtopics of the fixed list and one plain-English sentence (`apps/api/src/papers/describe/`). The call belongs to no club and no person, so it counts against no club's quota. Subtopics outside the list are dropped, a paper with no abstract, or one the model cannot put in plain words, gets no sentence, and a paper that already has a sentence or a tag is not asked about again. After 3 failed tries the paper stays without them until the next club adds it. Without `GEMINI_API_KEY` nothing is written: the fake provider's text would stay in the catalog.
 
-The words are kept in `paper.search_text`, a column Postgres generates, with a GIN index (the table has no row-level security, so the index is usable). `citation_count` comes from Crossref when a paper's details are looked up; arXiv has none. `takeaway`, one plain-English sentence, comes from the seed for now.
+The words are kept in `paper.search_text`, a column Postgres generates, with a GIN index (the table has no row-level security, so the index is usable). `citation_count` comes from Crossref when a paper's details are looked up; arXiv has none.
 
 ## Reading lists
 

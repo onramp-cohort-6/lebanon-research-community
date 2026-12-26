@@ -1,3 +1,4 @@
+SET lock_timeout = '5s';
 -- Describing a new public paper is metered like every model call (AiService,
 -- task-50): one more feature name, the same values as
 -- packages/contracts/src/ai/ai-feature.schema.ts
