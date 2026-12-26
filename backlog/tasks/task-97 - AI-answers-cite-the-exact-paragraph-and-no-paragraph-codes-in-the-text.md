@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-26T16:54:33Z'
-updated_date: '2026-12-26T17:02:39Z'
+updated_date: '2026-12-26T17:07:49Z'
 labels:
   - backend
 milestone: m-3
@@ -36,7 +36,7 @@ Found by a run with a real Gemini key on Dec 26. Ask this paper: the prompt name
 - [x] #4 Request and response shapes live in packages/contracts
 - [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
-- [ ] #7 PR template filled, this task linked, under about 1,500 changed lines
+- [x] #7 PR template filled, this task linked, under about 1,500 changed lines
 - [ ] #8 Approved by a teammate before merge
 <!-- DOD:END -->
 
