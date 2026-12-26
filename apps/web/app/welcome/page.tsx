@@ -88,7 +88,7 @@ export default function WelcomePage() {
               <p className="eyebrow">Your account is ready</p>
               <h1 className="text-3xl">Tell the community who you are</h1>
               <p className="max-w-lg text-muted-foreground">
-                This appears next to your posts and on your profile. Only your
+                This appears on your profile and in the directory. Only your
                 name is required; you can change any of it later in Settings.
               </p>
             </div>
@@ -205,7 +205,7 @@ export default function WelcomePage() {
                   </>
                 ) : (
                   <>
-                    Save and open my feed
+                    Save and continue
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                   </>
                 )}

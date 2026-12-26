@@ -297,7 +297,7 @@ The starter's tenant is `Organization`. Each `User` has one `organizationId` and
 
 - **Core** is needed for the minimum bar.
 - **W4** is the RAG chat (`PaperChat`, `ChatMessage`, `ChatCitation`).
-- **Stretch** is the feed, posts, recommendations and session RSVP. These appear in the screens but are built only if time allows. MCP is cut (4.9).
+- **Stretch** is the feed, posts, recommendations and session RSVP. They are built only if time allows; their screens were removed in task-36. MCP is cut (4.9).
 
 **Demo script (5 minutes):**
 

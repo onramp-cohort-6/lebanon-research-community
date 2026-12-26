@@ -13,7 +13,7 @@ import type {
 import { apiDelete, apiPost, apiPut, type ApiError } from '@/lib/api';
 
 /**
- * Revalidates every view that shows saved state: feed, papers, the club
+ * Revalidates every view that shows saved state: papers, the club
  * reader and collections. `except` is a list that no longer exists.
  */
 export function useRefreshLibrary() {

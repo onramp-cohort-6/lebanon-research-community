@@ -18,7 +18,5 @@ export const primaryNav: NavItem[] = [
 export function isActivePath(pathname: string, url: string) {
   if (url === '/library')
     return pathname.startsWith('/library') || pathname.startsWith('/w/');
-  if (url === '/home')
-    return pathname === '/home' || pathname.startsWith('/posts/');
   return pathname === url || pathname.startsWith(`${url}/`);
 }

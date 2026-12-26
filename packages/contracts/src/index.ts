@@ -10,7 +10,6 @@ export * from './workspaces';
 export * from './papers';
 export * from './ai';
 export * from './catalog';
-export * from './posts';
 export * from './notifications';
 export * from './library';
 export * from './email';

@@ -123,7 +123,7 @@ export class CatalogService {
     const [card, ...similar] = await this.cards(userId, [id, ...similarIds]);
     // The paper went between the two reads
     if (card?.id !== id) throw new NotFoundException('Paper not found.');
-    return { ...card, ...paper, overview: [], similar };
+    return { ...card, ...paper, similar };
   }
 
   /** The papers that share the most subtopics with this one. */
@@ -172,7 +172,6 @@ export class CatalogService {
           institutions: [],
           topic: subtopics[0]?.subtopic.topic.slug ?? null,
           subtopics: subtopics.map(({ subtopic }) => subtopic.name),
-          postCount: 0, // there are no posts (task-36 removes the field)
           viewerCollectionIds: saved
             .filter((row) => row.paperId === id)
             .map((row) => row.collectionId),
@@ -192,7 +191,5 @@ export class CatalogService {
 }
 
 function orderOf({ sort, q }: PaperFeedRequest): CatalogOrder {
-  if (sort === 'cited') return 'cited';
-  if (sort) return 'new'; // 'discussed' too: there are no posts to count
-  return q ? 'match' : 'new';
+  return sort ?? (q ? 'match' : 'new');
 }

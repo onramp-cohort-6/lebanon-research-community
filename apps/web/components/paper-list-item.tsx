@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { PaperCardResponse } from '@repo/contracts';
-import { compactNumber, plural } from '@/lib/format';
+import { compactNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton } from '@/components/paper-actions';
@@ -22,7 +22,6 @@ export function PaperListItem({
     paper.citationCount !== null
       ? `${compactNumber(paper.citationCount)} citations`
       : null,
-    paper.postCount > 0 ? plural(paper.postCount, 'post') : null,
   ].filter(Boolean);
 
   return (

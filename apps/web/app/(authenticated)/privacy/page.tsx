@@ -3,15 +3,15 @@ export const metadata = { title: 'Privacy and AI · CedarScholar' };
 const sections = [
   {
     title: 'What is public',
-    body: 'Your profile, connections, public posts, published achievements and the papers in the public catalog. Club directory cards show only a name, topics, member count, join policy and rating.',
+    body: 'Your profile, connections, published achievements and the papers in the public catalog. Club directory cards show only a name, topics, member count, join policy and rating.',
   },
   {
     title: 'What stays inside a club or lab',
-    body: 'Its papers, notes, sessions, members-only posts, and every AI question and answer asked there. People outside the club cannot open these, even with a direct link.',
+    body: 'Its papers, notes, sessions, and every AI question and answer asked there. People outside the club cannot open these, even with a direct link.',
   },
   {
     title: 'How AI uses your data',
-    body: 'Summaries are generated from a paper’s own text and cached, so everyone reading the same paper sees the same explanation. Questions you ask inside a workspace are answered only from that workspace’s copy of the paper and are stored there. Your posts and private papers are not used to train models.',
+    body: 'Summaries are generated from a paper’s own text and cached, so every member reading the same paper sees the same explanation. Questions you ask inside a workspace are answered only from that workspace’s copy of the paper and are stored there. Your private papers are not used to train models.',
   },
   {
     title: 'Limits',

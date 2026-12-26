@@ -5,20 +5,15 @@ import type { z } from 'zod';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { Loader2, Plus, Sparkles } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
 import {
   achievementCreateRequestSchema,
   achievementTypeSchema,
   type AchievementCreateRequest,
-  type AchievementExtractResponse,
   type AchievementResponse,
 } from '@repo/contracts';
 import { useInstitutions } from '@/hooks/use-institutions';
 import { ApiError } from '@/lib/api';
-import { useAchievementExtract } from '@/hooks/use-ai-tools';
-import { Textarea } from '@/components/ui/textarea';
-import { Mark } from '@/components/provenance';
-import { toastAiError } from '@/components/ai/ai-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -49,89 +44,6 @@ const typeLabel: Record<AchievementCreateRequest['type'], string> = {
 };
 
 type FormInput = z.input<typeof achievementCreateRequestSchema>;
-type Candidate = AchievementExtractResponse['candidates'][number];
-
-/** Paste a CV or DOIs; AI lists entries the user can drop into the form. */
-function FillFromCv({ onPick }: { onPick: (c: Candidate) => void }) {
-  const [text, setText] = useState('');
-  const [candidates, setCandidates] = useState<Candidate[] | null>(null);
-  const { run, isRunning } = useAchievementExtract();
-  const find = async () => {
-    try {
-      setCandidates((await run({ text })).candidates);
-    } catch (e) {
-      toastAiError(e, 'Nothing was read from the text. Try again.');
-    }
-  };
-  return (
-    <details className="group rounded-xl border border-border bg-muted/40 p-3">
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
-        <Sparkles className="h-4 w-4 text-cedar-700" /> Fill from your CV
-        <span className="font-normal text-muted-foreground">(AI)</span>
-      </summary>
-      <div className="mt-3 space-y-2">
-        <Label htmlFor="ach-cv" className="sr-only">
-          CV text or DOIs
-        </Label>
-        <Textarea
-          id="ach-cv"
-          rows={4}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={
-            'Paste your CV, a reference list or DOIs, one per line.\ne.g. “Dialect robustness of Arabic LMs”, ACL 2025, 10.18653/v1/2025.acl-long.1'
-          }
-          className="resize-none bg-card text-sm"
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="bg-card"
-          disabled={isRunning || text.trim().length < 10}
-          onClick={find}
-        >
-          {isRunning && <Loader2 className="h-4 w-4 animate-spin" />} Find
-          entries
-        </Button>
-        {candidates &&
-          (candidates.length ? (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-              {candidates.map((c, i) => (
-                <li
-                  key={i}
-                  className="flex items-start gap-3 px-3 py-2 text-sm"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{c.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {typeLabel[c.type]} · {c.year}
-                      {c.venue && ` · ${c.venue}`}
-                    </p>
-                  </div>
-                  <Mark tone={c.confidence === 'HIGH' ? 'verified' : 'neutral'}>
-                    {c.confidence.toLowerCase()}
-                  </Mark>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => onPick(c)}
-                  >
-                    Use
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No entries with a year or DOI were found.
-            </p>
-          ))}
-      </div>
-    </details>
-  );
-}
 
 // What saving an edit does to an entry that was already sent (task-12: any
 // edit of an asked entry goes back to PENDING and through the same check)
@@ -251,17 +163,6 @@ export function LogAchievementDialog({
             >
               {warning}
             </p>
-          )}
-          {!entry && (
-            <FillFromCv
-              onPick={(c) => {
-                setValue('type', c.type);
-                setValue('title', c.title, { shouldValidate: true });
-                setValue('year', c.year);
-                setValue('proofUrl', c.proofUrl ?? '');
-                toast.success('Filled in. Check the details before logging.');
-              }}
-            />
           )}
           <div className="grid gap-4 sm:grid-cols-[1fr_110px]">
             <div className="space-y-2">

@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { CollaboratorSuggestions } from '@/components/ai/collaborator-suggestions';
 import { FieldSelect } from '@/components/field-select';
 import { PageHeader } from '@/components/page-header';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
@@ -78,8 +77,6 @@ function Directory() {
         title="Researchers and institutions"
         description="Students, faculty and independent researchers across Lebanon and the diaspora. Verified marks come from the named institution, not the researcher."
       />
-
-      <CollaboratorSuggestions />
 
       <InstitutionLeaderboard
         selectedId={organizationId}

@@ -275,6 +275,8 @@ erDiagram
   WorkspacePaper ||--o{ PaperSummary : "cached answers"
   WorkspacePaper ||--o{ PaperNote : "noted in"
   Workspace ||--o{ PaperNote : "holds"
+  Workspace ||--o{ PaperRating : "scopes"
+  Workspace ||--o{ PaperRead : "scopes"
   User ||--o{ PaperNote : "writes"
   PaperNote |o--o{ PaperNote : "reply to"
   Workspace ||--o{ PaperChat : "holds"
@@ -369,7 +371,7 @@ A tenant row that points at another tenant row does so with a composite foreign 
 
 ## API contract
 
-95 routes, generated from the controllers on 2026-12-24. A PR that adds or changes a route updates this table (Definition of Done).
+97 routes, generated from the controllers on 2026-12-25. A PR that adds or changes a route updates this table (Definition of Done).
 
 There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
 
@@ -539,18 +541,18 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
 ### Topics and reading lists
 
-| Method | Path                                  | Who                   | Request                         | Response                         | Extra limit |
-| :----- | :------------------------------------ | :-------------------- | :------------------------------ | :------------------------------- | :---------- |
-| GET    | `/topics`                             | signed in             | —                               | `topicListResponseSchema`        | —           |
-| GET    | `/me/collections`                     | signed in             | —                               | `collectionListResponseSchema`   | —           |
-| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema` | `collectionResponseSchema`       | —           |
-| GET    | `/me/collections/:id`                 | signed in (owner)     | —                               | `collectionDetailResponseSchema` | —           |
-| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                               | `collectionDeleteResponseSchema` | —           |
-| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`  | `collectionDetailResponseSchema` | —           |
-| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                               | — (204)                          | —           |
-| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`        | `paperSaveResponseSchema`        | —           |
-
-`packages/contracts` also holds shapes (posts, the public paper feed and several AI features) that no route on this API serves yet.
+| Method | Path                                  | Who                   | Request                          | Response                         | Extra limit |
+| :----- | :------------------------------------ | :-------------------- | :------------------------------- | :------------------------------- | :---------- |
+| GET    | `/topics`                             | signed in             | —                                | `topicListResponseSchema`        | —           |
+| GET    | `/papers`                             | signed in             | `paperFeedRequestSchema` (query) | `paperFeedResponseSchema`        | —           |
+| GET    | `/papers/:id`                         | signed in             | —                                | `paperDetailResponseSchema`      | —           |
+| GET    | `/me/collections`                     | signed in             | —                                | `collectionListResponseSchema`   | —           |
+| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema`  | `collectionResponseSchema`       | —           |
+| GET    | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDeleteResponseSchema` | —           |
+| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`   | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                                | — (204)                          | —           |
+| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`         | `paperSaveResponseSchema`        | —           |
 
 ## AI integration
 
@@ -965,6 +967,8 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-24 — A subtopic is named by its slug on the wire, never by id or name — the list is fixed and seeded, so slugs are stable across databases and readable in a URL (task-25)
 - 2026-12-24 — A club's topic tags are public directory information, readable outside its scope and written by its admins only — the cards and the directory filter show them to everyone (task-25)
 - 2026-12-24 — New papers are tagged, and papers filtered by topic, in task-50; until then only the seeded papers carry tags — the public catalog they belong to is not built yet (task-25)
+- 2026-12-24 — Screens of stretch features (posts and saved posts, recommendations, AI search and summaries of public papers, key terms, collaborator suggestions, session prep, library-wide ask, CV extract) are removed with their contracts, not hidden — no screen may show invented data, and a stretch task that is picked up brings its screen back from git history (task-36)
+- 2026-12-24 — The mock API answers only `GET /papers` and `GET /papers/:id` until task-50 builds the catalog, then the folder and `NEXT_PUBLIC_API_MOCKS` go (task-36)
 - 2026-12-25 — The public catalog lists only papers whose lookup found them; the others still open by id — until then a row is an identifier someone typed, and showing it could publish what a club is looking at (task-50)
 - 2026-12-25 — Catalog search is Postgres full-text on a generated column with a GIN index, over title and abstract only — no AI call, and unlike `paper_chunk` the table has no row-level security to rule the index out (task-50)
 - 2026-12-25 — Catalog cards carry no publication date and no institutions — Crossref and arXiv give us a year and author names; the date a club added a paper is not public (task-50)

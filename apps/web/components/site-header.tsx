@@ -99,13 +99,13 @@ export function SiteHeader() {
         >
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <label htmlFor="site-search" className="sr-only">
-            Search posts
+            Search papers and people
           </label>
           <input
             ref={searchRef}
             id="site-search"
             name="q"
-            placeholder="Search papers, posts, people"
+            placeholder="Search papers and people"
             className="h-9 w-full rounded-full border border-border bg-card pr-12 pl-10 text-sm outline-none placeholder:text-muted-foreground focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
           />
           <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border border-border px-1.5 font-mono text-[10px] text-muted-foreground sm:block">

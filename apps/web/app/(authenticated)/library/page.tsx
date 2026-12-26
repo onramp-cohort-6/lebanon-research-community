@@ -5,50 +5,20 @@ import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { useCollections } from '@/hooks/use-collections';
-import { useSavedPosts } from '@/hooks/use-posts';
 import { useMyWorkspaces } from '@/hooks/use-workspaces';
 import { kindLabel, roleLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PostCard } from '@/components/post-card';
 import { CollectionCard } from '@/components/collection-card';
 import { CreateCollectionDialog } from '@/components/create-collection-dialog';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 const TABS = [
-  { value: 'saved', label: 'Saved posts' },
   { value: 'lists', label: 'Reading lists' },
   { value: 'workspaces', label: 'Workspaces' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
-
-function SavedPosts() {
-  const { posts, error, isLoading } = useSavedPosts();
-  if (error) return <ErrorPanel error={error} />;
-  if (isLoading || !posts) return <Skeleton className="h-48 rounded-2xl" />;
-  return posts.length ? (
-    <div className="max-w-2xl space-y-4">
-      {posts.map((p) => (
-        <PostCard key={p.id} post={p} />
-      ))}
-    </div>
-  ) : (
-    <StatePanel
-      title="No saved posts"
-      action={
-        <Link
-          href="/home"
-          className="rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background"
-        >
-          Go to the home page
-        </Link>
-      }
-    >
-      Choose Save on any post to keep it here.
-    </StatePanel>
-  );
-}
 
 function ReadingLists() {
   const { collections, error, isLoading } = useCollections();
@@ -117,7 +87,7 @@ function Library() {
   const router = useRouter();
   const params = useSearchParams();
   const raw = params.get('tab');
-  const tab: Tab = raw === 'lists' || raw === 'workspaces' ? raw : 'saved';
+  const tab: Tab = raw === 'workspaces' ? raw : 'lists';
   const { create } = useCollections();
 
   return (
@@ -139,7 +109,7 @@ function Library() {
             aria-selected={tab === t.value}
             onClick={() =>
               router.replace(
-                t.value === 'saved' ? '/library' : `/library?tab=${t.value}`,
+                t.value === 'lists' ? '/library' : `/library?tab=${t.value}`,
                 { scroll: false },
               )
             }
@@ -155,13 +125,7 @@ function Library() {
         ))}
       </div>
 
-      {tab === 'saved' ? (
-        <SavedPosts />
-      ) : tab === 'lists' ? (
-        <ReadingLists />
-      ) : (
-        <Workspaces />
-      )}
+      {tab === 'lists' ? <ReadingLists /> : <Workspaces />}
     </div>
   );
 }
