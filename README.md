@@ -79,7 +79,7 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 | `elie.saad@aub.example`       | Researcher, no admin rights                                  |
 | `omar.itani@example.com`      | Researcher abroad (Montreal), affiliated with USJ            |
 
-The seed also fills the community for a demo: two clubs and a lab with members and ratings, verified achievements, connections (one waiting for Karim to accept) and four open-licence papers already indexed. What the papers can do without a Gemini key, and their licences: [papers/README.md](packages/database/prisma/seeders/papers/README.md).
+The seed also fills the community for a demo: two clubs and a lab with members and ratings, verified achievements, connections (one waiting for Karim to accept) and four open-licence papers already indexed. The app runs without a Gemini key, but the reading modes then show placeholder text, and library search and Ask on a paper find nothing: set `GEMINI_API_KEY` in `apps/api/.env` before a demo. Details and the papers' licences: [papers/README.md](packages/database/prisma/seeders/papers/README.md).
 
 ## Everyday commands
 
@@ -179,7 +179,7 @@ Every image is pinned by tag **and** digest (`redis:8.12.1@sha256:…`), so a bu
 When something looks off, run `npm run setup` again first. It fixes most of these.
 
 - **Docker is not running** — start Docker Desktop and wait until it says it is ready.
-- **Port already in use** — postgres uses :5433, redis :6380, mailpit :8025/:1025, storage :9000/:9001, web :3000, api :3001. Storage's port can be moved with `STORAGE_HOST_PORT`. Stop the conflicting process.
+- **Port already in use** — postgres uses :5433, redis :6380, mailpit :8025/:1025, storage :9000/:9001, web :3000, api :3001. Postgres, Redis and storage can be moved with `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT` and `STORAGE_HOST_PORT`; put the same port in the `.env` files. Otherwise, stop the conflicting process.
 - **`Can't reach database server`** — the services are not running. `npm run services:init`.
 - **`@repo/contracts` types not found** — run `npx tsc -p packages/contracts` once.
 - **Prisma client out of date** — `npm run db:generate`.
