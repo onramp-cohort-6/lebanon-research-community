@@ -1,6 +1,7 @@
 import { ASK_OUTPUT_MARKER, MEMORY_OUTPUT_MARKER } from '../../ai/ai.constants';
 import type { ChatMessage, ChatRequest } from '../../ai/ai-provider';
-import { neutralizeTags } from '../reading/reading-prompts';
+import { splitChunk, type ReaderSection } from '../indexing/paper-text';
+import { NO_CODES_RULE, neutralizeTags } from '../reading/reading-prompts';
 import type { Passage } from './ask-parse';
 import {
   ASK_MAX_OUTPUT_TOKENS,
@@ -23,9 +24,10 @@ const HISTORY_RULE =
 
 const OUTPUT_FORMAT = [
   `${ASK_OUTPUT_MARKER}, nothing else: no markdown, no code fence, no text before or after.`,
-  'Each object has "text" (one point of the answer, one or two sentences) and "cite" (a list of the paragraph ids the point rests on, such as ["s2p3"]; each passage starts with the ids of its first and last paragraph in square brackets).',
+  'Each object has "text" (one point of the answer, one or two sentences) and "cite" (a list of the paragraph ids the point rests on, such as ["s2p3"]; they appear in square brackets before each paragraph of the passages).',
   'Example: {"text":"The model drops recurrence and relies on attention alone.","cite":["s2p3"]}',
-  'Every claim must cite the paragraph ids it rests on, and only ids that appear in the passages.',
+  'Every claim must cite the ids of the exact paragraphs that state it, and only ids that appear in the passages.',
+  NO_CODES_RULE,
   'If the passages do not answer the question, write one line: {"text":"The paper does not answer this.","cite":[]}',
 ].join('\n');
 
@@ -35,18 +37,31 @@ export function askSystemPrompt(): string {
 
 const DATA_TAGS = ['passages', 'paper'];
 
-/** Each passage as `[s2p3–s2p5] heading: text`, ids of its first and last paragraph. */
-export function renderPassages(passages: Passage[]): string {
+/**
+ * Each passage as its heading and one `[s2p3] text` line per paragraph. With
+ * only the first and last ids the model guessed, and its citations opened
+ * paragraphs that did not hold the claim (task-97). A passage that cannot be
+ * split keeps the ids of its first and last paragraph.
+ */
+export function renderPassages(
+  passages: Passage[],
+  sections: ReaderSection[],
+): string {
   return passages
     .map((p) => {
-      const ids =
+      const range =
         p.firstParagraphId === p.lastParagraphId
           ? p.firstParagraphId
           : `${p.firstParagraphId}–${p.lastParagraphId}`;
-      const heading = p.sectionHeading
-        ? `${neutralizeTags(p.sectionHeading, DATA_TAGS)}: `
-        : '';
-      return `[${ids}] ${heading}${neutralizeTags(p.text, DATA_TAGS)}`;
+      const parts = splitChunk(sections, p) ?? [{ id: range, text: p.text }];
+      return [
+        ...(p.sectionHeading
+          ? [`## ${neutralizeTags(p.sectionHeading, DATA_TAGS)}`]
+          : []),
+        ...parts.map(
+          ({ id, text }) => `[${id}] ${neutralizeTags(text, DATA_TAGS)}`,
+        ),
+      ].join('\n');
     })
     .join('\n\n');
 }
@@ -54,6 +69,7 @@ export function renderPassages(passages: Passage[]): string {
 export function buildAskPrompt(input: {
   history: ChatMessage[];
   passages: Passage[];
+  sections: ReaderSection[]; // the paper's text, to label each paragraph
   question: string;
 }): ChatRequest {
   const question = neutralizeTags(input.question, DATA_TAGS);
@@ -63,7 +79,7 @@ export function buildAskPrompt(input: {
       ...input.history,
       {
         role: 'user',
-        text: `<passages>\n${renderPassages(input.passages)}\n</passages>\n\nQuestion: ${question}`,
+        text: `<passages>\n${renderPassages(input.passages, input.sections)}\n</passages>\n\nQuestion: ${question}`,
       },
     ],
     maxOutputTokens: ASK_MAX_OUTPUT_TOKENS,
