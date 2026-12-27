@@ -4,15 +4,19 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { usePaperSearch } from '@/hooks/use-feed';
+import { useClubs } from '@/hooks/use-clubs';
+import { useInstitutionSearch } from '@/hooks/use-institutions';
 import { useResearchers } from '@/hooks/use-researchers';
+import { Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ClubCard } from '@/components/club-card';
 import { PaperResults } from '@/components/paper-results';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { ShowMore } from '@/components/connection-person-row';
 
-const TABS = ['papers', 'people'] as const;
+const TABS = ['papers', 'people', 'clubs', 'institutions'] as const;
 type Tab = (typeof TABS)[number];
 
 function Results() {
@@ -20,21 +24,26 @@ function Results() {
   const params = useSearchParams();
   const q = params.get('q')?.trim() ?? '';
   const raw = params.get('tab');
-  const tab: Tab = raw === 'people' ? raw : 'papers';
-  const papers = usePaperSearch({ q }, q.length > 0);
+  const tab = TABS.find((t) => t === raw) ?? 'papers';
+  const papers = usePaperSearch({ q, meaning: 'true' }, q.length > 0);
   const people = useResearchers({ q }, q.length > 0);
+  const clubs = useClubs({ q, limit: 50 }, q.length > 0);
+  const institutions = useInstitutionSearch(q);
 
   const counts: Record<Tab, number | string | undefined> = {
     papers: papers.hasMore
       ? `${papers.papers?.length}+`
       : papers.papers?.length,
     people: q ? people.total : undefined,
+    clubs: q ? clubs.total : undefined,
+    institutions: institutions.institutions?.length,
   };
 
   if (!q) {
     return (
       <StatePanel kind="no-results" title="Search CedarScholar">
-        Type in the search box at the top to find papers and researchers.
+        Type in the search box at the top to find papers, researchers, clubs and
+        institutions.
       </StatePanel>
     );
   }
@@ -54,7 +63,7 @@ function Results() {
       <div
         role="tablist"
         aria-label="Result type"
-        className="flex gap-6 border-b border-border"
+        className="flex gap-6 overflow-x-auto border-b border-border"
       >
         {TABS.map((t) => (
           <button
@@ -134,6 +143,49 @@ function Results() {
           </div>
         ) : (
           empty('researchers')
+        ))}
+
+      {tab === 'clubs' &&
+        (clubs.error ? (
+          <ErrorPanel error={clubs.error} />
+        ) : !clubs.clubs ? (
+          loading
+        ) : clubs.clubs.length ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {clubs.clubs.map((club) => (
+              <ClubCard key={club.id} club={club} />
+            ))}
+          </div>
+        ) : (
+          empty('clubs')
+        ))}
+
+      {tab === 'institutions' &&
+        (institutions.error ? (
+          <ErrorPanel error={institutions.error} />
+        ) : !institutions.institutions ? (
+          loading
+        ) : institutions.institutions.length ? (
+          <ul className="divide-y divide-border">
+            {institutions.institutions.map((i) => (
+              <li key={i.id}>
+                <Link
+                  href={`/community?organizationId=${i.id}`}
+                  className="flex items-center gap-3 py-3 hover:opacity-80"
+                >
+                  <Building2 className="h-5 w-5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{i.name}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {i.shortName}: see its researchers
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          empty('institutions')
         ))}
     </div>
   );
