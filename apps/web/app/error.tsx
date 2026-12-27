@@ -24,14 +24,15 @@ export default function GlobalError({
       </div>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold text-gray-900">
-          Something went wrong
+          This page could not load
         </h1>
         <p className="max-w-md text-sm text-gray-500">
-          An unexpected error occurred. Try again, or head back home if the
-          problem persists.
+          Try again. If it still does not load, go to the home page.
         </p>
         {error.digest && (
-          <p className="font-mono text-xs text-gray-400">id: {error.digest}</p>
+          <p className="font-mono text-xs text-gray-400">
+            Error ID: {error.digest}
+          </p>
         )}
       </div>
       <div className="flex gap-3">

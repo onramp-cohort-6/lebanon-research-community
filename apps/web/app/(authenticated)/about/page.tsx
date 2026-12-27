@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-export const metadata = { title: 'About · CedarScholar' };
+export const metadata = { title: 'About' };
 
 const sections = [
   {
@@ -24,10 +24,7 @@ const sections = [
 export default function AboutPage() {
   return (
     <article className="mx-auto max-w-2xl space-y-6">
-      <header className="space-y-3">
-        <p className="eyebrow">About</p>
-        <h1 className="text-3xl">Research is better together.</h1>
-      </header>
+      <h1 className="text-3xl">About CedarScholar</h1>
       {sections.map((s) => (
         <section key={s.title} className="space-y-2">
           <h2 className="text-xl">{s.title}</h2>

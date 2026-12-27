@@ -24,7 +24,6 @@ type Blocks = PaperSummaryResponse['blocks'];
 export interface ReadingModeState {
   status: 'loading' | 'streaming' | 'done' | 'error';
   blocks: Blocks;
-  cached: boolean;
   generatedAt: string | Date | null;
   error: { status: number | null; message: string } | null;
 }
@@ -32,7 +31,6 @@ export interface ReadingModeState {
 const LOADING: ReadingModeState = {
   status: 'loading',
   blocks: [],
-  cached: false,
   generatedAt: null,
   error: null,
 };
@@ -113,7 +111,6 @@ export function useReadingMode(
           ? {
               status: 'done',
               blocks: parsed.data.blocks,
-              cached: parsed.data.cached,
               generatedAt: parsed.data.generatedAt,
               error: null,
             }

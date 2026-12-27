@@ -9,11 +9,9 @@ import { AiMark } from '@/components/provenance';
 /** One paper in a list: the papers browser, search results and suggestions. */
 export function PaperListItem({
   paper,
-  reason,
   compact = false,
 }: {
   paper: PaperCardResponse;
-  reason?: string; // why the AI picked it
   compact?: boolean;
 }) {
   const meta = [
@@ -68,12 +66,6 @@ export function PaperListItem({
               </p>
             )}
           </>
-        )}
-        {reason && (
-          <p className="flex flex-wrap items-center gap-2 pt-0.5 text-[13px] text-muted-foreground">
-            {!compact && <AiMark>Why this paper</AiMark>}
-            {reason}
-          </p>
         )}
         {!compact && (
           <div className="relative z-10 flex items-center justify-between gap-3 pt-1">

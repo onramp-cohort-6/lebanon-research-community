@@ -67,11 +67,11 @@ export default function LoginPage() {
         <Wordmark inverted />
         <div className="mt-10 space-y-6 lg:mt-0">
           <h1 className="max-w-lg text-4xl leading-[1.02] text-white md:text-5xl">
-            Lebanon’s research community, in one place.
+            The research community of Lebanon and its diaspora
           </h1>
           <p className="max-w-md text-base leading-relaxed text-white/65">
-            Researchers and institutions in one directory, reading clubs that
-            meet every week, and achievements verified by universities.
+            Find researchers and institutions, read papers in clubs and labs,
+            and have your university verify your achievements.
           </p>
           <div className="hidden pt-4 lg:block">
             <SampleAchievement />

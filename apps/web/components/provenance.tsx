@@ -5,14 +5,13 @@ import {
   Quote,
   ShieldX,
   UserPen,
-  Zap,
 } from 'lucide-react';
 import type { AchievementStatus, Citation } from '@repo/contracts';
 import { cn } from '@/lib/utils';
 
 /**
  * Provenance marks: one visual language for "where does this come from?".
- * Verified achievements, AI citations, private drafts and cached AI output
+ * Verified achievements, AI citations and private drafts
  * all use the same mono chip, so readers learn to look for it.
  */
 const tones = {
@@ -91,18 +90,6 @@ export function DraftMark() {
   );
 }
 
-export function CachedMark() {
-  return (
-    <Mark
-      tone="neutral"
-      icon={Zap}
-      title="Generated earlier for this workspace; opening it again is free."
-    >
-      Cached
-    </Mark>
-  );
-}
-
 export function CitationMark({
   citation,
   onSelect,
@@ -126,10 +113,6 @@ export function CitationMark({
 }
 
 /** Marks any text written by the model, so readers know to check the sources. */
-export function AiMark({
-  children = 'AI-generated',
-}: {
-  children?: React.ReactNode;
-}) {
-  return <Mark tone="sea">{children}</Mark>;
+export function AiMark() {
+  return <Mark tone="sea">AI-generated</Mark>;
 }

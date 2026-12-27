@@ -206,8 +206,7 @@ export default function AchievementsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Achievement ledger"
-        title="Your record"
+        title="Achievement ledger"
         description="Publications, grants, awards, patents, talks and datasets. An entry shows as verified only after you ask the named institution and one of its admins confirms it."
         actions={<LogAchievementDialog onSave={create} />}
       />

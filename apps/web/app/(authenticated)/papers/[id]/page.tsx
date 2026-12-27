@@ -138,7 +138,7 @@ export default function PaperPage({
                 <summary className="cursor-pointer list-none font-semibold marker:hidden">
                   Abstract{' '}
                   <span className="text-sm font-normal text-muted-foreground group-open:hidden">
-                    · tap to read
+                    · show
                   </span>
                 </summary>
                 <p className="mt-3 text-[15px] leading-relaxed text-gray-700">
@@ -150,7 +150,7 @@ export default function PaperPage({
 
           {paper.similar.length > 0 && (
             <section aria-labelledby="similar" className="space-y-4">
-              <h2 id="similar">You might also like</h2>
+              <h2 id="similar">Similar papers</h2>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {paper.similar.map((p) => (
                   <PaperTile key={p.id} paper={p} />

@@ -23,7 +23,9 @@ function VerifyContent() {
 
     if (!token) {
       setStatus('error');
-      setErrorMessage('Invalid or missing token');
+      setErrorMessage(
+        'This sign-in link is incomplete. Open it from the email again.',
+      );
       return;
     }
 
@@ -46,8 +48,8 @@ function VerifyContent() {
           setErrorMessage(error.message);
           toast.error(error.message);
         } else {
-          setErrorMessage('Verification failed. Please try again.');
-          toast.error('Verification failed. Please try again.');
+          setErrorMessage('The server did not answer. Try again.');
+          toast.error('The server did not answer. Try again.');
         }
       }
     };
@@ -62,11 +64,8 @@ function VerifyContent() {
           <>
             <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary-base" />
             <h1 className="mt-4 text-xl font-semibold text-foreground">
-              Verifying your magic link...
+              Signing you in…
             </h1>
-            <p className="mt-2 text-muted-foreground">
-              Please wait while we log you in.
-            </p>
           </>
         )}
 
@@ -74,9 +73,8 @@ function VerifyContent() {
           <>
             <CheckCircle2 className="mx-auto h-12 w-12 text-primary-base" />
             <h1 className="mt-4 text-xl font-semibold text-foreground">
-              Successfully verified!
+              You are signed in
             </h1>
-            <p className="mt-2 text-muted-foreground">Signing you in…</p>
           </>
         )}
 
@@ -84,14 +82,14 @@ function VerifyContent() {
           <>
             <XCircle className="mx-auto h-12 w-12 text-destructive" />
             <h1 className="mt-4 text-xl font-semibold text-foreground">
-              Verification failed
+              You could not be signed in
             </h1>
             <p className="mt-2 text-muted-foreground">{errorMessage}</p>
             <a
               href="/login"
               className="mt-4 inline-block text-primary-base hover:underline"
             >
-              Back to login
+              Get a new sign-in link
             </a>
           </>
         )}
