@@ -47,7 +47,7 @@ export function AvatarEditor({ user }: { user: UserResponse }) {
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-sm font-medium text-ink">Profile photo</p>
         <p className="text-[13px] text-muted-foreground">
-          JPG, PNG or WebP, up to {MAX_MB} MB. Shown next to your posts and on
+          JPG, PNG or WebP, up to {MAX_MB} MB. Shown next to your name and on
           your profile.
         </p>
       </div>

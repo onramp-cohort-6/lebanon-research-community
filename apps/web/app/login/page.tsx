@@ -16,42 +16,23 @@ import { PaperCover } from '@/components/paper-cover';
 import { AchievementMark } from '@/components/provenance';
 import { ThemeToggle } from '@/components/theme-toggle';
 
-/** One example post: what the feed looks like before signing in. */
-function SamplePost() {
+/** One example entry: a verified achievement, as shown on a profile. */
+function SampleAchievement() {
   return (
     <div
-      className="max-w-md space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-5"
+      className="flex max-w-md items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-5"
       aria-hidden="true"
     >
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xs font-medium">
-          KN
-        </span>
-        <span>
-          <span className="block text-sm font-semibold">Karim Nassar</span>
-          <span className="block text-xs text-white/50">
-            Achievement · Public · 2 hours ago
-          </span>
-        </span>
+      <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg">
+        <PaperCover seed="login-sample" />
       </div>
-      <p className="text-sm leading-relaxed text-white/80">
-        Forty years of satellite and buoy records, now published. Thank you to
-        the CNRS-L marine team for three years of fieldwork.
-      </p>
-      <div className="flex items-center gap-3 rounded-xl border border-white/10 p-3">
-        <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg">
-          <PaperCover seed="login-sample" />
-        </div>
-        <div className="min-w-0 space-y-1">
-          <p className="line-clamp-1 text-sm font-semibold">
-            Sea-surface warming along the Lebanese coast
-          </p>
-          <AchievementMark status="VERIFIED" org="CNRS-L" />
-        </div>
+      <div className="min-w-0 space-y-1">
+        <p className="line-clamp-1 text-sm font-semibold">
+          Sea-surface warming along the Lebanese coast
+        </p>
+        <p className="text-xs text-white/50">Karim Nassar · Publication</p>
+        <AchievementMark status="VERIFIED" org="CNRS-L" />
       </div>
-      <p className="text-xs text-white/50">
-        Congratulate 64 · Like 21 · 3 comments
-      </p>
     </div>
   );
 }
@@ -89,11 +70,11 @@ export default function LoginPage() {
             Lebanon’s research community, in one place.
           </h1>
           <p className="max-w-md text-base leading-relaxed text-white/65">
-            Posts from researchers and institutions, reading clubs that meet
-            every week, and achievements verified by universities.
+            Researchers and institutions in one directory, reading clubs that
+            meet every week, and achievements verified by universities.
           </p>
           <div className="hidden pt-4 lg:block">
-            <SamplePost />
+            <SampleAchievement />
           </div>
         </div>
         <p className="mt-8 hidden font-mono text-xs text-white/40 lg:block">

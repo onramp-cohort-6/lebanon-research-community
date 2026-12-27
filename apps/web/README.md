@@ -36,8 +36,7 @@ app/
   login/            # Public login
 components/
   ui/               # shadcn primitives (don't hand-edit)
-  app-sidebar.tsx
-  top-navbar.tsx
+  site-header.tsx
 hooks/              # SWR data hooks (one per resource)
 lib/                # api.ts, swr-provider, utils
 proxy.ts            # Auth proxy (cookie checks + redirects)
