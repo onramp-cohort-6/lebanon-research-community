@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { Prisma } from '@repo/db';
 import type {
   ConnectionStatus,
@@ -15,7 +21,11 @@ import {
   type PairRow,
 } from '../connections/connection-rules';
 import type { SearchEngine } from '../search/search-engine';
-import { MAX_RESULTS, SEARCH_ENGINE } from '../search/search.constants';
+import {
+  MAX_RESULTS,
+  MORE_UNAVAILABLE,
+  SEARCH_ENGINE,
+} from '../search/search.constants';
 import { SUBTOPIC_ORDER, subtopicIds } from '../topics/subtopic-slugs';
 import {
   DIRECTORY_PAGE_SIZE,
@@ -75,6 +85,8 @@ export class ResearchersService {
     if (query.q && !(cursor && 'id' in cursor)) {
       const page = await this.search(query, query.q, cursor?.offset ?? 0);
       if (page) return page;
+      // PostgreSQL has another order: its page two could repeat page one
+      if (cursor) throw new ServiceUnavailableException(MORE_UNAVAILABLE);
     }
     const where = { AND: [visible, directoryWhere(query)] };
     const [found, total] = await Promise.all([
@@ -82,7 +94,6 @@ export class ResearchersService {
         where: {
           AND: [where, afterCursor(cursor && 'id' in cursor ? cursor : null)],
         },
-        skip: cursor && 'offset' in cursor ? cursor.offset : 0,
         select: { id: true, name: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: DIRECTORY_PAGE_SIZE + 1,

@@ -121,7 +121,7 @@ Each step works on its own, so we can stop after any of them.
 - **Clubs** are filtered in PostgreSQL, because one filter depends on who asks. **Year** is not a filter: no screen has one.
 - **The nightly check** compares a hash of each document, not `updated_at`: a paper's topics and authors change without touching its row.
 - **Typos** are forgiven from 4 and 8 letters, not 5 and 9: short names were missed.
-- **A cursor** from the other engine is not refused. PostgreSQL finishes a list it started, and takes over one from Meilisearch at the same place.
+- **A cursor** names its engine, and whether the list was also by meaning. PostgreSQL finishes a list it started; a list Meilisearch started is not continued by PostgreSQL, which has another order: "Show more" answers 503 and can be tried again.
 - **Speed** was measured up to 100,000 papers. A million did not fit in the memory of the laptop next to everything else.
 
 ## Papers from the scraper

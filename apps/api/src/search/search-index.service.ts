@@ -7,6 +7,7 @@ import {
   LOG_AGAIN_MS,
   OUTBOX_BATCH,
   OUTBOX_KEEP_DAYS,
+  READY_FOR_MS,
   SEARCH_ENGINE,
   SEARCH_KINDS,
   SYNC_BATCH,
@@ -23,6 +24,7 @@ import {
 export class SearchIndexService {
   private readonly logger = new Logger(SearchIndexService.name);
   private readonly ready = new Set<SearchKind>();
+  private readyAt = 0;
   private loggedAt = 0;
 
   constructor(
@@ -42,6 +44,11 @@ export class SearchIndexService {
     if (!this.engine) return 0;
     let sent = 0;
     try {
+      // Now and then again: an index can disappear while nothing changes
+      if (Date.now() - this.readyAt > READY_FOR_MS) {
+        this.ready.clear();
+        this.readyAt = Date.now();
+      }
       for (const kind of SEARCH_KINDS) await this.ensure(kind);
       for (;;) {
         const rows = await this.prisma.searchOutbox.findMany({
@@ -85,7 +92,9 @@ export class SearchIndexService {
 
   /** Refills an index from PostgreSQL while the old one keeps answering. */
   async rebuild(kind: SearchKind): Promise<number> {
-    if (!this.engine) return 0;
+    if (!this.engine) {
+      throw new Error('MEILI_URL is not set: there is no index to rebuild');
+    }
     const started = Date.now();
     const count = await this.engine.replace(
       kind,

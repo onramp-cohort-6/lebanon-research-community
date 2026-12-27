@@ -42,6 +42,19 @@ describe('QueryEmbeddingService', () => {
     await expect(service.vectorOf('me', 'x')).resolves.toBeNull();
   });
 
+  it('does not wait for a cache or a rate limiter that hangs', async () => {
+    jest.useFakeTimers();
+    const never = new Promise(() => undefined);
+    for (const step of [$queryRaw, consume]) {
+      step.mockReturnValueOnce(never);
+      const vector = service.vectorOf('me', 'x');
+      await jest.advanceTimersByTimeAsync(QUERY_VECTOR_TIMEOUT_MS);
+      await expect(vector).resolves.toBeNull();
+    }
+    expect(embed).not.toHaveBeenCalled(); // the limiter is not skipped
+    jest.useRealTimers();
+  });
+
   it('does not wait for a slow AI, but keeps its answer for the next search', async () => {
     jest.useFakeTimers();
     let answer!: (vectors: number[][]) => void;

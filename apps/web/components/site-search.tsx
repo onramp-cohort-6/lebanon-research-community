@@ -77,7 +77,7 @@ export function SiteSearch() {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const found = useSearchSuggestions(text);
+  const { found, isCurrent } = useSearchSuggestions(text);
   const groups = found ? groupsOf(found) : [];
   const options = groups.flatMap((group) => group.options);
   // By key, not by place: new matches can arrive while one is chosen
@@ -95,6 +95,14 @@ export function SiteSearch() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // The list scrolls: keep the chosen match in sight
+  useEffect(() => {
+    if (!activeKey) return;
+    document
+      .getElementById(`site-search-${activeKey}`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [activeKey]);
 
   const close = () => {
     setOpen(false);
@@ -119,6 +127,7 @@ export function SiteSearch() {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.length > 0) {
       e.preventDefault();
       setOpen(true);
+      if (!isCurrent) return; // still the matches of the text before
       // One more place than there are options: the box itself
       const places = options.length + 1;
       const step = e.key === 'ArrowDown' ? 1 : -1;

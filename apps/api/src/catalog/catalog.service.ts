@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
   PaperCardResponse,
@@ -14,13 +15,18 @@ import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { workspaceCopies } from '../papers/workspace-copies';
 import { equals, type SearchEngine } from '../search/search-engine';
-import { MAX_RESULTS, SEARCH_ENGINE } from '../search/search.constants';
+import {
+  MAX_RESULTS,
+  MORE_UNAVAILABLE,
+  SEARCH_ENGINE,
+} from '../search/search.constants';
 import { QueryEmbeddingService } from '../search/query-embedding.service';
 import { asksForExactWords, engineCanAnswer } from '../search/search-text';
 import {
   decodeCatalogCursor,
   encodeCatalogCursor,
   type CatalogOrder,
+  type OffsetCursor,
 } from './catalog-cursor';
 
 const PAGE_SIZE = 20;
@@ -74,8 +80,9 @@ export class CatalogService {
     private readonly queryEmbedding: QueryEmbeddingService,
   ) {}
 
+  /** One page of the catalog. Without a user the cards hold no viewer data. */
   async list(
-    userId: string,
+    userId: string | null,
     query: PaperFeedQuery,
   ): Promise<PaperFeedResponse> {
     const order = orderOf(query);
@@ -87,9 +94,11 @@ export class CatalogService {
         userId,
         { ...query, q: query.q },
         order,
-        cursor?.offset ?? 0,
+        cursor,
       );
       if (page) return page;
+      // PostgreSQL has another order: its page two could repeat page one
+      if (cursor) throw new ServiceUnavailableException(MORE_UNAVAILABLE);
     }
 
     const filters = [
@@ -122,8 +131,7 @@ export class CatalogService {
        CROSS JOIN websearch_to_tsquery('english', ${query.q ?? ''}) AS s(query)
        WHERE ${Prisma.join(filters, ' AND ')}
        ORDER BY key DESC, p.id DESC
-       LIMIT ${PAGE_SIZE + 1}
-      OFFSET ${cursor && 'offset' in cursor ? cursor.offset : 0}`;
+       LIMIT ${PAGE_SIZE + 1}`;
 
     const page = found.slice(0, PAGE_SIZE);
     const last = page.at(-1);
@@ -145,16 +153,23 @@ export class CatalogService {
    * that is gone or no longer public since the index last heard of it.
    */
   private async searchEngine(
-    userId: string,
+    userId: string | null,
     query: { q: string; topic?: string; meaning?: boolean },
     order: CatalogOrder,
-    offset: number,
+    cursor: OffsetCursor | null,
   ): Promise<PaperFeedResponse | null> {
     if (!this.engine?.available || !engineCanAnswer(query.q)) return null;
+    const offset = cursor?.offset ?? 0;
     // Only the best-match order: by date or citations, a paper that is only
     // close in meaning would come before one that has the words
     const byMeaning =
       query.meaning && order === 'match' && !asksForExactWords(query.q);
+    // Every page comes from the kind of list the first one did
+    const vector =
+      userId && byMeaning && (cursor?.meaning ?? true)
+        ? await this.queryEmbedding.vectorOf(userId, query.q)
+        : null;
+    if (cursor?.meaning && !vector) return null;
     const found = await this.engine.search({
       kind: 'PAPER',
       q: query.q,
@@ -162,17 +177,17 @@ export class CatalogService {
       limit: PAGE_SIZE + 1,
       filter: query.topic ? [equals('topics', query.topic)] : [],
       sort: ENGINE_SORT[order],
-      vector: byMeaning
-        ? await this.queryEmbedding.vectorOf(userId, query.q)
-        : null,
+      vector,
     });
     if (!found) return null;
     const next = offset + PAGE_SIZE;
     return {
-      papers: await this.cards(userId, found.ids.slice(0, PAGE_SIZE), true),
+      papers: await this.cards(userId, found.ids.slice(0, PAGE_SIZE), {
+        topic: query.topic,
+      }),
       nextCursor:
         found.ids.length > PAGE_SIZE && next < MAX_RESULTS
-          ? encodeCatalogCursor({ order, offset: next })
+          ? encodeCatalogCursor({ order, offset: next, meaning: !!vector })
           : null,
     };
   }
@@ -207,29 +222,38 @@ export class CatalogService {
   }
 
   /**
-   * The cards of these papers, in the order given. `foundOnly` leaves out one
-   * whose lookup has not found it.
+   * The cards of these papers, in the order given. With `searched`, ids from
+   * Meilisearch, one that is no longer public or in the topic is left out.
    */
   private async cards(
-    userId: string,
+    userId: string | null,
     ids: string[],
-    foundOnly = false,
+    searched?: { topic?: string },
   ): Promise<PaperCardResponse[]> {
     if (ids.length === 0) return [];
     const papers = await this.prisma.paper.findMany({
       where: {
         id: { in: ids },
-        ...(foundOnly && { lookupStatus: 'FOUND' }),
+        ...(searched && { lookupStatus: 'FOUND' }),
+        ...(searched?.topic && {
+          subtopics: {
+            some: { subtopic: { topic: { slug: searched.topic } } },
+          },
+        }),
       },
       select: cardSelect,
     });
-    const saved = await this.prisma.forUser(userId, (tx) =>
-      tx.collectionPaper.findMany({
-        where: { userId, paperId: { in: ids } },
-        select: { paperId: true, collectionId: true },
-      }),
-    );
-    const copies = await workspaceCopies(this.prisma, userId, ids);
+    const saved = userId
+      ? await this.prisma.forUser(userId, (tx) =>
+          tx.collectionPaper.findMany({
+            where: { userId, paperId: { in: ids } },
+            select: { paperId: true, collectionId: true },
+          }),
+        )
+      : [];
+    const copies = userId
+      ? await workspaceCopies(this.prisma, userId, ids)
+      : new Map<string, PaperCardResponse['workspaceCopies']>();
     const byId = new Map(papers.map((paper) => [paper.id, paper]));
     return ids.flatMap((id) => {
       const paper = byId.get(id);

@@ -7,7 +7,7 @@ import { subtopicSlugSchema } from '../catalog/subtopic-slug.schema';
 export const researcherListRequestSchema = z.object({
   // Every word must appear in the name, the headline or the primary
   // institution's name; a typo is forgiven
-  q: z.string().trim().max(100).optional(),
+  q: z.string().trim().max(200).optional(),
   // The city as the researcher wrote it, any case
   city: z.string().trim().max(80).optional(),
   location: z.enum(['LEBANON', 'ABROAD']).optional(),

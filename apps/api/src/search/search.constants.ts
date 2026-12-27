@@ -22,6 +22,7 @@ export const SYNC_BATCH = 500;
  */
 export const OUTBOX_BATCH = 10_000;
 /** A change that waited this long means the sync is broken: an error is logged. */
+export const READY_FOR_MS = 60_000; // between checks that each index exists
 export const SYNC_LATE_MS = 10 * 60_000;
 /** The same problem is logged at most this often. */
 export const LOG_AGAIN_MS = 5 * 60_000;
@@ -66,3 +67,6 @@ export const MEANING_RESULTS = 50;
  * (`npm run search:quality` prints them). It belongs to EMBEDDING_MODEL.
  */
 export const MIN_MEANING_SCORE = 0.79;
+/** When Meilisearch began a list and cannot give its next page (503). */
+export const MORE_UNAVAILABLE =
+  'More results are not available right now. Try again in a minute, or search again.';

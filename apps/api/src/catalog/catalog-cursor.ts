@@ -17,6 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export interface OffsetCursor {
   order: CatalogOrder;
   offset: number;
+  meaning: boolean; // the list also held papers found by meaning
 }
 
 export function encodeCatalogCursor(
@@ -24,7 +25,7 @@ export function encodeCatalogCursor(
 ): string {
   const parts =
     'offset' in cursor
-      ? [cursor.order, cursor.offset]
+      ? [cursor.order, cursor.offset, cursor.meaning]
       : [cursor.order, cursor.key, cursor.id];
   return Buffer.from(JSON.stringify(parts)).toString('base64url');
 }
@@ -43,13 +44,14 @@ export function decodeCatalogCursor(
   }
   if (
     Array.isArray(parsed) &&
-    parsed.length === 2 &&
+    parsed.length === 3 &&
     parsed[0] === order &&
+    typeof parsed[2] === 'boolean' &&
     Number.isInteger(parsed[1]) &&
     parsed[1] > 0 &&
     parsed[1] < MAX_RESULTS
   ) {
-    return { order, offset: parsed[1] as number };
+    return { order, offset: parsed[1] as number, meaning: parsed[2] };
   }
   if (
     !Array.isArray(parsed) ||

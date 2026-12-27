@@ -31,33 +31,37 @@ export class QueryEmbeddingService {
    * too many new searches. The search then goes on by keyword. Never throws.
    */
   async vectorOf(userId: string, text: string): Promise<number[] | null> {
-    const normalized = normalize(text);
-    const hash = queryHash(normalized);
     let timer: NodeJS.Timeout | undefined;
-    try {
-      const cached = await this.cached(hash);
-      if (cached) return cached;
-      await this.rateLimit.consume(
-        `search-meaning:${userId}`,
-        AI_RATE_LIMIT.limit,
-        AI_RATE_LIMIT.windowSeconds,
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`no vector in ${QUERY_VECTOR_TIMEOUT_MS} ms`)),
+        QUERY_VECTOR_TIMEOUT_MS,
       );
-      const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`no vector in ${QUERY_VECTOR_TIMEOUT_MS} ms`)),
-          QUERY_VECTOR_TIMEOUT_MS,
-        );
-      });
-      const made = this.make(userId, normalized, hash);
-      // Too late for this search, but it still fills the cache for the next
-      made.catch(() => undefined);
-      return await Promise.race([made, timeout]);
+    });
+    // The limit covers the cache and the rate limiter too: either can hang
+    const found = this.find(userId, normalize(text));
+    // Too late for this search, but it still fills the cache for the next
+    found.catch(() => undefined);
+    try {
+      return await Promise.race([found, timeout]);
     } catch (error) {
       this.logger.warn(`search by keyword only: ${String(error)}`);
       return null;
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private async find(userId: string, text: string): Promise<number[]> {
+    const hash = queryHash(text);
+    const cached = await this.cached(hash);
+    if (cached) return cached;
+    await this.rateLimit.consume(
+      `search-meaning:${userId}`,
+      AI_RATE_LIMIT.limit,
+      AI_RATE_LIMIT.windowSeconds,
+    );
+    return this.make(userId, text, hash);
   }
 
   private async cached(hash: Buffer): Promise<number[] | null> {

@@ -8,10 +8,9 @@ import { PaperEmbeddingService } from './paper-embedding.service';
 describe('PaperEmbeddingService', () => {
   const embed = jest.fn();
   const $queryRaw = jest.fn();
-  const $executeRaw = jest.fn();
   const service = (nodeEnv = 'production', embeddingModel = 'real') =>
     new PaperEmbeddingService(
-      { $queryRaw, $executeRaw } as unknown as PrismaService,
+      { $queryRaw } as unknown as PrismaService,
       { embed, embeddingModel } as unknown as AiService,
       { get: () => nodeEnv } as unknown as ConfigService,
     );
@@ -21,11 +20,12 @@ describe('PaperEmbeddingService', () => {
     jest.resetAllMocks();
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
-    $queryRaw.mockResolvedValueOnce(papers);
+    $queryRaw.mockResolvedValueOnce(papers); // what waits; then the updates
   });
 
   it('sends all waiting papers in one call', async () => {
     embed.mockResolvedValue([[1], [2], [3]]);
+    $queryRaw.mockResolvedValueOnce(papers.map(() => ({ embedded: true })));
     await expect(service().embedPending()).resolves.toBe(3);
     expect(embed).toHaveBeenCalledTimes(1);
   });
@@ -36,8 +36,17 @@ describe('PaperEmbeddingService', () => {
         ? Promise.reject(new AiProviderError('REFUSED', 'no'))
         : Promise.resolve(texts.map(() => [1])),
     );
+    for (const embedded of [true, false, true]) {
+      $queryRaw.mockResolvedValueOnce([{ embedded }]);
+    }
     await expect(service().embedPending()).resolves.toBe(2);
-    expect($executeRaw).toHaveBeenCalledTimes(3); // the refused one is marked
+    expect($queryRaw).toHaveBeenCalledTimes(4); // the refused one is marked
+  });
+
+  it('does not count a paper whose text changed during the call', async () => {
+    embed.mockResolvedValue([[1], [2], [3]]);
+    $queryRaw.mockResolvedValueOnce([{ embedded: true }]);
+    await expect(service().embedPending()).resolves.toBe(1);
   });
 
   it('waits for the next run at the AI limit, and reports other failures', async () => {
@@ -47,7 +56,7 @@ describe('PaperEmbeddingService', () => {
     $queryRaw.mockResolvedValueOnce(papers);
     embed.mockRejectedValueOnce(new AiProviderError('ERROR', 'down'));
     await expect(service().embedPending()).rejects.toThrow('down');
-    expect($executeRaw).not.toHaveBeenCalled();
+    expect($queryRaw).toHaveBeenCalledTimes(2); // only read
   });
 
   it('never stores a fake vector outside the tests', async () => {

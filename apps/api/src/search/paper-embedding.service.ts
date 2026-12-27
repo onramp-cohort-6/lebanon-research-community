@@ -95,15 +95,16 @@ export class PaperEmbeddingService {
       }
     }
     // Not if its text changed meanwhile: it then waits for the next run
-    await this.prisma.$executeRaw`
+    const saved = await this.prisma.$queryRaw<{ embedded: boolean }[]>`
       UPDATE paper p
          SET embedding = v.embedding::vector, embedding_model = ${this.ai.embeddingModel}
         FROM unnest(${papers.map((p) => p.id)}::uuid[],
                     ${vectors.map((v) => v && `[${v.join(',')}]`)}::text[],
                     ${papers.map(hashOf)}::text[]) AS v(id, embedding, hash)
        WHERE p.id = v.id AND p.embedding_model IS NULL
-         AND md5(p.title || chr(10) || p.abstract) = v.hash`;
-    return vectors.filter(Boolean).length;
+         AND md5(p.title || chr(10) || p.abstract) = v.hash
+      RETURNING p.embedding IS NOT NULL AS embedded`;
+    return saved.filter((row) => row.embedded).length;
   }
 }
 

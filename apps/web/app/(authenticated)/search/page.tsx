@@ -101,7 +101,8 @@ function Results() {
           <ErrorPanel error={people.error} />
         ) : people.isLoading && !people.researchers ? (
           loading
-        ) : people.researchers?.length ? (
+        ) : people.researchers &&
+          (people.researchers.length > 0 || people.hasMore) ? (
           <div className="space-y-3">
             <ul className="divide-y divide-border">
               {people.researchers.map((r) => (

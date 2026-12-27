@@ -24,7 +24,7 @@ export class SuggestService {
 
   async suggest(userId: string, q: string): Promise<SearchSuggestResponse> {
     const [papers, people, clubs, institutions] = await Promise.all([
-      this.catalog.list(userId, { q }),
+      this.catalog.list(null, { q }),
       this.researchers.list({ q }),
       this.clubs.list({ q, sort: 'score', limit: OTHERS }, userId),
       this.organizations.findActive(q),

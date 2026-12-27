@@ -4,7 +4,8 @@ const PHRASE_OR_EXCLUDED = /(^|\s)-|"/;
 
 /**
  * Whether Meilisearch can answer this text as PostgreSQL's library search
- * would. It has no `OR`, and for a text with nothing to look for ("the",
+ * would. It has no `OR` (capitals only: a sentence that says "or" is searched
+ * by meaning, which PostgreSQL cannot do), and for a text with nothing to look for ("the",
  * "-cedar") it returns everything instead of nothing: PostgreSQL answers those.
  */
 export function engineCanAnswer(q: string): boolean {

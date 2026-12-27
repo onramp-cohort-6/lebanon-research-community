@@ -3,6 +3,8 @@ import { asksForExactWords, engineCanAnswer } from './search-text';
 describe('engineCanAnswer', () => {
   it.each([
     'transformers',
+    'thinking or repeating', // a sentence, not the operator
+    'ORACLE databases',
     'few-shot learning',
     '"attention is all"',
     'cedar -pine',

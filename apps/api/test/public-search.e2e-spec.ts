@@ -22,7 +22,11 @@ import { QueryEmbeddingService } from '../src/search/query-embedding.service';
 import { SearchDocumentsService } from '../src/search/search-documents.service';
 import { SearchEngine } from '../src/search/search-engine';
 import { SearchIndexService } from '../src/search/search-index.service';
-import { SEARCH_KINDS } from '../src/search/search.constants';
+import {
+  MORE_UNAVAILABLE,
+  SEARCH_ENGINE,
+  SEARCH_KINDS,
+} from '../src/search/search.constants';
 import { ownerPrisma } from './owner-prisma';
 import { indexed, limitedEngine, searchApp } from './search-fixtures';
 
@@ -182,8 +186,12 @@ describe('Public search (e2e)', () => {
     await indexed(prisma);
   });
 
+  // By what this run named its rows, never by an id that setup may not have
+  // reached: Prisma reads `{ id: undefined }` as no filter at all
   afterAll(async () => {
-    await prisma.workspace.deleteMany({ where: { id: clubId } });
+    await prisma.workspace.deleteMany({
+      where: { slug: { startsWith: `search-${run}` } },
+    });
     await prisma.user.deleteMany({
       where: { email: { endsWith: `${run}@search-test.example` } },
     });
@@ -191,11 +199,12 @@ describe('Public search (e2e)', () => {
       where: { doi: { startsWith: `10.5555/search-${run}` } },
     });
     await prisma.organization.deleteMany({
-      where: { id: { in: Object.values(institutions) } },
+      where: { name: { endsWith: ` ${word}` } },
     });
     await prisma.topic.deleteMany({ where: { slug: topic } });
-    await app.close();
-    await search.cleanUp();
+    // Not there when setup failed, for example without MEILI_URL
+    await (app as typeof app | undefined)?.close();
+    await (search as typeof search | undefined)?.cleanUp();
     await prisma.$disconnect();
   });
 
@@ -315,6 +324,8 @@ describe('Public search (e2e)', () => {
     });
 
     it('takes a repeated search from the cache, for anyone', async () => {
+      await find(idea, { meaning: 'true' });
+      embed.mockClear();
       const other = `  ${idea.toUpperCase()} `;
       expect((await find(other, { meaning: 'true' }))[0]).toBe('rivers');
       expect(embed).not.toHaveBeenCalled();
@@ -342,6 +353,37 @@ describe('Public search (e2e)', () => {
         'forests',
       ]);
       expect(embed).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the kind of list of the first page', async () => {
+      const text = `outage${letters(run)}`;
+      await prisma.paper.createMany({
+        data: Array.from({ length: 25 }, (_, n) => ({
+          doi: `10.5555/search-${run}-mode-${n}`,
+          title: `Mode ${text}`,
+          lookupStatus: 'FOUND',
+        })),
+      });
+      await indexed(prisma);
+      const query = { q: `mode ${text}`, meaning: 'true' };
+      embed.mockRejectedValueOnce(new Error('the AI is down'));
+      const first = await list(query); // by keyword only
+      embed.mockClear();
+      const second = await list({ ...query, cursor: first.nextCursor! });
+      expect(embed).not.toHaveBeenCalled(); // the AI is back, and not asked
+      const ids = [...first.papers, ...second.papers].map((p) => p.id);
+      expect(ids).toHaveLength(25);
+      expect(new Set(ids).size).toBe(25);
+
+      // The other way round: a list by meaning does not go on without it
+      const mixed = await list(query);
+      const queries = jest
+        .spyOn(app.get(QueryEmbeddingService), 'vectorOf')
+        .mockResolvedValueOnce(null);
+      await get(
+        `/papers?${new URLSearchParams({ ...query, cursor: mixed.nextCursor! }).toString()}`,
+      ).expect(503);
+      queries.mockRestore();
     });
 
     it('makes a new vector when the text of a paper changes', async () => {
@@ -508,6 +550,14 @@ describe('Public search (e2e)', () => {
       expect(second.nextCursor).toBeNull();
       const all = [...first.researchers, ...second.researchers];
       expect(new Set(all.map((r) => r.id)).size).toBe(25);
+
+      const away = jest
+        .spyOn(app.get<SearchEngine>(SEARCH_ENGINE), 'search')
+        .mockResolvedValue(null);
+      await get(
+        `/researchers?${new URLSearchParams({ q: `paging ${word}`, cursor: first.nextCursor! }).toString()}`,
+      ).expect(503);
+      away.mockRestore();
     });
   });
 
@@ -697,16 +747,26 @@ describe('Public search (e2e)', () => {
       dead,
       app.get(QueryEmbeddingService),
     );
-    const first = await catalog.list(me, { q: `paging ${word}` });
-    expect(first.papers).toHaveLength(20);
-
-    // A page that Meilisearch began: PostgreSQL goes on from the same place
-    const page = await list({ q: `paging ${word}` });
-    const next = await catalog.list(me, {
-      q: `paging ${word}`,
-      cursor: page.nextCursor!,
+    const q = `away${letters(run)}`;
+    await prisma.paper.createMany({
+      data: Array.from({ length: 25 }, (_, n) => ({
+        doi: `10.5555/search-${run}-away-${n}`,
+        title: q,
+        lookupStatus: 'FOUND',
+      })),
     });
-    expect(next.papers).toHaveLength(20);
+    await indexed(prisma);
+    const first = await catalog.list(me, { q });
+    const rest = await catalog.list(me, { q, cursor: first.nextCursor! });
+    const ids = [...first.papers, ...rest.papers].map((p) => p.id);
+    expect(new Set(ids).size).toBe(25);
+
+    // A list that Meilisearch began has another order: it is not continued,
+    // or papers would repeat and others be missing
+    const page = await list({ q });
+    await expect(
+      catalog.list(me, { q, cursor: page.nextCursor! }),
+    ).rejects.toThrow(MORE_UNAVAILABLE);
 
     const stuck = new SearchIndexService(
       db,
@@ -734,6 +794,7 @@ describe('Public search (e2e)', () => {
         {
           id: papers.forests!,
           title: `Wrong ${word}`,
+          topics: [topic],
           hash: 'x',
           _vectors: { paper: null },
         },
@@ -741,6 +802,9 @@ describe('Public search (e2e)', () => {
       [papers.rivers!],
     );
     expect(await find(`rivers ${word}`)).toEqual([]);
+    // The index says it is in the topic, PostgreSQL that it is not
+    expect(await find(`wrong ${word}`)).toEqual(['forests']);
+    expect(await find(`wrong ${word}`, { topic })).toEqual([]);
 
     expect(await index.repair('PAPER')).toBeGreaterThanOrEqual(3);
     await indexed(prisma);

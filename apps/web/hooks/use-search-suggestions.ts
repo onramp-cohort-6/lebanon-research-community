@@ -11,7 +11,7 @@ const MIN_LENGTH = 2;
 
 /**
  * The few best matches of each kind while someone types (task-111). The last
- * ones stay on screen until the next arrive. An error shows nothing: Enter
+ * ones stay on screen until the next arrive; `isCurrent` is false meanwhile. An error shows nothing: Enter
  * still opens the search page, which reports it.
  */
 export function useSearchSuggestions(text: string) {
@@ -23,9 +23,12 @@ export function useSearchSuggestions(text: string) {
   }, [q]);
 
   const enabled = q.length >= MIN_LENGTH && settled.length >= MIN_LENGTH;
-  const { data } = useSWR<SearchSuggestResponse, ApiError>(
+  const { data, isLoading } = useSWR<SearchSuggestResponse, ApiError>(
     enabled ? `/search/suggest${toQuery({ q: settled })}` : null,
     { keepPreviousData: true, revalidateOnFocus: false },
   );
-  return enabled ? data : undefined;
+  return {
+    found: enabled ? data : undefined,
+    isCurrent: enabled && settled === q && !isLoading,
+  };
 }
