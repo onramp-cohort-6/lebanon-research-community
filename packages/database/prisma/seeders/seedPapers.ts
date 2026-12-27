@@ -1,5 +1,10 @@
 import { PrismaClient } from '../../src/generated/prisma/client';
-import { LIBRARY, PAPER_SUBTOPICS, PAPER_TAKEAWAYS } from './demoData';
+import {
+  LIBRARY,
+  PAPER_CITATIONS,
+  PAPER_SUBTOPICS,
+  PAPER_TAKEAWAYS,
+} from './demoData';
 import { subtopicIdsOf } from './seedTopics';
 import {
   decodeVector,
@@ -50,7 +55,7 @@ export async function seedPapers(prisma: PrismaClient) {
 
 /**
  * The public catalog's row, shared by every club; an existing one is kept, and
- * only gets the takeaway and tags it lacks.
+ * only gets the takeaway, citation count and tags it lacks.
  */
 async function catalogEntry(prisma: PrismaClient, paper: DemoPaper) {
   const { id } = await prisma.paper.upsert({
@@ -72,6 +77,10 @@ async function catalogEntry(prisma: PrismaClient, paper: DemoPaper) {
   await prisma.paper.updateMany({
     where: { id, takeaway: null },
     data: { takeaway: PAPER_TAKEAWAYS[paper.arxivId] ?? null },
+  });
+  await prisma.paper.updateMany({
+    where: { id, citationCount: null },
+    data: { citationCount: PAPER_CITATIONS[paper.arxivId] ?? null },
   });
   const tags = await subtopicIdsOf(
     prisma,

@@ -11,6 +11,7 @@ export const workspacePaperResponseSchema = z.object({
   year: z.number().int().nullable(),
   doi: z.string().nullable(),
   arxivId: z.string().nullable(),
+  topics: z.array(z.string()), // slugs; empty for a draft or an untagged paper
   isDraft: z.boolean(), // unpublished, private to this workspace
   // Details of a paper added by DOI or arXiv id are looked up in the
   // background: PENDING until then, NOT_FOUND for an id that does not exist,

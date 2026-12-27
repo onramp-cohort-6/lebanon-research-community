@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { use } from 'react';
+import { use, useState } from 'react';
 import { useWorkspaceBySlug } from '@/hooks/use-workspaces';
 import { useWorkspacePapers } from '@/hooks/use-papers';
+import { useTopicName } from '@/hooks/use-feed';
 import { useMembers } from '@/hooks/use-members';
 import { useUser } from '@/hooks/use-auth';
 import { kindLabel, roleLabel } from '@/lib/format';
@@ -18,6 +19,7 @@ import { JoinRequestQueue } from '@/components/members/join-request-queue';
 import { MemberList } from '@/components/members/member-list';
 import { AddPaperDialog } from '@/components/add-paper-dialog';
 import { LibrarySearch } from '@/components/library-search';
+import { FilterSelect } from '@/components/search-filter-bar';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 function Library({
@@ -29,9 +31,15 @@ function Library({
 }) {
   const { papers, error, isLoading, addPaper } =
     useWorkspacePapers(workspaceId);
+  const topicName = useTopicName();
+  const [chosen, setChosen] = useState<string>();
   // A failed refresh (the list polls while a paper is indexing) keeps the list
   if (error && !papers) return <ErrorPanel error={error} />;
   if (isLoading) return <Skeleton className="h-64 rounded-lg" />;
+  // The list comes whole, so the filter offers only the topics that are in it
+  const topics = [...new Set(papers?.flatMap((p) => p.topics))].sort();
+  const topic = topics.find((t) => t === chosen);
+  const shown = papers?.filter((p) => !topic || p.topics.includes(topic));
   return (
     <div className="space-y-4">
       {canAdd && (
@@ -40,9 +48,28 @@ function Library({
         </div>
       )}
       {papers?.length ? (
-        <LibrarySearch workspaceId={workspaceId}>
+        <LibrarySearch
+          workspaceId={workspaceId}
+          activeFilters={topic ? 1 : 0}
+          onClearFilters={() => setChosen(undefined)}
+          filters={
+            topics.length > 0 && (
+              <FilterSelect
+                id="library-topic"
+                label="Topic"
+                allLabel="All topics"
+                options={topics.map((slug) => ({
+                  value: slug,
+                  label: topicName(slug),
+                }))}
+                value={topic}
+                onChange={setChosen}
+              />
+            )
+          }
+        >
           <ul className="divide-y divide-gray-200 overflow-hidden rounded-3xl border border-border bg-card">
-            {papers.map((p) => (
+            {shown?.map((p) => (
               <PaperRow key={p.id} paper={p} />
             ))}
           </ul>

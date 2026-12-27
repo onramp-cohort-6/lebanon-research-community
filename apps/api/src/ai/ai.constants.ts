@@ -31,5 +31,8 @@ export const READING_OUTPUT_MARKER = 'Output: one JSON object per line';
 export const ASK_OUTPUT_MARKER = 'Answer format: one JSON object per line';
 export const MEMORY_OUTPUT_MARKER = 'Memory format: plain text';
 
+// Present in the prompt that describes a public paper (task-50), likewise.
+export const DESCRIBE_OUTPUT_MARKER = 'Description format: one JSON object';
+
 /** AI questions a member may ask in one club in an hour (PROJECT_CONTEXT.md 4.6). */
 export const QUESTIONS_PER_HOUR = 20;

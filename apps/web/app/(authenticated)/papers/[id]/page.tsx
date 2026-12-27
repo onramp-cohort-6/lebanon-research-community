@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton, ShareButton } from '@/components/paper-actions';
 import { PaperTile } from '@/components/paper-card';
+import { AiMark } from '@/components/provenance';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { ErrorPanel } from '@/components/state-panel';
 
@@ -20,7 +21,8 @@ export default function PaperPage({
   const { id } = use(params);
   const { paper, error, isLoading } = usePaperDetail(id);
 
-  if (error) return <ErrorPanel error={error} />;
+  // A failed refresh keeps the paper already on screen
+  if (error && !paper) return <ErrorPanel error={error} />;
   if (isLoading || !paper) {
     return (
       <div className="space-y-4">
@@ -109,9 +111,6 @@ export default function PaperPage({
                 );
               })}
             </ul>
-            <p className="text-sm text-muted-foreground">
-              {paper.institutions.join(' · ')}
-            </p>
             <div className="flex flex-wrap items-center gap-2 border-y border-border py-3">
               <ReadingListButton paper={paper} size="lg" />
               <ShareButton
@@ -124,26 +123,30 @@ export default function PaperPage({
 
           {paper.takeaway && (
             <section className="border-l-2 border-cedar-500 pl-5">
-              <p className="eyebrow mb-2">In one sentence</p>
+              <p className="eyebrow mb-2 flex items-center gap-2">
+                In one sentence <AiMark />
+              </p>
               <p className="font-display text-xl leading-snug font-semibold md:text-2xl">
                 {paper.takeaway}
               </p>
             </section>
           )}
 
-          <section aria-label="Abstract">
-            <details className="group rounded-2xl border border-border bg-card p-4">
-              <summary className="cursor-pointer list-none font-semibold marker:hidden">
-                Abstract{' '}
-                <span className="text-sm font-normal text-muted-foreground group-open:hidden">
-                  · tap to read
-                </span>
-              </summary>
-              <p className="mt-3 text-[15px] leading-relaxed text-gray-700">
-                {paper.abstract}
-              </p>
-            </details>
-          </section>
+          {paper.abstract && (
+            <section aria-label="Abstract">
+              <details className="group rounded-2xl border border-border bg-card p-4">
+                <summary className="cursor-pointer list-none font-semibold marker:hidden">
+                  Abstract{' '}
+                  <span className="text-sm font-normal text-muted-foreground group-open:hidden">
+                    · tap to read
+                  </span>
+                </summary>
+                <p className="mt-3 text-[15px] leading-relaxed text-gray-700">
+                  {paper.abstract}
+                </p>
+              </details>
+            </section>
+          )}
 
           {paper.similar.length > 0 && (
             <section aria-labelledby="similar" className="space-y-4">
@@ -193,6 +196,23 @@ export default function PaperPage({
               </a>
             )}
           </section>
+          {paper.workspaceCopies.length > 0 && (
+            <section className="space-y-2 rounded-2xl border border-border bg-card p-4 text-sm">
+              <h2 className="text-base">In your clubs</h2>
+              <ul className="space-y-1">
+                {paper.workspaceCopies.map((copy) => (
+                  <li key={copy.workspacePaperId}>
+                    <Link
+                      href={`/w/${copy.workspaceSlug}/papers/${copy.workspacePaperId}`}
+                      className="font-medium text-cedar-700 hover:underline"
+                    >
+                      Read in {copy.workspaceName}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </aside>
       </div>
     </div>

@@ -33,8 +33,9 @@ export function useWorkspacePapers(workspaceId: string | undefined) {
           ? 5000
           : 0,
       // SWR stops polling after an error: without a retry, one failed refresh
-      // would leave the progress on screen stuck
-      shouldRetryOnError: (e: ApiError) => !(e.status < 500),
+      // would leave the progress on screen stuck. Too many requests passes too.
+      shouldRetryOnError: (e: ApiError) =>
+        e.status === 429 || !(e.status < 500),
     },
   );
 

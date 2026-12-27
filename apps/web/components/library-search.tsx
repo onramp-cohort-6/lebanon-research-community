@@ -103,13 +103,20 @@ function SearchResult({
 /**
  * Finds the club's papers by the words in them (task-24) or by meaning
  * (task-21). While results show, they take the place of the library
- * (`children`).
+ * (`children`), and the filters go: they apply to the library, not to a search.
  */
 export function LibrarySearch({
   workspaceId,
+  filters,
+  activeFilters,
+  onClearFilters,
   children,
 }: {
   workspaceId: string;
+  /** Filter controls for the library list. */
+  filters?: React.ReactNode;
+  activeFilters?: number;
+  onClearFilters?: () => void;
   children: React.ReactNode;
 }) {
   const [mode, setMode] = useState<LibrarySearchMode>('WORDS');
@@ -170,8 +177,12 @@ export function LibrarySearch({
           required
           minLength={text.minLength}
           maxLength={text.maxLength}
+          activeFilters={activeFilters}
+          onClearFilters={onClearFilters}
           className="flex-1"
-        />
+        >
+          {!results && filters}
+        </SearchFilterBar>
       </div>
 
       {results ? (

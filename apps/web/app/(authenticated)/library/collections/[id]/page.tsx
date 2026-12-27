@@ -126,8 +126,8 @@ export default function ReadingListPage({
         </ol>
       ) : (
         <StatePanel title="This list is empty">
-          Open a paper in one of your clubs and choose “Reading list” to add it
-          here.
+          Find one in Papers, or open one in a club, and choose “Reading list”
+          to add it here.
         </StatePanel>
       )}
 
