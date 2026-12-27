@@ -28,6 +28,7 @@ import type {
   PaperIdentifier,
   PaperLookup,
 } from './paper-lookup';
+import { PaperDescribeService } from './describe/paper-describe.service';
 import type { PaperIndexJob } from './indexing/paper-index.service';
 import type { ReaderSection } from './indexing/paper-text';
 import {
@@ -120,6 +121,7 @@ export class PapersService {
     @InjectQueue(PAPER_LOOKUP_QUEUE) private readonly lookupQueue: Queue,
     @InjectQueue(PAPER_INDEX_QUEUE) private readonly indexQueue: Queue,
     @Inject(PAPER_LOOKUP) private readonly lookupClient: PaperLookup,
+    private readonly describing: PaperDescribeService,
   ) {}
 
   async list(scope: WorkspaceScope): Promise<WorkspacePaperListResponse> {
@@ -257,7 +259,7 @@ export class PapersService {
       `add ${body.source} to workspace ${scope.workspaceId} by ${scope.userId}`,
     );
     const runId = randomUUID(); // the first indexing run of this copy
-    let created: { row: PaperRow; lookup: boolean };
+    let created: { row: PaperRow; lookup: boolean; describe: boolean };
     try {
       created = await this.prisma.forWorkspace(
         scope.workspaceId,
@@ -290,7 +292,7 @@ export class PapersService {
               include: paperInclude,
               omit: paperOmit,
             });
-            return { row, lookup: false };
+            return { row, lookup: false, describe: false };
           }
           const paper = await this.catalogEntry(tx, identifier);
           const row = await tx.workspacePaper.create({
@@ -307,6 +309,8 @@ export class PapersService {
           return {
             row,
             lookup: ['PENDING', 'FAILED'].includes(paper.lookupStatus),
+            // Found before, but its AI description never came
+            describe: paper.lookupStatus === 'FOUND' && paper.takeaway === null,
           };
         },
       );
@@ -317,8 +321,9 @@ export class PapersService {
       throw error;
     }
 
-    const { row, lookup } = created;
+    const { row, lookup, describe } = created;
     if (lookup && row.paperId) await this.queueLookup(row.paperId);
+    if (describe && row.paperId) await this.queueDescription(row.paperId);
     await this.queueIndex({
       workspaceId: scope.workspaceId,
       workspacePaperId: row.id,
@@ -538,6 +543,17 @@ export class PapersService {
         `could not queue lookup for ${paperId}: ${String(error)}`,
       );
       return false;
+    }
+  }
+
+  /** The paper is added either way: a description is a nicety. */
+  private async queueDescription(paperId: string): Promise<void> {
+    try {
+      await this.describing.request(paperId);
+    } catch (error) {
+      this.logger.error(
+        `could not queue the description of ${paperId}: ${String(error)}`,
+      );
     }
   }
 

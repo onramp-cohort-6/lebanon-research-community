@@ -64,7 +64,7 @@ export function PaperListItem({
             </p>
             {paper.takeaway && (
               <p className="line-clamp-2 text-sm leading-relaxed text-gray-700">
-                {paper.takeaway}
+                <AiMark /> {paper.takeaway}
               </p>
             )}
           </>

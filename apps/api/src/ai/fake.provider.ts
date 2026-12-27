@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   ASK_OUTPUT_MARKER,
+  DESCRIBE_OUTPUT_MARKER,
   EMBEDDING_DIMENSIONS,
   MEMORY_OUTPUT_MARKER,
   READING_OUTPUT_MARKER,
@@ -58,7 +59,9 @@ export class FakeAiProvider implements AiProvider {
         ? fakeAskAnswer(last, cutShort)
         : request.system.includes(MEMORY_OUTPUT_MARKER)
           ? FAKE_MEMORY_SUMMARY
-          : `Fake answer to: ${last.slice(0, 80)}`;
+          : request.system.includes(DESCRIBE_OUTPUT_MARKER)
+            ? fakeDescription(request.system)
+            : `Fake answer to: ${last.slice(0, 80)}`;
     // Stops at the cap, as a real model does (about 4 characters a token)
     const answer = request.maxOutputTokens
       ? full.slice(0, request.maxOutputTokens * 4)
@@ -122,6 +125,21 @@ function fakeReadingAnswer(
 /** The summary the fake gives for the conversation memory prompt (task-27). */
 export const FAKE_MEMORY_SUMMARY =
   'The member asked about the paper and learned its main findings.';
+
+/** The takeaway the fake gives every paper it describes (task-50). */
+export const FAKE_TAKEAWAY = 'Fake takeaway of the paper.';
+
+/**
+ * A public paper's description (task-50): the first two subtopics the prompt
+ * lists, and one that is not in the list, which parsing must drop.
+ */
+function fakeDescription(system: string): string {
+  const slugs = [...system.matchAll(/^- ([a-z0-9-]+):/gm)].map((m) => m[1]);
+  return JSON.stringify({
+    subtopics: [...slugs.slice(0, 2), 'not-in-the-list'],
+    takeaway: FAKE_TAKEAWAY,
+  });
+}
 
 /**
  * An Ask-this-paper answer (task-27): two points citing the first paragraph id

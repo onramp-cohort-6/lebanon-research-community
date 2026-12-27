@@ -4,12 +4,16 @@
 export const PAPER_LOOKUP_QUEUE = 'paper-lookup';
 export const PAPER_INDEX_QUEUE = 'paper-index';
 export const PAPER_INDEX_DEAD_QUEUE = 'paper-index-dead';
+// A new public paper's topics and takeaway (task-50). Its own queue, so a slow
+// AI call never holds up the lookups that indexing waits for
+export const PAPER_DESCRIBE_QUEUE = 'paper-describe';
 
 export const PAPER_JOBS = {
   LOOKUP: 'lookup',
   INDEX: 'index',
   DEAD: 'dead',
   SWEEP: 'sweep',
+  DESCRIBE: 'describe',
 };
 
 /**
