@@ -6,7 +6,7 @@ import type { NotificationListResponse } from '@repo/contracts';
 import { apiPut, type ApiError } from '@/lib/api';
 
 export function useNotifications() {
-  const { data, mutate } = useSWR<NotificationListResponse, ApiError>(
+  const { data, error, mutate } = useSWR<NotificationListResponse, ApiError>(
     '/me/notifications',
     { refreshInterval: 60_000 },
   );
@@ -17,6 +17,8 @@ export function useNotifications() {
   return {
     notifications: data?.notifications,
     unreadCount: data?.unreadCount ?? 0,
+    error,
+    retry: () => mutate(),
     markAllRead,
   };
 }

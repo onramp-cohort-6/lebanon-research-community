@@ -7,6 +7,7 @@ import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api';
 import { returnTo } from '@/lib/return-to';
+import { Button } from '@/components/ui/button';
 
 type VerifyStatus = 'loading' | 'success' | 'error';
 
@@ -16,6 +17,8 @@ function VerifyContent() {
   const { verifyMagicLink } = useAuth();
   const [status, setStatus] = useState<VerifyStatus>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
+  // The link itself may still work: the server failed or did not answer
+  const [canRetry, setCanRetry] = useState(false);
   const verifiedToken = useRef<string | null>(null);
 
   useEffect(() => {
@@ -44,12 +47,13 @@ function VerifyContent() {
         }, 1000);
       } catch (error) {
         setStatus('error');
+        setCanRetry(!(error instanceof ApiError) || error.status >= 500);
         if (error instanceof ApiError) {
           setErrorMessage(error.message);
           toast.error(error.message);
         } else {
-          setErrorMessage('The server did not answer. Try again.');
-          toast.error('The server did not answer. Try again.');
+          setErrorMessage('The server did not answer.');
+          toast.error('The server did not answer.');
         }
       }
     };
@@ -85,12 +89,16 @@ function VerifyContent() {
               You could not be signed in
             </h1>
             <p className="mt-2 text-muted-foreground">{errorMessage}</p>
-            <a
-              href="/login"
-              className="mt-4 inline-block text-primary-base hover:underline"
-            >
-              Get a new sign-in link
-            </a>
+            <div className="mt-4 flex items-center justify-center gap-4">
+              {canRetry && (
+                <Button onClick={() => window.location.reload()}>
+                  Try again
+                </Button>
+              )}
+              <a href="/login" className="text-primary-base hover:underline">
+                Get a new sign-in link
+              </a>
+            </div>
           </>
         )}
       </div>

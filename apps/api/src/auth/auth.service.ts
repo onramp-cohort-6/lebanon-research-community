@@ -110,13 +110,15 @@ export class AuthService {
     });
 
     if (!magicLink) {
-      throw new NotFoundException('Invalid or expired magic link');
+      throw new NotFoundException(
+        'This sign-in link is not valid. Ask for a new one.',
+      );
     }
     if (magicLink.usedAt) {
-      throw new NotFoundException('This magic link has already been used');
+      throw new NotFoundException('This sign-in link has already been used');
     }
     if (magicLink.expiresAt < new Date()) {
-      throw new NotFoundException('This magic link has expired');
+      throw new NotFoundException('This sign-in link has expired');
     }
 
     // Claim the link. The usedAt condition makes this atomic, so two concurrent
@@ -126,7 +128,7 @@ export class AuthService {
       data: { usedAt: new Date() },
     });
     if (claimed.count === 0) {
-      throw new NotFoundException('This magic link has already been used');
+      throw new NotFoundException('This sign-in link has already been used');
     }
 
     // Using the link proves the address, so the account is confirmed. upsert
