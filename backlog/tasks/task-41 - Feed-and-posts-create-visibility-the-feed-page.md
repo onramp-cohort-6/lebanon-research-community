@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@RaefKrayem'
 created_date: '2026-12-07T11:52:24Z'
-updated_date: '2026-12-27T18:06:18Z'
+updated_date: '2026-12-27T19:16:12Z'
 labels:
   - backend
   - frontend
@@ -25,7 +25,7 @@ PROJECT_CONTEXT.md 4.7; tables, CHECK constraints and the feed query in DATABASE
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Posts in six categories: announcement, call for papers, event or session, lab or job opening, achievement, discussion
-- [ ] #2 Visibility PUBLIC or WORKSPACE; a workspace post returns 404 to non-members and has no share action (test)
+- [x] #2 Visibility PUBLIC or WORKSPACE; a workspace post returns 404 to non-members and has no share action (test)
 - [ ] #3 An organization admin posts as the organization (as a unit too, with task-45)
 - [x] #4 The feed pages with a (created_at, id) cursor over two partial indexes, never OFFSET; no counter columns on post
 - [x] #5 Filters by category, club, institution, visibility, date and author

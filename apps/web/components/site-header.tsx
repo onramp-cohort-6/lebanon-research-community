@@ -62,7 +62,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 md:h-16 md:gap-6 md:px-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 md:h-16 md:gap-4 md:px-6 lg:gap-6">
         <Link href="/home" aria-label="CedarScholar home" className="shrink-0">
           <Wordmark className="hidden lg:flex" />
           <CedarMark className="lg:hidden" />
@@ -78,7 +78,7 @@ export function SiteHeader() {
                     href={item.url}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
+                      'rounded-full px-2.5 py-1.5 text-sm font-medium transition-colors lg:px-3.5',
                       active
                         ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
