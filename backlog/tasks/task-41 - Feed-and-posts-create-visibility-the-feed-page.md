@@ -4,13 +4,13 @@ title: 'Feed and posts: create, visibility, the feed page'
 status: To Do
 assignee: []
 created_date: '2026-12-07T11:52:24Z'
-updated_date: '2026-12-07T13:19:40Z'
+updated_date: '2026-12-27T15:48:22Z'
 labels:
   - backend
   - frontend
-milestone: m-5
+milestone: m-3
 dependencies: []
-priority: low
+priority: medium
 type: feature
 ordinal: 41000
 ---
@@ -18,7 +18,7 @@ ordinal: 41000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PROJECT_CONTEXT.md 4.7; tables, CHECK constraints and the feed query in DATABASE_DESIGN.md sections 3 and 10. Taken only when no Core task is ready, and only if Moustafa keeps it in scope (task-2).
+PROJECT_CONTEXT.md 4.7; tables, CHECK constraints and the feed query in DATABASE_DESIGN.md sections 3 and 10. Comments and reactions are task-59, saved posts task-108, attachments task-109. The removed screens (post-composer.tsx, post-card.tsx, posts/[id]) are in git before commit dc01218. Large: split it into two PRs, the API then the screens.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,16 +1,17 @@
 ---
 id: TASK-59
-title: Post comments, reactions, saves and attachments
+title: Comments and reactions on posts
 status: To Do
 assignee: []
 created_date: '2026-12-07T12:53:51Z'
+updated_date: '2026-12-27T15:48:27Z'
 labels:
   - backend
   - frontend
-milestone: m-5
+milestone: m-3
 dependencies:
   - TASK-41
-priority: low
+priority: medium
 type: feature
 ordinal: 59000
 ---
@@ -18,16 +19,16 @@ ordinal: 59000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PROJECT_CONTEXT.md 4.7; DATABASE_DESIGN.md sections 10 and 11.
+PROJECT_CONTEXT.md 4.7; DATABASE_DESIGN.md sections 3 and 10. Saved posts moved to task-108, attachments to task-109. The removed screens (discussion.tsx, post-actions.tsx) are in git before commit dc01218.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Threaded comments
-- [ ] #2 React with like or congratulate; counts computed per page, not stored on post
-- [ ] #3 Save a post; my saved posts, newest first, on the library page
-- [ ] #4 Attach one paper, session or achievement; a public post attaches only public papers (test)
-- [ ] #5 Up to four files per post (PostAttachment, purpose POST_ATTACHMENT), readable by whoever can read the post (test)
+- [ ] #1 Comment on a post and reply to a comment, one level deep
+- [ ] #2 React with like or congratulate, and undo it; counts are computed per page, not stored on post
+- [ ] #3 Reacting twice counts once, also when two requests arrive together (test)
+- [ ] #4 An author can delete their own comment, and nobody else's outside the roles we allow (test)
+- [ ] #5 Only people who can read a post can read or add its comments and reactions; a non-member gets 404 on a club post (test)
 <!-- AC:END -->
 
 ## Definition of Done
