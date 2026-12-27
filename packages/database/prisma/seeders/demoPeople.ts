@@ -9,12 +9,12 @@
  *
  * Every demo person's email ends with DEMO_DOMAIN, the only thing `remove`
  * matches, so real accounts are never touched. Deleting a user cascades to
- * their profile, interests, affiliations and connections (including the ones with the
- * real account). Re-running `add` changes nothing that already exists.
+ * their profile, interests, affiliations, posts and connections (including the ones
+ * with the real account). Re-running `add` changes nothing that already exists.
  *
  * Keep this file in step with the schema (AGENTS.md): when the user,
- * researcher_profile, researcher_interest, affiliation or connection tables
- * change, update it and run both commands once.
+ * researcher_profile, researcher_interest, affiliation, post or connection
+ * tables change, update it and run both commands once.
  */
 import 'dotenv/config';
 import { prisma } from '../../src/client';
@@ -32,6 +32,7 @@ type DemoPerson = {
   institution?: string; // Organization.shortName, top-level or not
   title?: string;
   interests: string[]; // subtopic slugs
+  post?: { category: string; body: string }; // a public post in the feed
 };
 
 const DEMO: DemoPerson[] = [
@@ -43,6 +44,10 @@ const DEMO: DemoPerson[] = [
     city: 'Beirut',
     institution: 'AUB',
     title: 'Lecturer',
+    post: {
+      category: 'EVENT',
+      body: 'We are visiting the Litani monitoring station next month and have a few free seats. Write to me to join.',
+    },
   },
   {
     key: 'hala.mansour',
@@ -97,6 +102,10 @@ const DEMO: DemoPerson[] = [
     headline: 'Machine learning researcher',
     city: 'Berlin',
     isAbroad: true,
+    post: {
+      category: 'DISCUSSION',
+      body: 'Which small, open datasets do you use to teach generative models on a laptop?',
+    },
   },
   {
     key: 'yasmine.ghanem',
@@ -186,6 +195,11 @@ async function add(forEmail: string) {
       await prisma.researcherInterest.createMany({
         data: subtopics.map((s) => ({ userId: user.id, subtopicId: s.id })),
       });
+      if (p.post) {
+        await prisma.post.create({
+          data: { ...p.post, authorUserId: user.id, visibility: 'PUBLIC' },
+        });
+      }
     }
 
     if (!p.institution) continue;
@@ -246,7 +260,7 @@ async function remove() {
     where: { email: { endsWith: `@${DEMO_DOMAIN}` } },
   });
   console.log(
-    `Removed ${count} demo people and their profiles, affiliations and connections.`,
+    `Removed ${count} demo people and their profiles, affiliations, posts and connections.`,
   );
 }
 
