@@ -2,31 +2,20 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { toast } from 'sonner';
-import { Loader2, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { PaperFeedRequest } from '@repo/contracts';
-import { usePaperSearch, useSemanticSearch, useTopics } from '@/hooks/use-feed';
-import { useRecommendations } from '@/hooks/use-personal';
-import { ApiError } from '@/lib/api';
+import { usePaperSearch, useTopics } from '@/hooks/use-feed';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PaperListItem } from '@/components/paper-list-item';
-import { AiMark } from '@/components/provenance';
 import { LimitedList, RailSection, SideRail } from '@/components/side-rail';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 type Sort = NonNullable<PaperFeedRequest['sort']>;
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'new', label: 'Newest' },
-  { value: 'discussed', label: 'Most discussed' },
   { value: 'cited', label: 'Most cited' },
-];
-
-const EXAMPLES = [
-  'Arabic models that handle Lebanese dialect',
-  'Water shortage in the Bekaa',
-  'Cheaper solar panels that survive heat',
 ];
 
 function Rail({
@@ -37,7 +26,6 @@ function Rail({
   onTopic: (t?: string) => void;
 }) {
   const { topics } = useTopics();
-  const { recommendations } = useRecommendations();
   const item = (active: boolean) =>
     cn(
       'flex w-full justify-between rounded-lg px-2 py-1 text-[13px]',
@@ -74,26 +62,6 @@ function Rail({
           )}
         />
       </RailSection>
-
-      {recommendations && recommendations.length > 0 && (
-        <RailSection title="Suggested for you" badge={<AiMark>AI</AiMark>}>
-          <LimitedList
-            as="div"
-            items={recommendations}
-            limit={2}
-            noun="papers"
-            className="divide-y divide-border"
-            render={(r) => (
-              <PaperListItem
-                key={r.paper.id}
-                paper={r.paper}
-                reason={r.reason}
-                compact
-              />
-            )}
-          />
-        </RailSection>
-      )}
     </SideRail>
   );
 }
@@ -104,12 +72,9 @@ function Papers() {
   const sort = (params.get('sort') as Sort | null) ?? 'new';
   const topic = params.get('topic') ?? undefined;
   const q = params.get('q') ?? undefined;
-  const [mode, setMode] = useState<'keyword' | 'ai'>('keyword');
   const [draft, setDraft] = useState(q ?? '');
   const { papers, error, isLoading } = usePaperSearch({ sort, topic, q });
-  const semantic = useSemanticSearch();
   const { topics } = useTopics();
-  const showingAi = mode === 'ai' && semantic.results !== undefined;
 
   const setParam = (key: string, value: string | undefined) => {
     const next = new URLSearchParams(window.location.search);
@@ -118,23 +83,9 @@ function Papers() {
     router.replace(`/papers${next.size ? `?${next}` : ''}`, { scroll: false });
   };
 
-  const runAi = async (query: string) => {
-    setDraft(query);
-    try {
-      await semantic.search(query);
-    } catch (e) {
-      toast.error(
-        e instanceof ApiError
-          ? e.message
-          : 'The search did not run. Try again.',
-      );
-    }
-  };
-
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (mode === 'ai') void runAi(draft);
-    else setParam('q', draft.trim() || undefined);
+    setParam('q', draft.trim() || undefined);
   };
 
   return (
@@ -144,180 +95,86 @@ function Papers() {
           <h1 className="text-2xl">Papers</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
             Public papers by researchers in Lebanon and the work they discuss.
-            Search by keyword, or describe what you need and let AI find it.
           </p>
         </header>
 
         <form onSubmit={onSubmit} className="space-y-3">
-          <div
-            className="flex w-fit rounded-full border border-border p-0.5"
-            role="tablist"
-            aria-label="Search type"
-          >
-            {(
-              [
-                ['keyword', 'Keyword'],
-                ['ai', 'Describe it (AI)'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={mode === value}
-                onClick={() => {
-                  setMode(value);
-                  semantic.clear();
-                }}
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                  mode === value
-                    ? 'bg-foreground text-background'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <label htmlFor="paper-q" className="sr-only">
-              {mode === 'ai' ? 'Describe the papers you need' : 'Search papers'}
+              Search papers
             </label>
             <input
               id="paper-q"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={
-                mode === 'ai'
-                  ? 'e.g. models that understand Lebanese Arabic on social media'
-                  : 'Title, author or institution'
-              }
+              placeholder="Title, author or institution"
               className="h-10 w-full rounded-xl border border-border bg-card pr-28 pl-11 text-[15px] outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
             />
             <button
               type="submit"
-              disabled={semantic.isSearching}
-              className="absolute top-1/2 right-1.5 inline-flex h-8 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60"
+              className="absolute top-1/2 right-1.5 inline-flex h-8 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-foreground px-4 text-sm font-semibold text-background"
             >
-              {semantic.isSearching && (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              )}
               Search
             </button>
           </div>
-          {mode === 'ai' && !showingAi && (
-            <div className="flex flex-wrap gap-2">
-              {EXAMPLES.map((ex) => (
+        </form>
+
+        <section aria-label="Papers">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+            <div className="no-scrollbar flex gap-1 overflow-x-auto lg:hidden">
+              <TopicSelect
+                topic={topic}
+                onTopic={(t) => setParam('topic', t)}
+              />
+            </div>
+            <p className="hidden text-sm text-muted-foreground lg:block">
+              {topic
+                ? (topics?.find((t) => t.slug === topic)?.name ?? 'Research')
+                : 'All topics'}
+              {q && ` · “${q}”`}
+              {papers && ` · ${plural(papers.length, 'paper')}`}
+            </p>
+            <div className="flex gap-1">
+              {SORTS.map((s) => (
                 <button
-                  key={ex}
-                  type="button"
-                  onClick={() => runAi(ex)}
-                  className="rounded-full border border-border px-3 py-1 text-[13px] text-muted-foreground hover:border-gray-400 hover:text-foreground"
+                  key={s.value}
+                  onClick={() =>
+                    setParam('sort', s.value === 'new' ? undefined : s.value)
+                  }
+                  aria-pressed={sort === s.value}
+                  className={cn(
+                    'rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors',
+                    sort === s.value
+                      ? 'bg-muted text-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
-                  {ex}
+                  {s.label}
                 </button>
               ))}
             </div>
+          </div>
+          {error ? (
+            <ErrorPanel error={error} />
+          ) : isLoading && !papers ? (
+            <div className="space-y-4 pt-5">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-28 rounded-xl" />
+              ))}
+            </div>
+          ) : papers?.length ? (
+            <div className="divide-y divide-border">
+              {papers.map((p) => (
+                <PaperListItem key={p.id} paper={p} />
+              ))}
+            </div>
+          ) : (
+            <StatePanel kind="no-results" title="No papers match">
+              Try a broader keyword or another topic.
+            </StatePanel>
           )}
-        </form>
-
-        {showingAi ? (
-          <section aria-label="AI search results">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-              <p className="text-sm">
-                <span className="font-semibold">
-                  {plural(semantic.results?.length ?? 0, 'paper')}
-                </span>{' '}
-                <span className="text-muted-foreground">
-                  matching “{draft}” by meaning
-                </span>
-              </p>
-              <button
-                onClick={() => {
-                  semantic.clear();
-                  setDraft('');
-                }}
-                className="text-sm font-medium text-cedar-700 hover:underline"
-              >
-                Clear
-              </button>
-            </div>
-            {semantic.results?.length ? (
-              <div className="divide-y divide-border">
-                {semantic.results.map((r) => (
-                  <PaperListItem
-                    key={r.paper.id}
-                    paper={r.paper}
-                    reason={r.reason}
-                  />
-                ))}
-              </div>
-            ) : (
-              <StatePanel kind="no-results" title="Nothing close enough">
-                Try describing the problem rather than the method, or switch to
-                keyword search.
-              </StatePanel>
-            )}
-          </section>
-        ) : (
-          <section aria-label="Papers">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-              <div className="no-scrollbar flex gap-1 overflow-x-auto lg:hidden">
-                <TopicSelect
-                  topic={topic}
-                  onTopic={(t) => setParam('topic', t)}
-                />
-              </div>
-              <p className="hidden text-sm text-muted-foreground lg:block">
-                {topic
-                  ? (topics?.find((t) => t.slug === topic)?.name ?? 'Research')
-                  : 'All topics'}
-                {q && ` · “${q}”`}
-                {papers && ` · ${plural(papers.length, 'paper')}`}
-              </p>
-              <div className="flex gap-1">
-                {SORTS.map((s) => (
-                  <button
-                    key={s.value}
-                    onClick={() =>
-                      setParam('sort', s.value === 'new' ? undefined : s.value)
-                    }
-                    aria-pressed={sort === s.value}
-                    className={cn(
-                      'rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors',
-                      sort === s.value
-                        ? 'bg-muted text-foreground'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {error ? (
-              <ErrorPanel error={error} />
-            ) : isLoading && !papers ? (
-              <div className="space-y-4 pt-5">
-                {[0, 1, 2].map((i) => (
-                  <Skeleton key={i} className="h-28 rounded-xl" />
-                ))}
-              </div>
-            ) : papers?.length ? (
-              <div className="divide-y divide-border">
-                {papers.map((p) => (
-                  <PaperListItem key={p.id} paper={p} />
-                ))}
-              </div>
-            ) : (
-              <StatePanel kind="no-results" title="No papers match">
-                Try a broader keyword, or describe what you need with AI search.
-              </StatePanel>
-            )}
-          </section>
-        )}
+        </section>
       </div>
       <Rail topic={topic} onTopic={(t) => setParam('topic', t)} />
     </div>

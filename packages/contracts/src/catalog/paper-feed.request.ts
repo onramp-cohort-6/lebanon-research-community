@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-// Query for GET /papers: the papers browser and the post composer's picker.
+// Query for GET /papers: the papers browser and the search page.
 // `q` looks for its words in the title and abstract, as a library search does.
 // Paged by `cursor`: none for the first page, then the `nextCursor` of the
 // page before, with the same filters.
 export const paperFeedRequestSchema = z.object({
   // Without one: the best match first when searching, else the newest
-  sort: z.enum(['new', 'discussed', 'cited']).optional(),
+  sort: z.enum(['new', 'cited']).optional(),
   topic: z.string().trim().min(1).max(80).optional(), // slug
   q: z
     .string()
