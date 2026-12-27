@@ -4,7 +4,7 @@ import {
   type SummaryPoint,
 } from '@repo/contracts';
 import type { ReaderSection } from '../indexing/paper-text';
-import { MAX_POINT_CHARS, parseJsonLine } from '../reading/reading-parse';
+import { parseJsonLine, pointText } from '../reading/reading-parse';
 
 // Turns the model's streamed answer, one JSON object per line, into points
 // whose citations are checked against the retrieved passages (task-27). Pure.
@@ -47,7 +47,7 @@ export function toAskPoint(
 ): AskPoint | null {
   const raw = parseJsonLine(line);
   if (!raw || typeof raw.text !== 'string') return null;
-  const text = raw.text.trim().slice(0, MAX_POINT_CHARS).trim();
+  const text = pointText(raw.text);
   if (!text) return null;
   const seen = new Set<string>();
   const citations: Citation[] = [];
