@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Check, Info, Loader2, Undo2, Users, X } from 'lucide-react';
+import { Check, Info, Loader2, Undo2, X } from 'lucide-react';
 import type { ConnectionPersonResponse } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import {
@@ -265,11 +265,6 @@ function ConnectionsInbox() {
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow={
-          <span className="flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5" /> Your network
-          </span>
-        }
         title="Connections"
         description="Answer the people who asked to connect, follow the requests you sent, and see everyone you are connected with."
       />

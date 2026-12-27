@@ -19,7 +19,7 @@ const bricolage = Bricolage_Grotesque({
 export const metadata: Metadata = {
   title: { default: 'CedarScholar', template: '%s · CedarScholar' },
   description:
-    "Lebanon's research community: trending papers, research clubs, verified achievements and AI reading help.",
+    'Find researchers in Lebanon and abroad, read papers in clubs and labs, and keep a record of achievements your university can verify.',
 };
 
 export const viewport: Viewport = {

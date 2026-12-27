@@ -86,11 +86,11 @@ export default function WelcomePage() {
         ) : (
           <div className="animate-rise-in space-y-8">
             <div className="space-y-2">
-              <p className="eyebrow">Your account is ready</p>
-              <h1 className="text-3xl">Tell the community who you are</h1>
+              <h1 className="text-3xl">Set up your profile</h1>
               <p className="max-w-lg text-muted-foreground">
                 This appears on your profile and in the directory. Only your
-                name is required; you can change any of it later in Settings.
+                name is required. You can change your institution and research
+                interests later in Settings.
               </p>
             </div>
 

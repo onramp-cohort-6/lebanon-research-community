@@ -3,7 +3,6 @@
 import { useUser } from '@/hooks/use-auth';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/page-header';
-import { Mark } from '@/components/provenance';
 import { AvatarEditor } from '@/components/avatar-editor';
 import { AffiliationEditor } from '@/components/affiliation-editor';
 import { EmailSettings } from '@/components/email-settings';
@@ -29,9 +28,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Settings"
-        title="Account"
-        description="Your photo, institution, research interests, sign-in details and email choices. Editing the rest of your profile and connecting AI tools arrive in later milestones."
+        title="Settings"
+        description="Your photo, institution, research interests, sign-in details and email choices."
       />
       <section className="space-y-3">
         <h2 className="text-lg">Profile</h2>
@@ -60,19 +58,6 @@ export default function SettingsPage() {
       <section className="space-y-3">
         <h2 className="text-lg">Email</h2>
         <EmailSettings />
-      </section>
-      <section className="space-y-3">
-        <h2 className="text-lg">AI tools</h2>
-        <div className="rounded-3xl border border-border bg-card p-4 text-sm text-gray-700">
-          <Mark tone="neutral" className="mb-2">
-            Planned
-          </Mark>
-          <p>
-            Connect your own assistant, choose which workspaces it can read, and
-            revoke clients at any time. Lab admins can block external tools for
-            a whole workspace.
-          </p>
-        </div>
       </section>
     </div>
   );

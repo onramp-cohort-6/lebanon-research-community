@@ -41,8 +41,7 @@ export default function ClubsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Research clubs and labs"
-        title="Find your reading group"
+        title="Clubs and labs"
         description="Every club keeps a shared paper library, regular sessions and member ratings. Only active members can rate, and admins cannot rate their own club."
         actions={
           <>

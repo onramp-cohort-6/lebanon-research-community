@@ -66,10 +66,10 @@ export function EmailConsentPrompt() {
           className="flex items-center gap-2 text-base font-semibold"
         >
           <Mail className="size-4 text-primary-base" aria-hidden />
-          Stay in the loop by email?
+          Emails from CedarScholar
         </h2>
         <p className="text-sm text-gray-600">
-          Choose what we may send you. You can change this anytime in Settings.
+          Choose what we may send you. You can change this later in Settings.
         </p>
       </div>
       <ul className="space-y-3">

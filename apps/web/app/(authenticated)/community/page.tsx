@@ -77,8 +77,7 @@ function Directory() {
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Community directory"
-        title="Researchers and institutions"
+        title="Community"
         description="Students, faculty and independent researchers across Lebanon and the diaspora. Verified marks come from the named institution, not the researcher."
       />
 
@@ -207,16 +206,16 @@ function Directory() {
                     </span>
                   )}
                 </div>
-                <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-                  {r.verifiedAchievementCount > 0 ? (
-                    <Mark tone="verified" icon={BadgeCheck}>
-                      {r.verifiedAchievementCount} verified
-                    </Mark>
-                  ) : (
-                    <Mark tone="neutral">No verified entries</Mark>
-                  )}
-                  <span className="text-xs text-gray-500">{r.fields[0]}</span>
-                </div>
+                {(r.verifiedAchievementCount > 0 || r.fields[0]) && (
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+                    {r.verifiedAchievementCount > 0 && (
+                      <Mark tone="verified" icon={BadgeCheck}>
+                        {r.verifiedAchievementCount} verified
+                      </Mark>
+                    )}
+                    <span className="text-xs text-gray-500">{r.fields[0]}</span>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

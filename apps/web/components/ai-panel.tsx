@@ -33,7 +33,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { CachedMark, CitationMark, Mark } from '@/components/provenance';
+import { CitationMark, Mark } from '@/components/provenance';
 import { IndexStatus } from '@/components/index-status';
 
 type Tab = AiMode | 'ASK';
@@ -143,10 +143,9 @@ function ModeView({
   return (
     <div className="space-y-5">
       {reading.status === 'done' && reading.generatedAt && (
-        <div className="flex items-center gap-2 text-xs text-gray-500">
-          {reading.cached && <CachedMark />}
-          <span>Generated {formatDate(reading.generatedAt)}</span>
-        </div>
+        <p className="text-xs text-gray-500">
+          Generated {formatDate(reading.generatedAt)}
+        </p>
       )}
       {reading.blocks.map((b) => (
         <section key={b.heading}>

@@ -1,4 +1,4 @@
-export const metadata = { title: 'Privacy and AI · CedarScholar' };
+export const metadata = { title: 'Privacy and AI' };
 
 const sections = [
   {
@@ -22,10 +22,7 @@ const sections = [
 export default function PrivacyPage() {
   return (
     <article className="mx-auto max-w-2xl space-y-6">
-      <header className="space-y-3">
-        <p className="eyebrow">Privacy and AI</p>
-        <h1 className="text-3xl">Who sees what</h1>
-      </header>
+      <h1 className="text-3xl">Privacy and AI</h1>
       {sections.map((s) => (
         <section key={s.title} className="space-y-2">
           <h2 className="text-xl">{s.title}</h2>
