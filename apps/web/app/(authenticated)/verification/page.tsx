@@ -10,7 +10,6 @@ import {
   Check,
   ExternalLink,
   Loader2,
-  Search,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -41,6 +40,7 @@ import { InstitutionAdmins } from '@/components/institution-admins';
 import { AchievementMark, Mark } from '@/components/provenance';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { RailSection, SideRail } from '@/components/side-rail';
+import { FilterSelect, SearchFilterBar } from '@/components/search-filter-bar';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 type Status = NonNullable<VerificationQueueRequest['status']>;
@@ -53,6 +53,11 @@ const TABS: {
   { value: 'VERIFIED', label: 'Verified', key: 'verified' },
   { value: 'REJECTED', label: 'Rejected', key: 'rejected' },
 ];
+
+const TYPES = achievementTypeSchema.options.map((value) => ({
+  value,
+  label: achievementTypeLabel[value],
+}));
 
 const REJECT_REASONS = [
   'Our records do not list this person at the institution for that year.',
@@ -353,37 +358,24 @@ function Queue() {
             )}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <label htmlFor="v-q" className="sr-only">
-                Search by researcher or title
-              </label>
-              <input
-                id="v-q"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search by researcher or title"
-                className="h-10 w-full rounded-xl border border-border bg-card pr-3 pl-9 text-sm outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
-              />
-            </div>
-            <label htmlFor="v-type" className="sr-only">
-              Type
-            </label>
-            <select
+          <SearchFilterBar
+            id="v-q"
+            label="Search by researcher or title"
+            placeholder="Search by researcher or title"
+            value={q}
+            onChange={setQ}
+            activeFilters={type ? 1 : 0}
+            onClearFilters={() => setParam('type', undefined)}
+          >
+            <FilterSelect
               id="v-type"
-              value={type ?? ''}
-              onChange={(e) => setParam('type', e.target.value || undefined)}
-              className="h-10 rounded-xl border border-border bg-card px-3 text-sm"
-            >
-              <option value="">All types</option>
-              {achievementTypeSchema.options.map((t) => (
-                <option key={t} value={t}>
-                  {achievementTypeLabel[t]}
-                </option>
-              ))}
-            </select>
-          </div>
+              label="Type"
+              allLabel="All types"
+              options={TYPES}
+              value={type}
+              onChange={(t) => setParam('type', t)}
+            />
+          </SearchFilterBar>
 
           {error ? (
             <ErrorPanel error={error} />
