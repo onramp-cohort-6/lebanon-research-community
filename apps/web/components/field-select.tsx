@@ -10,43 +10,42 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
+import { ALL, FilterField } from '@/components/search-filter-bar';
 
 /** The "Field" filter: one subtopic (by slug) or all, grouped by topic. */
 export function FieldSelect({
+  id,
   value,
   onChange,
-  className,
 }: {
+  id: string;
   value: string | undefined;
   onChange: (slug: string | undefined) => void;
-  className?: string;
 }) {
   const { topics } = useTopics();
   return (
-    <Select
-      value={value ?? 'all'}
-      onValueChange={(v) => onChange(v === 'all' ? undefined : v)}
-    >
-      <SelectTrigger
-        className={cn('w-full shadow-none', className)}
-        aria-label="Field"
+    <FilterField label="Field" htmlFor={id}>
+      <Select
+        value={value ?? ALL}
+        onValueChange={(v) => onChange(v === ALL ? undefined : v)}
       >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="all">All fields</SelectItem>
-        {topics?.map((t) => (
-          <SelectGroup key={t.slug}>
-            <SelectLabel>{t.name}</SelectLabel>
-            {t.subtopics.map((s) => (
-              <SelectItem key={s.slug} value={s.slug}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        ))}
-      </SelectContent>
-    </Select>
+        <SelectTrigger id={id} className="w-full shadow-none">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>All fields</SelectItem>
+          {topics?.map((t) => (
+            <SelectGroup key={t.slug}>
+              <SelectLabel>{t.name}</SelectLabel>
+              {t.subtopics.map((s) => (
+                <SelectItem key={s.slug} value={s.slug}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
+    </FilterField>
   );
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Suspense, useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BadgeCheck, MapPin, Search } from 'lucide-react';
+import { BadgeCheck, MapPin } from 'lucide-react';
 import type { ResearcherListRequest } from '@repo/contracts';
 import { useResearchers } from '@/hooks/use-researchers';
 import { useInstitutions } from '@/hooks/use-institutions';
@@ -13,16 +13,14 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { FieldSelect } from '@/components/field-select';
 import { PageHeader } from '@/components/page-header';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
+import {
+  FilterField,
+  FilterSelect,
+  SearchFilterBar,
+} from '@/components/search-filter-bar';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { Mark } from '@/components/provenance';
 import { cn } from '@/lib/utils';
@@ -61,14 +59,20 @@ function Directory() {
     verifiedOnly: verifiedOnly ? 'true' : undefined,
     subtopic,
   });
-  const hasFilters = !!(
-    q.trim() ||
-    city.trim() ||
-    organizationId ||
-    location ||
-    verifiedOnly ||
-    subtopic
-  );
+  const activeFilters = [
+    organizationId,
+    subtopic,
+    city.trim(),
+    location,
+    verifiedOnly,
+  ].filter(Boolean).length;
+  const clearFilters = () => {
+    setOrganizationId(undefined);
+    setSubtopic(undefined);
+    setCity('');
+    setLocation(undefined);
+    setVerifiedOnly(false);
+  };
 
   return (
     <div className="space-y-4">
@@ -83,60 +87,40 @@ function Directory() {
         onSelect={setOrganizationId}
       />
 
-      <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500" />
-          <Label htmlFor="dir-q" className="sr-only">
-            Search by name or institution
-          </Label>
-          <Input
-            id="dir-q"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Name or institution"
-            className="pl-9 shadow-none"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Select
-            value={organizationId ?? 'all'}
-            onValueChange={(v) =>
-              setOrganizationId(v === 'all' ? undefined : v)
-            }
-          >
-            <SelectTrigger
-              className="w-full shadow-none sm:w-56"
-              aria-label="Institution"
-            >
-              <SelectValue placeholder="All institutions" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All institutions</SelectItem>
-              {institutions?.map((i) => (
-                <SelectItem key={i.id} value={i.id}>
-                  {i.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldSelect
-            value={subtopic}
-            onChange={setSubtopic}
-            className="sm:w-56"
-          />
-          <div className="relative w-full sm:w-40">
+      <SearchFilterBar
+        id="dir-q"
+        label="Search by name or institution"
+        placeholder="Name or institution"
+        value={q}
+        onChange={setQ}
+        activeFilters={activeFilters}
+        onClearFilters={clearFilters}
+      >
+        <FilterSelect
+          id="dir-institution"
+          label="Institution"
+          allLabel="All institutions"
+          options={(institutions ?? []).map((i) => ({
+            value: i.id,
+            label: i.name,
+          }))}
+          value={organizationId}
+          onChange={setOrganizationId}
+        />
+        <FieldSelect id="dir-field" value={subtopic} onChange={setSubtopic} />
+        <FilterField label="City" htmlFor="dir-city">
+          <div className="relative">
             <MapPin className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500" />
-            <Label htmlFor="dir-city" className="sr-only">
-              City
-            </Label>
             <Input
               id="dir-city"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="City"
-              className="pl-9 shadow-none"
+              placeholder="Any city"
+              className="h-9 rounded-md py-2 pr-3 pl-9 shadow-none"
             />
           </div>
+        </FilterField>
+        <FilterField label="Location">
           <div
             role="radiogroup"
             aria-label="Location"
@@ -150,7 +134,7 @@ function Directory() {
                 aria-checked={location === l.value}
                 onClick={() => setLocation(l.value)}
                 className={cn(
-                  'rounded px-3 py-1.5 text-sm transition-colors',
+                  'flex-1 rounded px-2 py-1 text-sm transition-colors',
                   location === l.value
                     ? 'bg-cedar-700 text-white'
                     : 'text-gray-600 hover:bg-gray-100',
@@ -160,18 +144,18 @@ function Directory() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="verified"
-              checked={verifiedOnly}
-              onCheckedChange={(v) => setVerifiedOnly(v === true)}
-            />
-            <Label htmlFor="verified" className="text-sm font-normal">
-              Verified achievements only
-            </Label>
-          </div>
+        </FilterField>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="verified"
+            checked={verifiedOnly}
+            onCheckedChange={(v) => setVerifiedOnly(v === true)}
+          />
+          <Label htmlFor="verified" className="text-sm font-normal">
+            Verified achievements only
+          </Label>
         </div>
-      </div>
+      </SearchFilterBar>
 
       <p className="text-sm text-gray-600" aria-live="polite">
         {total !== undefined && `${total} researcher${total === 1 ? '' : 's'}`}
@@ -249,7 +233,7 @@ function Directory() {
           kind="no-results"
           title="No researchers match these filters"
         >
-          {hasFilters
+          {q.trim() || activeFilters
             ? 'Try fewer filters, or include researchers abroad.'
             : 'The directory is empty.'}
         </StatePanel>

@@ -2,12 +2,12 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Search } from 'lucide-react';
 import type { PaperFeedRequest } from '@repo/contracts';
 import { usePaperSearch, useTopics } from '@/hooks/use-feed';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { PaperResults } from '@/components/paper-results';
+import { FilterSelect, SearchFilterBar } from '@/components/search-filter-bar';
 import { LimitedList, RailSection, SideRail } from '@/components/side-rail';
 import { StatePanel } from '@/components/state-panel';
 
@@ -88,11 +88,6 @@ function Papers() {
     router.replace(`/papers${next.size ? `?${next}` : ''}`, { scroll: false });
   };
 
-  const onSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setParam('q', draft.trim() || undefined);
-  };
-
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-4">
@@ -103,38 +98,33 @@ function Papers() {
           </p>
         </header>
 
-        <form onSubmit={onSubmit} className="space-y-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <label htmlFor="paper-q" className="sr-only">
-              Search papers
-            </label>
-            <input
-              id="paper-q"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              maxLength={200}
-              placeholder="Words from a title or an abstract"
-              className="h-10 w-full rounded-xl border border-border bg-card pr-28 pl-11 text-[15px] outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
-            />
-            <button
-              type="submit"
-              className="absolute top-1/2 right-1.5 inline-flex h-8 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-foreground px-4 text-sm font-semibold text-background"
-            >
-              Search
-            </button>
-          </div>
-        </form>
+        <SearchFilterBar
+          id="paper-q"
+          label="Search papers"
+          maxLength={200}
+          placeholder="Words from a title or an abstract"
+          value={draft}
+          onChange={setDraft}
+          onSubmit={() => setParam('q', draft.trim() || undefined)}
+          activeFilters={topic ? 1 : 0}
+          onClearFilters={() => setParam('topic', undefined)}
+        >
+          <FilterSelect
+            id="paper-topic"
+            label="Topic"
+            allLabel="All topics"
+            options={(topics ?? []).map((t) => ({
+              value: t.slug,
+              label: t.name,
+            }))}
+            value={topic}
+            onChange={(t) => setParam('topic', t)}
+          />
+        </SearchFilterBar>
 
         <section aria-label="Papers">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-            <div className="no-scrollbar flex gap-1 overflow-x-auto lg:hidden">
-              <TopicSelect
-                topic={topic}
-                onTopic={(t) => setParam('topic', t)}
-              />
-            </div>
-            <p className="hidden text-sm text-muted-foreground lg:block">
+            <p className="text-sm text-muted-foreground">
               {topic
                 ? (topics?.find((t) => t.slug === topic)?.name ?? 'Research')
                 : 'All topics'}
@@ -181,36 +171,6 @@ function Papers() {
       </div>
       <Rail topic={topic} onTopic={(t) => setParam('topic', t)} />
     </div>
-  );
-}
-
-function TopicSelect({
-  topic,
-  onTopic,
-}: {
-  topic?: string;
-  onTopic: (t?: string) => void;
-}) {
-  const { topics } = useTopics();
-  return (
-    <>
-      <label htmlFor="topic-select" className="sr-only">
-        Topic
-      </label>
-      <select
-        id="topic-select"
-        value={topic ?? ''}
-        onChange={(e) => onTopic(e.target.value || undefined)}
-        className="h-8 rounded-full border border-border bg-card px-3 text-[13px] font-medium"
-      >
-        <option value="">All topics</option>
-        {topics?.map((t) => (
-          <option key={t.slug} value={t.slug}>
-            {t.name}
-          </option>
-        ))}
-      </select>
-    </>
   );
 }
 

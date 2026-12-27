@@ -1,11 +1,8 @@
 'use client';
 
 import { useDeferredValue, useState } from 'react';
-import { Search } from 'lucide-react';
 import type { ClubListRequest, JoinPolicy } from '@repo/contracts';
 import { useClubs } from '@/hooks/use-clubs';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Select,
@@ -19,8 +16,13 @@ import { ClubCard } from '@/components/club-card';
 import { CreateClubDialog } from '@/components/create-club-dialog';
 import { RankingExplainer } from '@/components/ranking-explainer';
 import { FieldSelect } from '@/components/field-select';
+import { FilterSelect, SearchFilterBar } from '@/components/search-filter-bar';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { joinPolicyLabel } from '@/lib/format';
+
+const JOIN_POLICIES = (Object.keys(joinPolicyLabel) as JoinPolicy[]).map(
+  (value) => ({ value, label: joinPolicyLabel[value] }),
+);
 
 export default function ClubsPage() {
   const [q, setQ] = useState('');
@@ -50,67 +52,45 @@ export default function ClubsPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-3 md:flex-row">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500" />
-          <Label htmlFor="club-q" className="sr-only">
-            Search clubs
-          </Label>
-          <Input
-            id="club-q"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by name or topic"
-            className="pl-9 shadow-none"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3 md:flex">
-          <FieldSelect
-            value={subtopic}
-            onChange={setSubtopic}
-            className="col-span-2 md:w-52"
-          />
-          <Select
-            value={joinPolicy ?? 'all'}
-            onValueChange={(v) =>
-              setJoinPolicy(v === 'all' ? undefined : (v as JoinPolicy))
-            }
-          >
-            <SelectTrigger
-              className="w-full shadow-none md:w-48"
-              aria-label="Join policy"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Any join policy</SelectItem>
-              {(Object.keys(joinPolicyLabel) as JoinPolicy[]).map((p) => (
-                <SelectItem key={p} value={p}>
-                  {joinPolicyLabel[p]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
-            <SelectTrigger
-              className="w-full shadow-none md:w-44"
-              aria-label="Sort"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="score">Ranked score</SelectItem>
-              <SelectItem value="members">Most members</SelectItem>
-              <SelectItem value="newest">Newest</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      <SearchFilterBar
+        id="club-q"
+        label="Search clubs"
+        placeholder="Search by name or topic"
+        value={q}
+        onChange={setQ}
+        activeFilters={[subtopic, joinPolicy].filter(Boolean).length}
+        onClearFilters={() => {
+          setSubtopic(undefined);
+          setJoinPolicy(undefined);
+        }}
+      >
+        <FieldSelect id="club-field" value={subtopic} onChange={setSubtopic} />
+        <FilterSelect
+          id="club-policy"
+          label="Join policy"
+          allLabel="Any join policy"
+          options={JOIN_POLICIES}
+          value={joinPolicy}
+          onChange={setJoinPolicy}
+        />
+      </SearchFilterBar>
 
-      <p className="text-sm text-gray-600" aria-live="polite">
-        {total !== undefined &&
-          `${total} club${total === 1 ? '' : 's'} and labs`}
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-gray-600" aria-live="polite">
+          {total !== undefined &&
+            `${total} club${total === 1 ? '' : 's'} and labs`}
+        </p>
+        <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
+          <SelectTrigger className="w-40 bg-card shadow-none" aria-label="Sort">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="score">Ranked score</SelectItem>
+            <SelectItem value="members">Most members</SelectItem>
+            <SelectItem value="newest">Newest</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       {error ? (
         <ErrorPanel error={error} />
@@ -132,7 +112,7 @@ export default function ClubsPage() {
         </div>
       ) : (
         <StatePanel kind="no-results" title="No clubs match your search">
-          Try another field, or clear the join-policy filter.
+          Try other words, or clear the filters.
         </StatePanel>
       )}
     </div>

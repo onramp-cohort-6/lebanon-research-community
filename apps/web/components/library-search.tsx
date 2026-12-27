@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   useLibrarySearch,
   type LibrarySearchMode,
@@ -13,6 +13,7 @@ import { ApiError } from '@/lib/api';
 import { authorLine } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { SearchFilterBar } from '@/components/search-filter-bar';
 import { StatePanel } from '@/components/state-panel';
 
 const MODES: Record<
@@ -102,13 +103,20 @@ function SearchResult({
 /**
  * Finds the club's papers by the words in them (task-24) or by meaning
  * (task-21). While results show, they take the place of the library
- * (`children`).
+ * (`children`), and the filters go: they apply to the library, not to a search.
  */
 export function LibrarySearch({
   workspaceId,
+  filters,
+  activeFilters,
+  onClearFilters,
   children,
 }: {
   workspaceId: string;
+  /** Filter controls for the library list. */
+  filters?: React.ReactNode;
+  activeFilters?: number;
+  onClearFilters?: () => void;
   children: React.ReactNode;
 }) {
   const [mode, setMode] = useState<LibrarySearchMode>('WORDS');
@@ -116,10 +124,15 @@ export function LibrarySearch({
   const { results, isSearching, search, clear } = useLibrarySearch(workspaceId);
   const text = MODES[mode];
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
+    const words = query.trim();
+    // The input's own minLength counts spaces, the API does not
+    if (words.length < text.minLength) {
+      toast.error(`Type at least ${text.minLength} characters.`);
+      return;
+    }
     try {
-      await search(mode, query.trim());
+      await search(mode, words);
     } catch (error) {
       toast.error(
         error instanceof ApiError
@@ -159,31 +172,23 @@ export function LibrarySearch({
             </button>
           ))}
         </div>
-        <form onSubmit={submit} className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <label htmlFor="library-search" className="sr-only">
-            {text.inputLabel}
-          </label>
-          <input
-            id="library-search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            required
-            minLength={text.minLength}
-            maxLength={text.maxLength}
-            placeholder={text.placeholder}
-            className="h-10 w-full rounded-xl border border-border bg-card pr-28 pl-11 text-[15px] outline-none focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
-          />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={isSearching}
-            className="absolute top-1/2 right-1.5 -translate-y-1/2"
-          >
-            {isSearching && <Loader2 className="animate-spin" />}
-            Search
-          </Button>
-        </form>
+        <SearchFilterBar
+          id="library-search"
+          label={text.inputLabel}
+          placeholder={text.placeholder}
+          value={query}
+          onChange={setQuery}
+          onSubmit={submit}
+          isSearching={isSearching}
+          required
+          minLength={text.minLength}
+          maxLength={text.maxLength}
+          activeFilters={activeFilters}
+          onClearFilters={onClearFilters}
+          className="flex-1"
+        >
+          {!results && filters}
+        </SearchFilterBar>
       </div>
 
       {results ? (
