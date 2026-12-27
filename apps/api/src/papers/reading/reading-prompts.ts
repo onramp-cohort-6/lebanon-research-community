@@ -9,10 +9,10 @@ import type { ReaderSection } from '../indexing/paper-text';
 // cache key, so an answer written with the old prompt is not served again.
 
 export const READING_PROMPT_VERSION: Record<AiMode, string> = {
-  SUMMARY: 'v2',
-  PLAIN_ENGLISH: 'v2',
-  TECHNICAL: 'v2',
-  GAPS: 'v2',
+  SUMMARY: 'v3',
+  PLAIN_ENGLISH: 'v3',
+  TECHNICAL: 'v3',
+  GAPS: 'v3',
 };
 
 /**
@@ -67,10 +67,15 @@ const MODE_INSTRUCTIONS: Record<AiMode, string> = {
   GAPS: 'Find what the paper leaves open. Use these headings, in this order: Limitations the authors state, Open questions. Under the first, report only limitations the authors say themselves; under the second, questions the paper raises or leaves unanswered. Cite paragraph ids where you can.',
 };
 
+/** Shared with Ask this paper; pointText removes what the model writes anyway. */
+export const NO_CODES_RULE =
+  'Paragraph ids go only in "cite": never write one inside "text".';
+
 const OUTPUT_FORMAT = [
   `${READING_OUTPUT_MARKER}, nothing else: no markdown, no code fence, no text before or after.`,
   'Each object has "heading" (one of the headings above, spelled exactly), "text" (one point, one or two sentences) and "cite" (a list of the paragraph ids the point rests on, such as ["s2p3","s3p1"]; they appear in square brackets before each paragraph of the paper).',
   'Example: {"heading":"Method","text":"The model drops recurrence and relies on attention alone.","cite":["s2p3","s3p1"]}',
+  NO_CODES_RULE,
   'Write the points in heading order. Cite only ids that appear in the paper.',
 ].join('\n');
 

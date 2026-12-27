@@ -105,11 +105,14 @@ export async function achievementWorld() {
     await prisma.achievement.deleteMany({
       where: { userId: { in: ids.users } },
     });
-    await prisma.user.deleteMany({ where: { id: { in: ids.users } } });
-    await prisma.organizationUnit.deleteMany({
-      where: { organizationId: { in: ids.orgs } },
-    });
-    await prisma.organization.deleteMany({ where: { id: { in: ids.orgs } } });
+    // Together: an institution that still exists may not lose its last admin
+    await prisma.$transaction([
+      prisma.user.deleteMany({ where: { id: { in: ids.users } } }),
+      prisma.organizationUnit.deleteMany({
+        where: { organizationId: { in: ids.orgs } },
+      }),
+      prisma.organization.deleteMany({ where: { id: { in: ids.orgs } } }),
+    ]);
     await app.close();
     await ownerPrisma().$disconnect();
   };

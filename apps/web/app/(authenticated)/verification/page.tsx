@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/page-header';
+import { InstitutionAdmins } from '@/components/institution-admins';
 import { AchievementMark, Mark } from '@/components/provenance';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { RailSection, SideRail } from '@/components/side-rail';
@@ -425,6 +426,15 @@ function Queue() {
                 ? 'New entries that name your institution appear here. You will also get a notification.'
                 : 'Try another type or clear the search.'}
             </StatePanel>
+          )}
+
+          {institution?.wholeInstitution && (
+            <InstitutionAdmins
+              key={institution.id}
+              institutionId={institution.id}
+              institutionName={institution.name}
+              onLeft={() => setParam('institution', undefined)}
+            />
           )}
         </div>
 

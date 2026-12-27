@@ -12,7 +12,7 @@ export const ASK_PASSAGE_LIMIT = 8;
 export const ASK_MIN_SIMILARITY = 0.5;
 
 /** Change the prompt's instructions only together with this version. */
-export const ASK_PROMPT_VERSION = 'v1';
+export const ASK_PROMPT_VERSION = 'v2';
 export const MEMORY_PROMPT_VERSION = 'memory-v1';
 
 export const ASK_MAX_OUTPUT_TOKENS = 2_048;

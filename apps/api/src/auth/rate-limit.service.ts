@@ -1,4 +1,9 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnApplicationShutdown,
+} from '@nestjs/common';
 import Redis from 'ioredis';
 import { TooManyRequestsException } from '../common/exceptions';
 import {
@@ -13,7 +18,7 @@ const WARN_EVERY_MS = 60_000;
  * Keys expire with their window, so nothing needs cleaning up.
  */
 @Injectable()
-export class RateLimitService implements OnModuleDestroy {
+export class RateLimitService implements OnApplicationShutdown {
   private readonly logger = new Logger(RateLimitService.name);
   private lastWarnAt = 0;
 
@@ -22,7 +27,7 @@ export class RateLimitService implements OnModuleDestroy {
     @Inject(LIMITER_REDIS_CLIENT) private readonly limiterRedis: Redis,
   ) {}
 
-  onModuleDestroy() {
+  onApplicationShutdown() {
     // Not quit(): without an offline queue it fails while Redis is away, and
     // no counter is worth waiting for
     this.limiterRedis.disconnect();

@@ -102,6 +102,10 @@ export async function seedWorkspaces(
         })
       : null;
 
+    const existed = await prisma.workspace.findUnique({
+      where: { slug: seed.slug },
+      select: { id: true },
+    });
     const workspace = await prisma.workspace.upsert({
       where: { slug: seed.slug },
       create: {
@@ -120,12 +124,9 @@ export async function seedWorkspaces(
       select: { id: true },
     });
 
-    // Only for a club with none yet, so a re-run keeps what its admins chose
-    if (
-      !(await prisma.workspaceSubtopic.findFirst({
-        where: { workspaceId: workspace.id },
-      }))
-    ) {
+    // Only when this run creates the club, so a re-run keeps what its admins
+    // chose since, an empty set included
+    if (!existed) {
       const ids = await subtopicIdsOf(prisma, seed.subtopics);
       await prisma.workspaceSubtopic.createMany({
         data: ids.map((subtopicId) => ({

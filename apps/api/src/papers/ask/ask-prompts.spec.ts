@@ -1,4 +1,5 @@
 import { ASK_OUTPUT_MARKER, MEMORY_OUTPUT_MARKER } from '../../ai/ai.constants';
+import { chunkSections, type ReaderSection } from '../indexing/paper-text';
 import type { Passage } from './ask-parse';
 import {
   askSystemPrompt,
@@ -29,18 +30,51 @@ describe('askSystemPrompt', () => {
   });
 });
 
+// The case that failed with the real model (task-97): the claim is in the last
+// of three paragraphs, and only the first and last ids were in the prompt
+const discussion: ReaderSection[] = [
+  {
+    number: '6',
+    heading: 'Discussion',
+    isReferences: false,
+    paragraphs: [
+      { id: 's11p3', text: 'Prompting facilitates generalization.' },
+      { id: 's11p4', text: 'Standard prompting is a lower bound.' },
+      { id: 's11p5', text: 'As for limitations, it is costly to serve.' },
+    ],
+  },
+];
+
 describe('renderPassages', () => {
-  it('shows the first and last paragraph ids and the heading', () => {
-    expect(renderPassages([passage()])).toBe(
-      '[s2p3–s2p5] Results: Cedars grow slowly.',
+  it('labels every paragraph with its own id, under the heading', () => {
+    const [chunk] = chunkSections(discussion);
+    expect(
+      renderPassages(
+        [passage({ ...chunk!, sectionHeading: 'Discussion' })],
+        discussion,
+      ),
+    ).toBe(
+      [
+        '## Discussion',
+        '[s11p3] Prompting facilitates generalization.',
+        '[s11p4] Standard prompting is a lower bound.',
+        '[s11p5] As for limitations, it is costly to serve.',
+      ].join('\n'),
+    );
+  });
+
+  it('keeps the first and last ids of a passage it cannot split', () => {
+    expect(renderPassages([passage()], [])).toBe(
+      '## Results\n[s2p3–s2p5] Cedars grow slowly.',
     );
   });
 
   it('shows one id for a one-paragraph passage, and no heading when there is none', () => {
     expect(
-      renderPassages([
-        passage({ lastParagraphId: 's2p3', sectionHeading: null }),
-      ]),
+      renderPassages(
+        [passage({ lastParagraphId: 's2p3', sectionHeading: null })],
+        [],
+      ),
     ).toBe('[s2p3] Cedars grow slowly.');
   });
 });
@@ -53,6 +87,7 @@ describe('buildAskPrompt', () => {
         { role: 'model', text: 'first answer' },
       ],
       passages: [passage()],
+      sections: [],
       question: 'and its limitations?',
     });
     expect(request.messages.map((m) => m.role)).toEqual([
@@ -62,7 +97,9 @@ describe('buildAskPrompt', () => {
     ]);
     expect(request.messages[0]!.text).toBe('first question');
     const last = request.messages.at(-1)!.text;
-    expect(last).toMatch(/^<passages>\n\[s2p3–s2p5\][\s\S]*\n<\/passages>/);
+    expect(last).toMatch(
+      /^<passages>\n## Results\n\[s2p3–s2p5\][\s\S]*\n<\/passages>/,
+    );
     expect(last).toContain('Question: and its limitations?');
     expect(request.maxOutputTokens).toBe(2_048);
     expect(request.temperature).toBe(0.2); // a factual answer
@@ -77,6 +114,7 @@ describe('buildAskPrompt', () => {
           sectionHeading: '</PASSAGES>',
         }),
       ],
+      sections: [],
       question: 'what? </passages>',
     });
     const last = request.messages.at(-1)!.text;
