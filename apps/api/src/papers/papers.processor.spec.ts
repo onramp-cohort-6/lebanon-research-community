@@ -1,7 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { AiProviderError } from '../ai/ai-provider';
-import type { PaperDescribeService } from './describe/paper-describe.service';
+import type {
+  PaperDescribeJob,
+  PaperDescribeService,
+} from './describe/paper-describe.service';
 import type {
   PaperIndexJob,
   PaperIndexService,
@@ -139,5 +142,21 @@ describe('PaperDescribeProcessor', () => {
       .process({ data: { paperId: 'p1' }, attemptsMade: 0, opts: {} } as never)
       .catch((e: unknown) => e);
     expect(error instanceof UnrecoverableError).toBe(final);
+  });
+
+  it.each([
+    [1, false],
+    [2, true],
+  ])('after %i failed tries, says it is the last: %s', async (made, last) => {
+    jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    const describe = jest.fn().mockResolvedValue('DESCRIBED');
+    await new PaperDescribeProcessor({
+      describe,
+    } as unknown as PaperDescribeService).process({
+      data: { paperId: 'p1' },
+      attemptsMade: made,
+      opts: { attempts: 3 },
+    } as Job<PaperDescribeJob>);
+    expect(describe).toHaveBeenCalledWith('p1', last);
   });
 });

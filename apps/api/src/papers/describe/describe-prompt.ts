@@ -25,7 +25,7 @@ export interface SubtopicChoice {
 
 export interface PaperDescription {
   subtopics: string[]; // slugs from the list, at most MAX_SUBTOPICS
-  takeaway: string | null; // null: no abstract, or nothing plain to say about it
+  takeaway: string | null; // null: no abstract, or no usable sentence
 }
 
 export function buildDescribePrompt(
@@ -66,12 +66,15 @@ const answerSchema = z.object({
 /**
  * The model's answer, checked: only subtopics of the list are kept. Null for
  * one that cannot be used, so the job tries again: not the JSON asked for, or
- * a takeaway that is blank, too long or holds a link.
+ * a takeaway that is blank, too long or holds a link. On the last try such a
+ * takeaway is dropped and the subtopics are kept: the link check also refuses
+ * names like "Booking.com", which the model may write every time.
  */
 export function parseDescription(
   answer: string,
   paper: { abstract: string },
   choices: SubtopicChoice[],
+  lastAttempt: boolean,
 ): PaperDescription | null {
   // From the first brace to the last, in case of a code fence around it
   const json = /\{[\s\S]*\}/.exec(answer)?.[0];
@@ -101,5 +104,6 @@ export function parseDescription(
     takeaway.length > 0 &&
     takeaway.length <= MAX_TAKEAWAY_CHARS &&
     !LINK.test(takeaway);
-  return usable ? { subtopics, takeaway } : null;
+  if (usable) return { subtopics, takeaway };
+  return lastAttempt ? { subtopics, takeaway: null } : null;
 }

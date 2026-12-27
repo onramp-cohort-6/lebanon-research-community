@@ -42,19 +42,21 @@ describe('PaperDescribeService.describe', () => {
     ['already tagged', { ...found, _count: { subtopics: 1 } }],
   ])('makes no AI call for a paper that is %s', async (_name, paper) => {
     const t = setup(paper);
-    await expect(t.service.describe('p1')).resolves.toBe('SKIPPED');
+    await expect(t.service.describe('p1', false)).resolves.toBe('SKIPPED');
     expect(t.streamChat).not.toHaveBeenCalled();
   });
 
   it('never writes the fake provider’s text into a real catalog', async () => {
     const t = setup(found, { model: 'fake', env: 'development' });
-    await expect(t.service.describe('p1')).resolves.toContain('no AI key');
+    await expect(t.service.describe('p1', false)).resolves.toContain(
+      'no AI key',
+    );
     expect(t.streamChat).not.toHaveBeenCalled();
   });
 
   it('throws on an answer it cannot use, and saves nothing', async () => {
     const t = setup(found, { answer: 'Sorry, no.' });
-    await expect(t.service.describe('p1')).rejects.toThrow('not usable');
+    await expect(t.service.describe('p1', false)).rejects.toThrow('not usable');
     expect(t.$transaction).not.toHaveBeenCalled();
   });
 });

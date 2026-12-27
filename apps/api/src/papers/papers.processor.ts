@@ -70,9 +70,14 @@ export class PaperDescribeProcessor extends WorkerHost {
   }
 
   async process(job: Job<PaperDescribeJob>): Promise<string> {
-    const about = `paper ${job.data.paperId}, attempt ${job.attemptsMade + 1} of ${job.opts.attempts ?? 1}`;
+    const attempts = job.opts.attempts ?? 1;
+    const attempt = job.attemptsMade + 1;
+    const about = `paper ${job.data.paperId}, attempt ${attempt} of ${attempts}`;
     try {
-      const outcome = await this.describing.describe(job.data.paperId);
+      const outcome = await this.describing.describe(
+        job.data.paperId,
+        attempt >= attempts,
+      );
       this.logger.log(`${about}: ${outcome}`);
       return outcome;
     } catch (error) {

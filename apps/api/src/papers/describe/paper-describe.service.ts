@@ -40,8 +40,11 @@ export class PaperDescribeService {
     );
   }
 
-  /** Returns what happened, for the job's log. A failed call is thrown. */
-  async describe(paperId: string): Promise<string> {
+  /**
+   * Returns what happened, for the job's log. A failed call is thrown. The
+   * last try saves the topics even when the takeaway cannot be used.
+   */
+  async describe(paperId: string, lastAttempt: boolean): Promise<string> {
     // Without an API key the fake provider answers. Its text would stay in the
     // catalog for good, so outside the tests such a paper is left as it is.
     if (
@@ -82,17 +85,19 @@ export class PaperDescribeService {
       topic: topic.name,
     }));
 
+    const parse = (text: string) =>
+      parseDescription(text, paper, choices, lastAttempt);
     let answer = '';
     const stream = this.ai.streamChat(
       { feature: 'PAPER_DESCRIBE', promptVersion: DESCRIBE_PROMPT_VERSION },
       buildDescribePrompt(paper, choices),
       {
         requireComplete: true,
-        usable: (text) => parseDescription(text, paper, choices) !== null,
+        usable: (text) => parse(text) !== null,
       },
     );
     for await (const piece of stream) answer += piece;
-    const description = parseDescription(answer, paper, choices);
+    const description = parse(answer);
     if (!description) throw new Error('The description was not usable.');
 
     const chosen = new Set(description.subtopics);

@@ -55,7 +55,9 @@ import {
         name: PAPER_DESCRIBE_QUEUE,
         defaultJobOptions: {
           attempts: 3,
-          backoff: { type: 'exponential', delay: 5000 },
+          // 1.5 to 3 minutes in all, to outlast the AI provider's limit per
+          // minute; the jitter spreads papers that were refused together
+          backoff: { type: 'exponential', delay: 60_000, jitter: 0.5 },
           // The fixed job id lets the next club that adds the paper try again
           removeOnComplete: true,
           removeOnFail: true,

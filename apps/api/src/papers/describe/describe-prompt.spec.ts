@@ -41,11 +41,15 @@ describe('buildDescribePrompt', () => {
 });
 
 describe('parseDescription', () => {
-  const parse = (value: unknown, abstract = paper.abstract) =>
+  const parse = (
+    value: unknown,
+    { abstract = paper.abstract, lastAttempt = false } = {},
+  ) =>
     parseDescription(
       typeof value === 'string' ? value : JSON.stringify(value),
       { abstract },
       choices,
+      lastAttempt,
     );
 
   it('keeps known subtopics once each, three at most, in the order given', () => {
@@ -89,7 +93,7 @@ describe('parseDescription', () => {
 
   it('drops a takeaway written without an abstract: it is a guess', () => {
     const guess = { subtopics: ['genomics'], takeaway: 'It cures all.' };
-    expect(parse(guess, ' ')).toEqual({
+    expect(parse(guess, { abstract: ' ' })).toEqual({
       subtopics: ['genomics'],
       takeaway: null,
     });
@@ -113,6 +117,30 @@ describe('parseDescription', () => {
     ],
   ])('refuses %s, so the job tries again', (_name, value) => {
     expect(parse(value)).toBeNull();
+  });
+
+  // The check cannot tell these names from an address, whoever writes them
+  it.each([
+    'One in ten reviews on Booking.com looks fake.',
+    'ASP.NET sites load faster.',
+    'Socket.IO loses few messages.',
+    'Visit www.spam.example now.',
+    'x'.repeat(301),
+    ' ',
+  ])(
+    'on the last try keeps the topics and drops the takeaway: %s',
+    (takeaway) => {
+      const answer = { subtopics: ['genomics'], takeaway };
+      expect(parse(answer)).toBeNull();
+      expect(parse(answer, { lastAttempt: true })).toEqual({
+        subtopics: ['genomics'],
+        takeaway: null,
+      });
+    },
+  );
+
+  it('still refuses an answer it cannot read on the last try', () => {
+    expect(parse('I cannot do that.', { lastAttempt: true })).toBeNull();
   });
 
   it.each([
