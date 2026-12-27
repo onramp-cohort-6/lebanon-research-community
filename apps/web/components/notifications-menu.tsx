@@ -14,7 +14,8 @@ import {
 
 export function NotificationsMenu() {
   const [open, setOpen] = useState(false);
-  const { notifications, unreadCount, markAllRead } = useNotifications();
+  const { notifications, unreadCount, error, retry, markAllRead } =
+    useNotifications();
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -75,7 +76,22 @@ export function NotificationsMenu() {
             ))
           ) : (
             <li className="px-4 py-4 text-center text-sm text-muted-foreground">
-              No notifications yet.
+              {notifications ? (
+                'No notifications yet.'
+              ) : error ? (
+                <>
+                  Your notifications could not be loaded.{' '}
+                  <button
+                    type="button"
+                    onClick={retry}
+                    className="font-medium text-cedar-700 hover:underline"
+                  >
+                    Try again
+                  </button>
+                </>
+              ) : (
+                'Loading…'
+              )}
             </li>
           )}
         </ul>
