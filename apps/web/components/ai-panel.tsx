@@ -169,7 +169,7 @@ function ModeView({
 }
 
 const SUGGESTIONS = [
-  'Why does the model not need recurrence?',
+  'What is the main finding?',
   'What are the main limitations?',
 ];
 

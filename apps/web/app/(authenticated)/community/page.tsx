@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { CollaboratorSuggestions } from '@/components/ai/collaborator-suggestions';
 import { FieldSelect } from '@/components/field-select';
 import { PageHeader } from '@/components/page-header';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
@@ -79,15 +78,13 @@ function Directory() {
         description="Students, faculty and independent researchers across Lebanon and the diaspora. Verified marks come from the named institution, not the researcher."
       />
 
-      <CollaboratorSuggestions />
-
       <InstitutionLeaderboard
         selectedId={organizationId}
         onSelect={setOrganizationId}
       />
 
-      <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-3">
+        <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500" />
           <Label htmlFor="dir-q" className="sr-only">
             Search by name or institution

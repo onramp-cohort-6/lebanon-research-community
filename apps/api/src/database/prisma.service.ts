@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { Prisma, PrismaClient, PrismaPg } from '@repo/db';
 import { scopedClient, type WorkspaceTx } from './workspace-scope';
 
@@ -9,7 +9,10 @@ import { scopedClient, type WorkspaceTx } from './workspace-scope';
 const WORKSPACE_TRANSACTION = { maxWait: 5_000, timeout: 10_000 };
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleDestroy {
+export class PrismaService
+  extends PrismaClient
+  implements OnApplicationShutdown
+{
   constructor() {
     const adapter = new PrismaPg({
       connectionString: process.env.DATABASE_URL,
@@ -102,7 +105,8 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
     }, WORKSPACE_TRANSACTION);
   }
 
-  async onModuleDestroy() {
+  // Last: running jobs and open requests still use it (WorkerDrainService)
+  async onApplicationShutdown() {
     await this.$disconnect();
   }
 }
