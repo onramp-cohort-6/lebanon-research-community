@@ -7,7 +7,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SessionFormDialog } from '@/components/session-form-dialog';
 import { SessionItem } from '@/components/session-item';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
-import { SessionPrepDialog } from '@/components/ai/session-prep-dialog';
 
 /** A club's upcoming sessions; moderators and admins also schedule and edit. */
 export function ClubSessions({
@@ -39,25 +38,18 @@ export function ClubSessions({
               session={s}
               showWorkspace={false}
               action={
-                <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
-                  {canManage && (
-                    <SessionFormDialog workspaceId={workspaceId} session={s}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="rounded-full"
-                        aria-label={`Edit “${s.title}”`}
-                      >
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </Button>
-                    </SessionFormDialog>
-                  )}
-                  <SessionPrepDialog
-                    workspaceId={workspaceId}
-                    sessionId={s.id}
-                    title={s.title}
-                  />
-                </div>
+                canManage && (
+                  <SessionFormDialog workspaceId={workspaceId} session={s}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="rounded-full"
+                      aria-label={`Edit “${s.title}”`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  </SessionFormDialog>
+                )
               }
             />
           ))}

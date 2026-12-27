@@ -275,6 +275,8 @@ erDiagram
   WorkspacePaper ||--o{ PaperSummary : "cached answers"
   WorkspacePaper ||--o{ PaperNote : "noted in"
   Workspace ||--o{ PaperNote : "holds"
+  Workspace ||--o{ PaperRating : "scopes"
+  Workspace ||--o{ PaperRead : "scopes"
   User ||--o{ PaperNote : "writes"
   PaperNote |o--o{ PaperNote : "reply to"
   Workspace ||--o{ PaperChat : "holds"
@@ -369,7 +371,7 @@ A tenant row that points at another tenant row does so with a composite foreign 
 
 ## API contract
 
-98 routes, generated from the controllers on 2026-12-25. A PR that adds or changes a route updates this table (Definition of Done).
+100 routes, generated from the controllers on 2026-12-27. A PR that adds or changes a route updates this table (Definition of Done).
 
 There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
 
@@ -542,18 +544,18 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
 ### Topics and reading lists
 
-| Method | Path                                  | Who                   | Request                         | Response                         | Extra limit |
-| :----- | :------------------------------------ | :-------------------- | :------------------------------ | :------------------------------- | :---------- |
-| GET    | `/topics`                             | signed in             | —                               | `topicListResponseSchema`        | —           |
-| GET    | `/me/collections`                     | signed in             | —                               | `collectionListResponseSchema`   | —           |
-| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema` | `collectionResponseSchema`       | —           |
-| GET    | `/me/collections/:id`                 | signed in (owner)     | —                               | `collectionDetailResponseSchema` | —           |
-| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                               | `collectionDeleteResponseSchema` | —           |
-| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`  | `collectionDetailResponseSchema` | —           |
-| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                               | — (204)                          | —           |
-| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`        | `paperSaveResponseSchema`        | —           |
-
-`packages/contracts` also holds shapes (posts, the public paper feed and several AI features) that no route on this API serves yet.
+| Method | Path                                  | Who                   | Request                          | Response                         | Extra limit |
+| :----- | :------------------------------------ | :-------------------- | :------------------------------- | :------------------------------- | :---------- |
+| GET    | `/topics`                             | signed in             | —                                | `topicListResponseSchema`        | —           |
+| GET    | `/papers`                             | signed in             | `paperFeedRequestSchema` (query) | `paperFeedResponseSchema`        | —           |
+| GET    | `/papers/:id`                         | signed in             | —                                | `paperDetailResponseSchema`      | —           |
+| GET    | `/me/collections`                     | signed in             | —                                | `collectionListResponseSchema`   | —           |
+| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema`  | `collectionResponseSchema`       | —           |
+| GET    | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDeleteResponseSchema` | —           |
+| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`   | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                                | — (204)                          | —           |
+| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`         | `paperSaveResponseSchema`        | —           |
 
 ## AI integration
 
@@ -635,7 +637,7 @@ A missing institution is requested with `POST /institutions/requests` (task-55):
 
 ## Identity and sign-up
 
-There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; no workspace is created (a user's own papers are reading lists). Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
+There are no global roles. `User.isPlatformAdmin` covers platform moderation, `OrganizationAdmin` rows give rights over one institution or unit, and workspace roles live on `Membership`. Sign-in is a magic link that also signs people up: a link for an unknown address carries the email, and the account is created only when the link is used. New accounts land on `/welcome` and save a name, headline and optional primary affiliation through `PATCH /me`; no workspace is created (a user's own papers are reading lists). Settings changes the affiliation through the same route (task-94): an `organizationId` replaces the primary one (the old one stays as secondary), `null` removes it, and left out keeps it; institution admin rights and verified achievements do not change with it. Magic-link requests are limited in Redis to 3 per address per 15 minutes and 20 per IP per hour.
 
 ## Achievements
 
@@ -761,6 +763,16 @@ A person's own ordered lists of public catalog papers (task-33). They belong to 
 - `PUT /papers/:id/collections`: `PaperSaveRequest`, sets exactly which of the caller's lists hold the paper and returns `PaperSaveResponse`; a list it is added to gets it at the end. 404 for an unknown paper or a list that is not the caller's.
 
 The club reader (`PaperReaderResponse`) carries the public `paperId` (null for a draft) and the caller's `viewerCollectionIds`, for its "Reading list" button.
+
+## Shutdown
+
+On SIGTERM the API stops in three steps (task-96), so a deploy loses no work:
+
+1. **Jobs** (`onModuleDestroy`): `WorkerDrainService` stops every BullMQ worker from taking jobs and waits up to 20 s for the running ones, so a slow job cannot use up the time the open requests need.
+2. **Requests**: Nest closes the HTTP server once the open requests are answered.
+3. **Connections** (`onApplicationShutdown`): the queues, Prisma, Redis and SMTP close.
+
+A job cut off in the middle is not lost: BullMQ gives it to another worker, but a model call it already made is paid for again. So the platform must allow time to finish: `stop_grace_period` is 30 s in `docker-compose.yml`, and a production host needs at least the same.
 
 ## Email
 
@@ -970,6 +982,8 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-24 — A subtopic is named by its slug on the wire, never by id or name — the list is fixed and seeded, so slugs are stable across databases and readable in a URL (task-25)
 - 2026-12-24 — A club's topic tags are public directory information, readable outside its scope and written by its admins only — the cards and the directory filter show them to everyone (task-25)
 - 2026-12-24 — New papers are tagged, and papers filtered by topic, in task-50; until then only the seeded papers carry tags — the public catalog they belong to is not built yet (task-25)
+- 2026-12-24 — Screens of stretch features (posts and saved posts, recommendations, AI search and summaries of public papers, key terms, collaborator suggestions, session prep, library-wide ask, CV extract) are removed with their contracts, not hidden — no screen may show invented data, and a stretch task that is picked up brings its screen back from git history (task-36)
+- 2026-12-24 — The mock API answers only `GET /papers` and `GET /papers/:id` until task-50 builds the catalog, then the folder and `NEXT_PUBLIC_API_MOCKS` go (task-36)
 - 2026-12-25 — The public catalog lists only papers whose lookup found them; the others still open by id — until then a row is an identifier someone typed, and showing it could publish what a club is looking at (task-50)
 - 2026-12-25 — Catalog search is Postgres full-text on a generated column with a GIN index, over title and abstract only — no AI call, and unlike `paper_chunk` the table has no row-level security to rule the index out (task-50)
 - 2026-12-25 — Catalog cards carry no publication date and no institutions — Crossref and arXiv give us a year and author names; the date a club added a paper is not public (task-50)
@@ -977,4 +991,6 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-25 — Two institutions cannot be requested under one name by an advisory lock and a check, not a unique index — a rejected name must be free to ask again, and this needs no migration (task-55)
 - 2026-12-25 — Institution admins are set as a whole list, with the list the caller saw, under a lock on the organization row — two admins editing at once get a 409 instead of undoing each other, and the right to write is checked after the lock (task-55)
 - 2026-12-25 — An institution keeps its last whole-institution admin by a deferred constraint trigger, not only a check in the API — admin rows cascade when an account is deleted, and a rule in one service would not see that (task-55)
+- 2026-12-26 — On shutdown, workers drain in `onModuleDestroy` and connections close in `onApplicationShutdown` — `@nestjs/bullmq` waits for its workers only in the last step, after Prisma had closed, which cut off saves and paid for model calls twice (task-96)
+- 2026-12-26 — `organizationId: null` on `PATCH /me` removes the primary affiliation; past ones stay as secondary — old achievements were done there (task-94)
 - 2026-12-26 — Ask passages label every paragraph (or the first and last, when a passage cannot be split), rebuilt from the reader's text when the prompt is made, not stored on the chunk — it needs no migration and no new embeddings, so papers already indexed are fixed too (task-97)
