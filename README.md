@@ -31,7 +31,7 @@ Pre-built: cookie-based magic-link sign-in that also creates accounts, a first-v
 
 ## Prerequisites
 
-- [Node.js 24 LTS](https://nodejs.org/) or newer (check with `node -v`)
+- [Node.js 24 LTS](https://nodejs.org/) or newer (check with `node -v`); with npm 11.6.2, the version this repo pins, since a newer npm can rewrite `package-lock.json` on install (don't commit that change)
 - [Docker Desktop](https://www.docker.com/), installed **and running**
 
 ## Quick start
