@@ -67,7 +67,7 @@ const MODE_INSTRUCTIONS: Record<AiMode, string> = {
   GAPS: 'Find what the paper leaves open. Use these headings, in this order: Limitations the authors state, Open questions. Under the first, report only limitations the authors say themselves; under the second, questions the paper raises or leaves unanswered. Cite paragraph ids where you can.',
 };
 
-/** Shared with Ask this paper; stripCodes removes what the model writes anyway. */
+/** Shared with Ask this paper; pointText removes what the model writes anyway. */
 export const NO_CODES_RULE =
   'Paragraph ids go only in "cite": never write one inside "text".';
 

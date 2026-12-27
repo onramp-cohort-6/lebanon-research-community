@@ -184,6 +184,7 @@ describe('pointText (task-97)', () => {
     ['The [s1p0]claim is supported.', 'The claim is supported.'],
     ['They call it "a claim [s1p0]" twice.', 'They call it "a claim" twice.'],
     ['[s1p0] [s2p0].', ''],
+    ['Receptor 1 (S1P1) and others (S1P1, S1P3).', null],
     ['It cites [12] and uses f(x) on S2P [see 3].', null],
   ])('%s', (text, expected) => {
     expect(pointText(text)).toBe(expected ?? text);

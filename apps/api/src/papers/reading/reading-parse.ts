@@ -34,9 +34,10 @@ export class LineSplitter {
   }
 }
 
-// "[s2p2, s4p0]", "(s3p1–s3p4)" or "[s1p0, s2p1, and s3p2]"
+// "[s2p2, s4p0]", "(s3p1–s3p4)" or "[s1p0, s2p1, and s3p2]". Lowercase only, as
+// our ids are: S1P1 is a real receptor
 const PARAGRAPH_CODES =
-  /[[(]\s*s\d+p\d+(?:\s*(?:[,;&–—-]|,?\s*and)\s*s\d+p\d+)*\s*[\])]/gi;
+  /[[(]\s*s\d+p\d+(?:\s*(?:[,;&–—-]|,?\s*and)\s*s\d+p\d+)*\s*[\])]/g;
 // What follows a removed code with no space before it
 const CLOSES = /^(?:\s*[.,;:!?)\]}”’]|["'])/;
 

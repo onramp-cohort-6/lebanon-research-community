@@ -1,11 +1,11 @@
 ---
 id: TASK-97
 title: 'AI answers: cite the exact paragraph, and no paragraph codes in the text'
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-26T16:54:33Z'
-updated_date: '2026-12-26T17:07:49Z'
+updated_date: '2026-12-27T12:19:07Z'
 labels:
   - backend
 milestone: m-3
@@ -30,14 +30,14 @@ Found by a run with a real Gemini key on Dec 26. Ask this paper: the prompt name
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
 - [x] #5 The mock routes this task replaces are deleted from apps/web/lib/mock-api
 - [x] #6 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [x] #7 PR template filled, this task linked, under about 1,500 changed lines
-- [ ] #8 Approved by a teammate before merge
+- [x] #8 Approved by a teammate before merge
 <!-- DOD:END -->
 
 ## Implementation Notes
