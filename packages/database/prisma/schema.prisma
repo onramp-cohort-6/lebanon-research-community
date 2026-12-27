@@ -83,6 +83,7 @@ model User {
   posts                  Post[]
   postComments           PostComment[]
   postReactions          PostReaction[]
+  savedPosts             SavedPost[]
 
   @@map("user_account")
   @@schema("public")
@@ -1123,6 +1124,7 @@ model Post {
   workspace          Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   comments           PostComment[]
   reactions          PostReaction[]
+  saves              SavedPost[]
 
   // The feed's two partial indexes, post_public_feed_idx and
   // post_workspace_feed_idx, are in the migration
@@ -1171,5 +1173,21 @@ model PostReaction {
   @@id([postId, userId])
   @@index([userId], map: "post_reaction_user_id_idx")
   @@map("post_reaction")
+  @@schema("public")
+}
+
+// A post someone keeps for later (task-108), seen by nobody else.
+model SavedPost {
+  userId  String   @map("user_id") @db.Uuid
+  postId  String   @map("post_id") @db.Uuid
+  savedAt DateTime @default(now()) @map("saved_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([userId, savedAt(sort: Desc), postId(sort: Desc)], map: "saved_post_user_saved_at_idx") // "my saved posts", newest saved first
+  @@index([postId], map: "saved_post_post_id_idx")
+  @@map("saved_post")
   @@schema("public")
 }

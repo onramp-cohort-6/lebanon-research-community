@@ -17,6 +17,7 @@ import {
   type PostCommentCreateRequest,
   type PostCommentListResponse,
   type PostCommentResponse,
+  type PostFeedResponse,
   type PostPageRequest,
   type PostReactionRequest,
   type PostReactionResponse,
@@ -25,7 +26,7 @@ import { CurrentUser, RateLimit } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
 import { PostEngagementService } from './post-engagement.service';
 
-// Comments and reactions on a post (task-59). Like the feed,
+// Comments, reactions and saves on a post (task-59, task-108). Like the feed,
 // they are not under /workspaces/:workspaceId: the service checks who can read
 // the post.
 @Controller()
@@ -79,5 +80,32 @@ export class PostEngagementController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<PostReactionResponse> {
     return this.engagement.unreact(userId, id);
+  }
+
+  @Put('posts/:id/save')
+  @HttpCode(204)
+  save(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.engagement.save(userId, id);
+  }
+
+  @Delete('posts/:id/save')
+  @HttpCode(204)
+  unsave(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.engagement.unsave(userId, id);
+  }
+
+  @Get('me/saved-posts')
+  saved(
+    @CurrentUser('id') userId: string,
+    @Query(new ZodValidationPipe(postPageRequestSchema))
+    { cursor }: PostPageRequest,
+  ): Promise<PostFeedResponse> {
+    return this.engagement.saved(userId, cursor);
   }
 }

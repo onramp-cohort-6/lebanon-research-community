@@ -6,6 +6,7 @@ import { App } from 'supertest/types';
 import {
   postCommentListResponseSchema,
   postCommentResponseSchema,
+  postFeedResponseSchema,
   postReactionResponseSchema,
   postResponseSchema,
 } from '@repo/contracts';
@@ -14,13 +15,17 @@ import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
-import { COMMENTS_PAGE_SIZE } from '../src/posts/post-engagement.service';
+import {
+  COMMENTS_PAGE_SIZE,
+  SAVED_PAGE_SIZE,
+} from '../src/posts/post-engagement.service';
 import { ownerPrisma } from './owner-prisma';
 
-// Comments and reactions (task-59) through the real API and Postgres.
+// Comments and reactions (task-59) and saved posts (task-108) through the real
+// API and Postgres.
 jest.setTimeout(30_000);
 
-describe('Comments and reactions (e2e)', () => {
+describe('Comments, reactions and saved posts (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaClient; // the owner: fixtures
   const run = randomUUID().slice(0, 8);
@@ -82,6 +87,19 @@ describe('Comments and reactions (e2e)', () => {
     postResponseSchema.parse(
       (await as(who, 'get', `/posts/${post}`).expect(200)).body,
     );
+  const saved = async (who: string, cursor = '') =>
+    postFeedResponseSchema.parse(
+      (
+        await as(
+          who,
+          'get',
+          `/me/saved-posts${cursor && `?cursor=${cursor}`}`,
+        ).expect(200)
+      ).body,
+    );
+  const savedIds = async (who: string) =>
+    (await saved(who)).posts.map((p) => p.id);
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -90,7 +108,7 @@ describe('Comments and reactions (e2e)', () => {
     setupApp(app);
     await app.init();
     prisma = ownerPrisma();
-    for (const label of ['author', 'member', 'outsider']) {
+    for (const label of ['author', 'member', 'outsider', 'saver']) {
       await person(label, new Date());
     }
     await person('newcomer', null);
@@ -104,7 +122,7 @@ describe('Comments and reactions (e2e)', () => {
     });
     ids.club = club.id;
     await prisma.membership.createMany({
-      data: ['author', 'member'].map((who) => ({
+      data: ['author', 'member', 'saver'].map((who) => ({
         workspaceId: club.id,
         userId: ids[who]!,
         role: 'MEMBER' as const,
@@ -263,6 +281,53 @@ describe('Comments and reactions (e2e)', () => {
     });
   });
 
+  describe('saved posts', () => {
+    it('are listed newest saved first, saving twice changes nothing, and only for their owner', async () => {
+      const [first, second] = [await newPost(), await newPost()];
+      for (const post of [second, first, second]) {
+        await as('member', 'put', `/posts/${post}/save`).expect(204);
+      }
+      expect(await savedIds('member')).toEqual([first, second]);
+      expect((await open('member', first)).viewerHasSaved).toBe(true);
+      expect((await open('author', first)).viewerHasSaved).toBe(false);
+      expect(await savedIds('author')).toEqual([]);
+      await as('member', 'delete', `/posts/${first}/save`).expect(204);
+      await as('member', 'delete', `/posts/${first}/save`).expect(204);
+      expect(await savedIds('member')).toEqual([second]);
+    });
+
+    it('are paged without skipping or repeating', async () => {
+      const savedAt = new Date();
+      const posts: string[] = [];
+      for (let i = 0; i < SAVED_PAGE_SIZE + 2; i++) posts.push(await newPost());
+      await prisma.savedPost.createMany({
+        data: posts.map((postId) => ({
+          userId: ids.outsider!,
+          postId,
+          savedAt,
+        })),
+      });
+      const first = await saved('outsider');
+      const second = await saved('outsider', first.nextCursor!);
+      expect(second.nextCursor).toBeNull();
+      expect([...first.posts, ...second.posts].map((p) => p.id)).toEqual(
+        [...posts].sort().reverse(),
+      );
+    });
+
+    it('lose a club’s post when its reader leaves the club, who can still unsave it', async () => {
+      const post = await newPost(true);
+      await as('saver', 'put', `/posts/${post}/save`).expect(204);
+      expect(await savedIds('saver')).toEqual([post]);
+      const key = { workspaceId: ids.club!, userId: ids.saver! };
+      await prisma.membership.delete({ where: { workspaceId_userId: key } });
+      expect(await savedIds('saver')).toEqual([]);
+      await as('saver', 'delete', `/posts/${post}/save`).expect(204);
+      await prisma.membership.create({ data: { ...key, role: 'MEMBER' } });
+      expect(await savedIds('saver')).toEqual([]);
+    });
+  });
+
   it('answers 404 to a non-member on every route of a club post, as for no post at all', async () => {
     const post = await newPost(true);
     const { id } = await comment('member', post, { body: 'Members only' });
@@ -274,6 +339,7 @@ describe('Comments and reactions (e2e)', () => {
         ['delete', `comments/${id}`],
         ['put', 'reaction', { type: 'LIKE' }],
         ['delete', 'reaction'],
+        ['put', 'save'],
       ];
       for (const [method, path, body] of attempts) {
         const res = await as('outsider', method, `/posts/${target}/${path}`)

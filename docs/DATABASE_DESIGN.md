@@ -332,63 +332,63 @@ Notation: `||--o{` is one-to-many, `||--o|` is one-to-zero-or-one, `}o--o{` is m
 
 Every table is in the phase of the task that builds it (`backlog/`): **Core** is Sprints 1 to 5 and the minimum bar, **W4** is the paper chat (PROJECT_CONTEXT.md §9), and **Stretch** is built only when no Core task is ready. A Stretch table stays in the diagrams below so the design is complete, but nothing Core depends on it. §7.0 draws only the Core tables.
 
-| Table                    | Phase   | Task            |
-| :----------------------- | :------ | :-------------- |
-| `User`                   | Core    | built           |
-| `ResearcherProfile`      | Core    | task-10         |
-| `Affiliation`            | Core    | built           |
-| `Organization`           | Core    | built           |
-| `OrganizationUnit`       | Core    | built           |
-| `OrganizationAdmin`      | Core    | built           |
-| `Achievement`            | Core    | task-12         |
-| `Connection`             | Core    | task-11         |
-| `ResearcherInterest`     | Core    | built           |
-| `Subtopic`               | Core    | built           |
-| `Topic`                  | Core    | built           |
-| `StoredFile`             | Core    | built           |
-| `WorkspacePaper`         | Core    | task-17         |
-| `Workspace`              | Core    | task-3          |
-| `Membership`             | Core    | task-3          |
-| `JoinRequest`            | Core    | task-13         |
-| `Invitation`             | Core    | task-14         |
-| `ClubRating`             | Core    | task-16         |
-| `EmailPreference`        | Core    | task-77         |
-| `EmailConsentEvent`      | Core    | task-77         |
-| `WorkspaceSubtopic`      | Core    | built           |
-| `ClubSession`            | Core    | task-32         |
-| `Paper`                  | Core    | task-17         |
-| `PaperAuthor`            | Core    | task-17         |
-| `PaperSubtopic`          | Core    | built           |
-| `PaperChunk`             | Core    | task-20         |
-| `PaperRating`            | Core    | task-34         |
-| `PaperNote`              | Core    | built (task-31) |
-| `Collection`             | Core    | task-33         |
-| `CollectionPaper`        | Core    | task-33         |
-| `Notification`           | Core    | task-52         |
-| `AuditLog`               | Core    | task-12         |
-| `PaperSummary`           | Core    | task-22         |
-| `AiRun`                  | Core    | built           |
-| `PaperChat`              | W4      | built (task-27) |
-| `ChatMessage`            | W4      | built (task-27) |
-| `ChatCitation`           | W4      | built (task-27) |
-| `PaperRead`              | Core    | built (task-18) |
-| `CollaboratorSuggestion` | Stretch | task-46         |
-| `SessionAttendee`        | Stretch | task-44         |
-| `SessionPrep`            | Stretch | task-46         |
-| `Post`                   | Stretch | built (task-41) |
-| `PostAttachment`         | Stretch | task-109        |
-| `PostComment`            | Stretch | built (task-59) |
-| `PostReaction`           | Stretch | built (task-59) |
-| `SavedPost`              | Stretch | task-108        |
-| `PostTopic`              | Stretch | task-46         |
-| `PublicPaperSummary`     | Stretch | task-107        |
-| `FeedDigest`             | Stretch | task-46         |
-| `Recommendation`         | Stretch | task-42         |
-| `RecommendationFeedback` | Stretch | task-42         |
-| `McpClient`              | Stretch | cut, task-63    |
-| `McpToolSetting`         | Stretch | cut, task-63    |
-| `McpToken`               | Stretch | cut, task-63    |
-| `McpWorkspaceGrant`      | Stretch | cut, task-63    |
+| Table                    | Phase   | Task             |
+| :----------------------- | :------ | :--------------- |
+| `User`                   | Core    | built            |
+| `ResearcherProfile`      | Core    | task-10          |
+| `Affiliation`            | Core    | built            |
+| `Organization`           | Core    | built            |
+| `OrganizationUnit`       | Core    | built            |
+| `OrganizationAdmin`      | Core    | built            |
+| `Achievement`            | Core    | task-12          |
+| `Connection`             | Core    | task-11          |
+| `ResearcherInterest`     | Core    | built            |
+| `Subtopic`               | Core    | built            |
+| `Topic`                  | Core    | built            |
+| `StoredFile`             | Core    | built            |
+| `WorkspacePaper`         | Core    | task-17          |
+| `Workspace`              | Core    | task-3           |
+| `Membership`             | Core    | task-3           |
+| `JoinRequest`            | Core    | task-13          |
+| `Invitation`             | Core    | task-14          |
+| `ClubRating`             | Core    | task-16          |
+| `EmailPreference`        | Core    | task-77          |
+| `EmailConsentEvent`      | Core    | task-77          |
+| `WorkspaceSubtopic`      | Core    | built            |
+| `ClubSession`            | Core    | task-32          |
+| `Paper`                  | Core    | task-17          |
+| `PaperAuthor`            | Core    | task-17          |
+| `PaperSubtopic`          | Core    | built            |
+| `PaperChunk`             | Core    | task-20          |
+| `PaperRating`            | Core    | task-34          |
+| `PaperNote`              | Core    | built (task-31)  |
+| `Collection`             | Core    | task-33          |
+| `CollectionPaper`        | Core    | task-33          |
+| `Notification`           | Core    | task-52          |
+| `AuditLog`               | Core    | task-12          |
+| `PaperSummary`           | Core    | task-22          |
+| `AiRun`                  | Core    | built            |
+| `PaperChat`              | W4      | built (task-27)  |
+| `ChatMessage`            | W4      | built (task-27)  |
+| `ChatCitation`           | W4      | built (task-27)  |
+| `PaperRead`              | Core    | built (task-18)  |
+| `CollaboratorSuggestion` | Stretch | task-46          |
+| `SessionAttendee`        | Stretch | task-44          |
+| `SessionPrep`            | Stretch | task-46          |
+| `Post`                   | Stretch | built (task-41)  |
+| `PostAttachment`         | Stretch | task-109         |
+| `PostComment`            | Stretch | built (task-59)  |
+| `PostReaction`           | Stretch | built (task-59)  |
+| `SavedPost`              | Stretch | built (task-108) |
+| `PostTopic`              | Stretch | task-46          |
+| `PublicPaperSummary`     | Stretch | task-107         |
+| `FeedDigest`             | Stretch | task-46          |
+| `Recommendation`         | Stretch | task-42          |
+| `RecommendationFeedback` | Stretch | task-42          |
+| `McpClient`              | Stretch | cut, task-63     |
+| `McpToolSetting`         | Stretch | cut, task-63     |
+| `McpToken`               | Stretch | cut, task-63     |
+| `McpWorkspaceGrant`      | Stretch | cut, task-63     |
 
 `OrganizationUnit` and `OrganizationAdmin` are Core as flat units with organization-wide or per-unit admins; nesting units under units (`parentId`, `depth`) and an admin covering the units below theirs are Stretch (task-45).
 
@@ -1390,7 +1390,7 @@ Postgres does not index foreign keys by itself. Every foreign key is covered by 
 | `post`                | `(attached_paper_id)`, `(attached_session_id)`, `(attached_achievement_id)`, `(author_unit_id, author_organization_id)` | "Posts about this paper"; foreign keys                  |
 | `post_comment`        | `(post_id, created_at DESC, id DESC)`, `(post_id, parent_id)`, `(user_id)`                                              | A post's thread; foreign keys                           |
 | `post_reaction`       | Primary key `(post_id, user_id)`; `(user_id)`                                                                           | Counts per post; the user foreign key                   |
-| `saved_post`          | Primary key `(user_id, post_id)`; `(user_id, saved_at DESC)`; `(post_id)`                                               | "My saved posts", newest first                          |
+| `saved_post`          | Primary key `(user_id, post_id)`; `(user_id, saved_at DESC, post_id DESC)`; `(post_id)`                                 | "My saved posts", newest first                          |
 | `notification`        | `(user_id, created_at DESC)`; `(user_id) WHERE NOT read`                                                                | The notification list; the unread badge                 |
 | `achievement`         | `(organization_id, status, submitted_at)`; `(user_id)`; `(reviewed_by_id)`; `(unit_id, organization_id)`                | The verification queue; the ledger; foreign keys        |
 | `institution_ranking` | Primary key `(organization_id)`; `(rank)`                                                                               | The leaderboard, best first                             |

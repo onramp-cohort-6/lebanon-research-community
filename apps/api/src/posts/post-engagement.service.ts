@@ -11,6 +11,7 @@ import type {
   PostCommentListResponse,
   PostCommentResponse,
   PostCommentThread,
+  PostFeedResponse,
   PostReactionResponse,
   PostReactionType,
 } from '@repo/contracts';
@@ -18,9 +19,18 @@ import type { Prisma } from '@repo/db';
 import { decodeCursor, encodeCursor } from '../connections/connections.service';
 import { PrismaService } from '../database/prisma.service';
 import { ResearchersService } from '../researchers/researchers.service';
-import { findVisible, reactionsOf, type Tx } from './post-reads';
+import {
+  findVisible,
+  myWorkspaceIds,
+  postSelect,
+  reactionsOf,
+  toResponses,
+  visibleTo,
+  type Tx,
+} from './post-reads';
 
 export const COMMENTS_PAGE_SIZE = 20;
+export const SAVED_PAGE_SIZE = 20;
 
 const commentInclude = {
   user: {
@@ -47,7 +57,7 @@ type CommentRow = Prisma.PostCommentGetPayload<{
 const NO_COMMENT = 'Comment not found.';
 
 /**
- * Comments and reactions (task-59). Whoever can read
+ * Comments, reactions (task-59) and saved posts (task-108). Whoever can read
  * the post can use them; to anyone else the post does not exist (404), and
  * row-level security applies the same rule again.
  */
@@ -173,6 +183,58 @@ export class PostEngagementService {
     return this.onPost(userId, postId, async (tx) => {
       await tx.postReaction.deleteMany({ where: { postId, userId } });
       return (await reactionsOf(tx, userId, [postId]))(postId);
+    });
+  }
+
+  async save(userId: string, postId: string): Promise<void> {
+    await this.onPost(userId, postId, (tx) =>
+      // Saving again keeps the first time
+      tx.savedPost.createMany({
+        data: { userId, postId },
+        skipDuplicates: true,
+      }),
+    );
+  }
+
+  /** Works on any post, also one the user can no longer read. */
+  async unsave(userId: string, postId: string): Promise<void> {
+    await this.prisma.forUser(userId, (tx) =>
+      tx.savedPost.deleteMany({ where: { userId, postId } }),
+    );
+  }
+
+  /** Newest saved first, without the posts of clubs the user has left. */
+  saved(userId: string, cursorValue?: string): Promise<PostFeedResponse> {
+    const cursor = decodeCursor(cursorValue);
+    return this.prisma.forUser(userId, async (tx) => {
+      const rows = await tx.savedPost.findMany({
+        where: {
+          userId,
+          post: visibleTo(await myWorkspaceIds(tx, userId)),
+          ...(cursor && {
+            OR: [
+              { savedAt: { lt: cursor.at } },
+              { savedAt: cursor.at, postId: { lt: cursor.id } },
+            ],
+          }),
+        },
+        orderBy: [{ savedAt: 'desc' }, { postId: 'desc' }],
+        take: SAVED_PAGE_SIZE + 1,
+        select: { savedAt: true, postId: true, post: { select: postSelect } },
+      });
+      const page = rows.slice(0, SAVED_PAGE_SIZE);
+      const last = page.at(-1);
+      return {
+        posts: await toResponses(
+          tx,
+          userId,
+          page.map((row) => row.post),
+        ),
+        nextCursor:
+          rows.length > SAVED_PAGE_SIZE && last
+            ? encodeCursor({ at: last.savedAt, id: last.postId })
+            : null,
+      };
     });
   }
 

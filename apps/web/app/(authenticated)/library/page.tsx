@@ -5,17 +5,21 @@ import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { useCollections } from '@/hooks/use-collections';
+import { useSavedPosts } from '@/hooks/use-posts';
 import { useMyWorkspaces } from '@/hooks/use-workspaces';
 import { kindLabel, roleLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CollectionCard } from '@/components/collection-card';
+import { ShowMore } from '@/components/connection-person-row';
 import { CreateCollectionDialog } from '@/components/create-collection-dialog';
+import { PostCard } from '@/components/post-card';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 
 const TABS = [
   { value: 'lists', label: 'Reading lists' },
+  { value: 'saved', label: 'Saved posts' },
   { value: 'workspaces', label: 'Workspaces' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
@@ -30,6 +34,40 @@ function ReadingLists() {
       {collections.map((c) => (
         <CollectionCard key={c.id} collection={c} />
       ))}
+    </div>
+  );
+}
+
+function SavedPosts() {
+  const { posts, error, hasMore, loadingMore, showMore } = useSavedPosts();
+  if (error && !posts) return <ErrorPanel error={error} />;
+  if (!posts) return <Skeleton className="h-48 rounded-2xl" />;
+  if (!posts.length) {
+    return (
+      <StatePanel
+        title="No saved posts"
+        action={
+          <Button asChild size="sm">
+            <Link href="/feed">Go to the feed</Link>
+          </Button>
+        }
+      >
+        Choose Save on any post to keep it here.
+      </StatePanel>
+    );
+  }
+  return (
+    <div className="max-w-2xl space-y-3">
+      {posts.map((post) => (
+        <PostCard key={post.id} post={post} />
+      ))}
+      <ShowMore
+        shown={posts.length}
+        total={undefined}
+        hasMore={hasMore}
+        loading={loadingMore}
+        onClick={showMore}
+      />
     </div>
   );
 }
@@ -87,7 +125,7 @@ function Library() {
   const router = useRouter();
   const params = useSearchParams();
   const raw = params.get('tab');
-  const tab: Tab = raw === 'workspaces' ? raw : 'lists';
+  const tab: Tab = raw === 'workspaces' || raw === 'saved' ? raw : 'lists';
   const { create } = useCollections();
 
   return (
@@ -125,7 +163,13 @@ function Library() {
         ))}
       </div>
 
-      {tab === 'lists' ? <ReadingLists /> : <Workspaces />}
+      {tab === 'lists' ? (
+        <ReadingLists />
+      ) : tab === 'saved' ? (
+        <SavedPosts />
+      ) : (
+        <Workspaces />
+      )}
     </div>
   );
 }

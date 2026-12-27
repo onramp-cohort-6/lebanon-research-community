@@ -114,16 +114,17 @@ export async function toResponses(
 
 type Engagement = Pick<
   PostResponse,
-  'reactions' | 'viewerReaction' | 'commentCount'
+  'reactions' | 'viewerReaction' | 'commentCount' | 'viewerHasSaved'
 >;
 
 const NO_ENGAGEMENT: Engagement = {
   reactions: { like: 0, congratulate: 0 },
   viewerReaction: null,
   commentCount: 0,
+  viewerHasSaved: false,
 };
 
-/** Reactions and comments, read once for all these posts. */
+/** Reactions, comments and the reader's own marks, read once for all these posts. */
 async function engagementOf(
   tx: Tx,
   userId: string,
@@ -137,10 +138,16 @@ async function engagementOf(
     where: { postId, deletedAt: null },
     _count: true,
   });
+  const saved = await tx.savedPost.findMany({
+    where: { userId, postId },
+    select: { postId: true },
+  });
   const commentCounts = new Map(comments.map((c) => [c.postId, c._count]));
+  const savedIds = new Set(saved.map((s) => s.postId));
   return (id) => ({
     ...reactions(id),
     commentCount: commentCounts.get(id) ?? 0,
+    viewerHasSaved: savedIds.has(id),
   });
 }
 

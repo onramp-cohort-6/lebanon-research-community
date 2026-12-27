@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useRef } from 'react';
 import { toast } from 'sonner';
-import { MessageCircle, PartyPopper, ThumbsUp } from 'lucide-react';
+import { Bookmark, MessageCircle, PartyPopper, ThumbsUp } from 'lucide-react';
 import type { PostReactionType, PostResponse } from '@repo/contracts';
 import { ApiError } from '@/lib/api';
-import { useReact } from '@/hooks/use-posts';
+import { useReact, useSavePost } from '@/hooks/use-posts';
 import { cn } from '@/lib/utils';
 import { DeletePostButton } from '@/components/delete-post-button';
 import { ShareButton } from '@/components/paper-actions';
@@ -26,7 +26,7 @@ const REACTIONS = {
 } as const;
 
 /**
- * Reactions, comments and share. An achievement leads with
+ * Reactions, comments, save and share. An achievement leads with
  * "Congratulate"; everything else offers "Like" only. A club's post has no
  * share button: it cannot leave the club.
  */
@@ -38,6 +38,7 @@ export function PostActions({
   onDeleted?: () => void;
 }) {
   const setReaction = useReact();
+  const setSaved = useSavePost();
   const busy = useRef(false); // one change at a time, so they land in order
 
   const run = async (work: () => Promise<void>, fallback: string) => {
@@ -56,6 +57,13 @@ export function PostActions({
       () => setReaction(post, post.viewerReaction === type ? null : type),
       'Your reaction was not saved.',
     );
+  const toggleSave = () =>
+    run(async () => {
+      const next = !post.viewerHasSaved;
+      await setSaved(post.id, next);
+      toast.success(next ? 'Post saved' : 'Removed from saved posts');
+    }, 'The post was not saved.');
+
   const offered: PostReactionType[] =
     post.category === 'ACHIEVEMENT' ? ['CONGRATULATE', 'LIKE'] : ['LIKE'];
 
@@ -106,6 +114,20 @@ export function PostActions({
         {post.viewerCanDelete && (
           <DeletePostButton postId={post.id} onDeleted={onDeleted} />
         )}
+        <button
+          type="button"
+          onClick={() => void toggleSave()}
+          aria-pressed={post.viewerHasSaved}
+          aria-label="Save post"
+          className={cn(action, post.viewerHasSaved ? on : idle)}
+        >
+          <Bookmark
+            className={cn('h-4 w-4', post.viewerHasSaved && 'fill-current')}
+          />
+          <span className="hidden sm:inline">
+            {post.viewerHasSaved ? 'Saved' : 'Save'}
+          </span>
+        </button>
         {post.visibility === 'PUBLIC' && (
           <ShareButton
             path={`/posts/${post.id}`}
