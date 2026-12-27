@@ -4,3 +4,7 @@ export * from './organization-list.request';
 export * from './organization-list.response';
 export * from './organization-detail.response';
 export * from './organization-action.response';
+export * from './institution-request-create.request';
+export * from './institution-request.response';
+export * from './organization-admin-list.response';
+export * from './organization-admins-update.request';

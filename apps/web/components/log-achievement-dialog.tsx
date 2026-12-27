@@ -13,6 +13,7 @@ import {
   type AchievementResponse,
 } from '@repo/contracts';
 import { useInstitutions } from '@/hooks/use-institutions';
+import { RequestInstitutionDialog } from '@/components/request-institution-dialog';
 import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -253,6 +254,7 @@ export function LogAchievementDialog({
                 </Select>
               )}
             />
+            <RequestInstitutionDialog />
           </div>
           <DialogFooter>
             <Button

@@ -54,8 +54,9 @@ export class OrganizationsController {
   @Patch(':id/reject')
   async reject(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
   ): Promise<OrganizationActionResponse> {
-    const organization = await this.organizationsService.reject(id);
+    const organization = await this.organizationsService.reject(id, user.id);
     return {
       message: 'Institution request rejected',
       organization,
