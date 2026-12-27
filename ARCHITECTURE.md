@@ -4,15 +4,16 @@ The product, the tenant model and the privacy rules are described in [`PROJECT_C
 
 ## Local runtime
 
-| Service    | How it runs                                               | Port (host) |
-| :--------- | :-------------------------------------------------------- | :---------- |
-| `postgres` | `pgvector/pgvector:pg18`                                  | 5433        |
-| `redis`    | `redis:8`                                                 | 6380        |
-| `mailpit`  | `axllent/mailpit:v1`                                      | 8025, 1025  |
-| `storage`  | `rustfs/rustfs:1.0.7` (S3-compatible, pinned by digest)   | 9000, 9001  |
-| `migrate`  | api image, one-shot (`app` profile)                       | –           |
-| `api`      | `apps/api/Dockerfile`, NestJS (`app` profile)             | 3001        |
-| `web`      | `apps/web/Dockerfile`, Next.js standalone (`app` profile) | 3000        |
+| Service       | How it runs                                               | Port (host) |
+| :------------ | :-------------------------------------------------------- | :---------- |
+| `postgres`    | `pgvector/pgvector:pg18`                                  | 5433        |
+| `redis`       | `redis:8`                                                 | 6380        |
+| `meilisearch` | `getmeili/meilisearch:v1.60.2` (pinned by digest)         | 7700        |
+| `mailpit`     | `axllent/mailpit:v1`                                      | 8025, 1025  |
+| `storage`     | `rustfs/rustfs:1.0.7` (S3-compatible, pinned by digest)   | 9000, 9001  |
+| `migrate`     | api image, one-shot (`app` profile)                       | –           |
+| `api`         | `apps/api/Dockerfile`, NestJS (`app` profile)             | 3001        |
+| `web`         | `apps/web/Dockerfile`, Next.js standalone (`app` profile) | 3000        |
 
 ## Data model
 
@@ -371,7 +372,7 @@ A tenant row that points at another tenant row does so with a composite foreign 
 
 ## API contract
 
-100 routes, generated from the controllers on 2026-12-27. A PR that adds or changes a route updates this table (Definition of Done).
+101 routes, generated from the controllers on 2026-12-27. A PR that adds or changes a route updates this table (Definition of Done).
 
 There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
 
@@ -445,7 +446,7 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 
 | Method | Path                         | Who                                    | Request                                       | Response                               | Extra limit |
 | :----- | :--------------------------- | :------------------------------------- | :-------------------------------------------- | :------------------------------------- | :---------- |
-| GET    | `/institutions`              | signed in                              | —                                             | `institutionListResponseSchema`        | —           |
+| GET    | `/institutions`              | signed in                              | `institutionListRequestSchema` (query)        | `institutionListResponseSchema`        | —           |
 | GET    | `/institutions/leaderboard`  | signed in                              | `institutionLeaderboardRequestSchema` (query) | `institutionLeaderboardResponseSchema` | —           |
 | POST   | `/institutions/requests`     | signed in                              | `institutionRequestCreateRequestSchema`       | `institutionRequestResponseSchema`     | 10 an hour  |
 | GET    | `/organizations`             | platform admin                         | `organizationListRequestSchema` (query)       | `organizationListResponseSchema`       | —           |
@@ -542,20 +543,21 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 | PUT    | `…/:noteId/pin` | moderator                                      | —                                    | — (204)                       | —           |
 | DELETE | `…/:noteId/pin` | moderator                                      | —                                    | — (204)                       | —           |
 
-### Topics and reading lists
+### Topics, search and reading lists
 
-| Method | Path                                  | Who                   | Request                          | Response                         | Extra limit |
-| :----- | :------------------------------------ | :-------------------- | :------------------------------- | :------------------------------- | :---------- |
-| GET    | `/topics`                             | signed in             | —                                | `topicListResponseSchema`        | —           |
-| GET    | `/papers`                             | signed in             | `paperFeedRequestSchema` (query) | `paperFeedResponseSchema`        | —           |
-| GET    | `/papers/:id`                         | signed in             | —                                | `paperDetailResponseSchema`      | —           |
-| GET    | `/me/collections`                     | signed in             | —                                | `collectionListResponseSchema`   | —           |
-| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema`  | `collectionResponseSchema`       | —           |
-| GET    | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDetailResponseSchema` | —           |
-| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                                | `collectionDeleteResponseSchema` | —           |
-| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`   | `collectionDetailResponseSchema` | —           |
-| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                                | — (204)                          | —           |
-| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`         | `paperSaveResponseSchema`        | —           |
+| Method | Path                                  | Who                   | Request                              | Response                         | Extra limit |
+| :----- | :------------------------------------ | :-------------------- | :----------------------------------- | :------------------------------- | :---------- |
+| GET    | `/search/suggest`                     | signed in             | `searchSuggestRequestSchema` (query) | `searchSuggestResponseSchema`    | —           |
+| GET    | `/topics`                             | signed in             | —                                    | `topicListResponseSchema`        | —           |
+| GET    | `/papers`                             | signed in             | `paperFeedRequestSchema` (query)     | `paperFeedResponseSchema`        | —           |
+| GET    | `/papers/:id`                         | signed in             | —                                    | `paperDetailResponseSchema`      | —           |
+| GET    | `/me/collections`                     | signed in             | —                                    | `collectionListResponseSchema`   | —           |
+| POST   | `/me/collections`                     | signed in             | `collectionCreateRequestSchema`      | `collectionResponseSchema`       | —           |
+| GET    | `/me/collections/:id`                 | signed in (owner)     | —                                    | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id`                 | signed in (owner)     | —                                    | `collectionDeleteResponseSchema` | —           |
+| PUT    | `/me/collections/:id/order`           | signed in (owner)     | `collectionOrderRequestSchema`       | `collectionDetailResponseSchema` | —           |
+| DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                                    | — (204)                          | —           |
+| PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`             | `paperSaveResponseSchema`        | —           |
 
 ## AI integration
 
@@ -565,6 +567,8 @@ Members read papers with AI help inside their workspace, so a club's text stays 
 | :--------------------------------------- | :------------------------------------------------------ | :--------------------------------------- | :---------------------------------------------------------------------- | :------------------------------------- | :------------------------------------------------------ |
 | [Paper indexing](#paper-indexing)        | Embeds a paper's chunks                                 | `papers/indexing/paper-index.service.ts` | `gemini-embedding-001`, 1,536 numbers, `RETRIEVAL_DOCUMENT`             | `PAPER_INDEX`, `paper-index-v1`        | `paper_chunk` (text and vector)                         |
 | [Public paper](#public-paper-catalog)    | Topics and a one-sentence takeaway for a new paper      | `papers/describe/`                       | `gemini-3.5-flash-lite`, up to 2,048 output tokens, temperature 0.2     | `PAPER_DESCRIBE`, `paper-describe-v1`  | `paper.takeaway`, `paper_subtopic`                      |
+| [Public search](#public-search): papers  | Embeds a public paper's title and abstract              | `search/paper-embedding.service.ts`      | `gemini-embedding-001`, 1,536 numbers, `RETRIEVAL_DOCUMENT`             | `PAPER_EMBED`                          | `paper.embedding`                                       |
+| [Public search](#public-search): query   | Embeds a finished search, if not cached                 | `search/query-embedding.service.ts`      | `gemini-embedding-001`, 1,536 numbers, `RETRIEVAL_QUERY`                | `SEMANTIC_SEARCH`                      | `search_query_embedding`, with a hash of the text       |
 | [Library search](#library-search)        | Finds passages by meaning                               | `papers/library-search.service.ts`       | `gemini-embedding-001`, 1,536 numbers, `RETRIEVAL_QUERY`                | `SEMANTIC_SEARCH`, `library-search-v1` | nothing: neither the query nor its vector               |
 | [Reading modes](#ai-reading-modes)       | Summary, Plain English, Technical, Gaps of one paper    | `papers/reading/reading.service.ts`      | `gemini-3.5-flash-lite`, up to 8,192 output tokens, default temperature | `PAPER_SUMMARY`, `v3`                  | `paper_summary`, cached per paper, mode, version, model |
 | [Ask this paper](#ask-this-paper): query | Embeds the question (with the previous one) to retrieve | `papers/ask/ask.service.ts`              | `gemini-embedding-001`, `RETRIEVAL_QUERY`                               | `PAPER_QUESTION`, `v2`                 | nothing from this call                                  |
@@ -599,6 +603,8 @@ Read from the prompt builders: `papers/indexing/paper-text.ts`, `papers/library-
 | Call                    | Exactly what goes into the request                                                                                                                                                                                 |
 | :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Indexing                | The text of each chunk. For a paper indexed from its abstract only, the title and the abstract                                                                                                                     |
+| Public search: a paper  | The paper's public title and abstract                                                                                                                                                                              |
+| Public search: a search | The search as typed, on Enter and without quotes or `-word`; not while typing, and not when it is in the cache                                                                                                     |
 | Library search          | The search query as typed                                                                                                                                                                                          |
 | Reading modes           | The fixed instructions; the paper's title (for a draft, the title read from its PDF, or "Untitled"); its section headings and paragraphs with their ids, without the references section, cut at 400,000 characters |
 | Ask: query embedding    | The question, preceded by the previous question of the same chat                                                                                                                                                   |
@@ -627,7 +633,7 @@ The references section is recognised by a heading "References" or "Bibliography"
 | Extracted text, chunks and vectors, reading-mode answers  | members of the workspace                                         |
 | Ask chats: questions, answers, citations, rolling summary | the member who wrote them, while still a member of the workspace |
 
-They are deleted with the paper, and a member can delete their own chat. The API has no job that deletes AI data by age.
+They are deleted with the paper, and a member can delete their own chat. The only AI data deleted by age is the public search cache: `search_query_embedding` keeps a hash of the text and its vector, with no user, for 30 days after its last use. Someone who can read the table could guess a short search from its hash, so no endpoint returns it.
 
 How Google treats what it receives is set by the account, not by this code, and was not verified here: the project's intent is the paid tier, which does not train on the data (see [AI provider](#ai-provider)).
 
@@ -647,7 +653,7 @@ A researcher logs an achievement (`POST /achievements`), lists it (`GET /achieve
 
 ## Researcher directory
 
-The community directory (task-10, PROJECT_CONTEXT.md 4.1) is `GET /researchers?q=&city=&location=LEBANON|ABROAD&organizationId=&verifiedOnly=true&cursor=`, for any signed-in user. It lists people who finished onboarding, 20 a page sorted by name, as `ResearcherSummaryResponse` cards with `total` and `nextCursor` (keyset paging on name and id, shown as "Show more"). Filters combine with AND: every word of `q` must appear in the name or the primary institution's short name; `city` matches in any case; `organizationId` matches any affiliation, primary or not; `verifiedOnly` keeps people with at least one verified achievement. The filters are one pure function, `directoryWhere` in `apps/api/src/researchers/directory-query.ts`. The search page's People tab uses the same endpoint with `q`. `GET /researchers/:id` is the profile (see Connections). `subtopic=<slug>` keeps people with that research interest (see Topics).
+The community directory (task-10, PROJECT_CONTEXT.md 4.1) is `GET /researchers?q=&city=&location=LEBANON|ABROAD&organizationId=&verifiedOnly=true&cursor=`, for any signed-in user. It lists people who finished onboarding, 20 a page sorted by name, as `ResearcherSummaryResponse` cards with `total` and `nextCursor` (keyset paging on name and id, shown as "Show more"). Filters combine with AND: every word of `q` must appear in the name, the headline or the primary institution's name, a typo is forgiven and the best match comes first ([Public search](#public-search)); `city` matches in any case; `organizationId` matches any affiliation, primary or not; `verifiedOnly` keeps people with at least one verified achievement. The filters are one pure function, `directoryWhere` in `apps/api/src/researchers/directory-query.ts`. The search page's People tab uses the same endpoint with `q`. `GET /researchers/:id` is the profile (see Connections). `subtopic=<slug>` keeps people with that research interest (see Topics).
 
 ## Topics
 
@@ -747,12 +753,69 @@ A session is a club's meeting (task-32): a title, a time, a place, an online lin
 
 The papers every signed-in user can browse (task-50, `apps/api/src/catalog/`): each `paper` row whose lookup found it. A club's private draft has no `paper` row, so it cannot appear, and nothing on a card says which clubs hold a paper, except the caller's own.
 
-- `GET /papers`: `PaperFeedRequest` (`q`, `topic`, `sort`, `cursor`), returns `PaperFeedResponse`, 20 a page. `q` matches words in the title and abstract as a library search does (stems, "quotes", `OR`, `-word`), a title match ranking higher. Order: best match when searching, else newest year first; `sort=cited` puts the most cited first. Unknown topic: 400.
+- `GET /papers`: `PaperFeedRequest` (`q`, `meaning`, `topic`, `sort`, `cursor`), returns `PaperFeedResponse`, 20 a page. `q` looks in the title, the authors and the abstract, and `meaning=true` also finds papers by what they are about ([Public search](#public-search)). "Quotes", `-word` and `OR` work as in a library search. Order: best match when searching, else newest year first; `sort=cited` puts the most cited first. Unknown topic: 400.
 - `GET /papers/:id`: `PaperDetailResponse`, with the abstract, the DOI and up to 3 similar papers (those sharing the most subtopics). Unknown id: 404.
 
 **Topics and takeaway.** When a lookup finds a paper, the `paper-describe` queue makes one AI call with its public title and abstract and saves 0 to 3 subtopics of the fixed list and one plain-English sentence (`apps/api/src/papers/describe/`). The call belongs to no club and no person, so it counts against no club's quota. Subtopics outside the list are dropped, a paper with no abstract, or one the model cannot put in plain words, gets no sentence, and a paper that already has a sentence or a tag is not asked about again. A sentence that is blank, too long or holds a link is asked for again; on the last try the subtopics are saved without it. The 3 tries are spread over 1.5 to 3 minutes, to outlast the provider's limit per minute; if all fail, the paper stays without them until the next club adds it. Without `GEMINI_API_KEY` nothing is written: the fake provider's text would stay in the catalog.
 
-The words are kept in `paper.search_text`, a column Postgres generates, with a GIN index (the table has no row-level security, so the index is usable). `citation_count` comes from Crossref when a paper's details are looked up; arXiv has none.
+The words are also kept in `paper.search_text`, a column Postgres generates, with a GIN index (the table has no row-level security, so the index is usable): it answers when Meilisearch does not. `citation_count` comes from Crossref when a paper's details are looked up; arXiv has none.
+
+## Public search
+
+One search over public papers, people, clubs and institutions (task-111, `apps/api/src/search/`). PostgreSQL holds the data; Meilisearch holds a copy of its public part, made for searching. A club's library, notes and AI answers never go there: they stay in PostgreSQL under row-level security ([Library search](#library-search)). The choice of engine is explained in [`docs/search-plan.md`](docs/search-plan.md).
+
+```text
+write  -> PostgreSQL: the row, and a search_outbox row by trigger, in one transaction
+             -> `search` queue, every 2 s, one job at a time -> Meilisearch
+search -> API -> Meilisearch (ids) -> PostgreSQL (the cards, checked again) -> browser
+              \-> PostgreSQL alone, when Meilisearch is off, slow or down
+```
+
+| Kind         | Looks in                                  | Filters                                    |
+| :----------- | :---------------------------------------- | :----------------------------------------- |
+| Papers       | title, authors, abstract, and the meaning | topic                                      |
+| People       | name, institution, headline               | city, abroad, institution, field, verified |
+| Clubs        | name, topics, description                 | in PostgreSQL, on the clubs found          |
+| Institutions | name, short name                          | none; only `ACTIVE` ones are in the index  |
+
+- **Words.** Every word must match. One wrong letter is forgiven from 4 letters, two from 8, and common spellings of one name (Layla, Leila) are synonyms (`index-settings.ts`). A search with `OR`, or of common words only, goes to PostgreSQL. At most 1,000 results.
+- **Meaning, papers only.** The `search-embed` queue gives each found paper a vector, 100 per call, every minute; a trigger empties it when the title or abstract changes. With `meaning=true` the first 200 papers by keyword and the 50 closest in meaning become one list by reciprocal rank fusion (`fuse.ts`), so a paper both found comes first. Papers scoring under 0.79 are left out: a search for something we do not have finds nothing. The web app sends it on Enter only.
+- **Query cache.** The vector of a search is kept in `search_query_embedding` (PostgreSQL), keyed by a hash of the normalized text and the model, and deleted 30 days after its last use. A cached search makes no AI call. A new one counts against 20 a minute per user and gets 1.5 s; past either, the search is by keyword.
+- **As you type.** `GET /search/suggest` gives up to 4 papers and 3 of each other kind, by keyword, from the same services as the full lists.
+- **Meilisearch down.** Meilisearch stops ranking after 150 ms and answers with what it has. A search waits 300 ms; after 3 failures the API uses PostgreSQL for 30 s, then tries again. Then there is no typo tolerance and no search by meaning. `/ready` does not depend on it. Without `MEILI_URL` the API uses PostgreSQL only.
+- **Nothing is lost.** An outbox row is deleted only after Meilisearch confirms it, and the job sends the row as it is at that moment, so a repeat or a late run does no harm. After 10 minutes of failures it logs an error, "search index is behind": put the alert there.
+- **Rebuild and repair.** A missing index is built at startup. Every night at 03:30 Asia/Beirut a job compares both sides and repairs differences. `npm run search:rebuild` fills a new index and swaps it in while the old one answers. After a change to `index-settings.ts` or to the documents, raise `INDEX_VERSION`.
+- **Production.** The API needs a key with `search`, `documents.*`, `indexes.*`, `settings.*` and `tasks.get` on `cedarscholar_*`, not the master key, and the port must not be public. The free edition runs on one server; past what one holds, the choice is its paid edition or OpenSearch.
+
+### Measured: quality
+
+160 searches for 40 real papers among 831 (`npm run search:quality`, 2026-12-27): how often the right paper is in the first 10, and in brackets first. The descriptions were written by the same AI assistant that built the search, from each abstract, before seeing results.
+
+| Search                          | Words of the title |     With a typo | Author with a typo | The idea in other words |
+| :------------------------------ | -----------------: | --------------: | -----------------: | ----------------------: |
+| PostgreSQL full-text (before)   |          98% (95%) |         0% (0%) |            0% (0%) |                 3% (0%) |
+| PostgreSQL `pg_trgm`            |        100% (100%) |     100% (100%) |          95% (83%) |                 3% (0%) |
+| Meilisearch, keyword            |          98% (98%) |       98% (98%) |          88% (88%) |                 0% (0%) |
+| Meilisearch, meaning            |          98% (98%) |       98% (98%) |            5% (3%) |               98% (70%) |
+| Meilisearch, its own mix        |          98% (98%) |       98% (95%) |            8% (5%) |               98% (70%) |
+| **Both merged (what we built)** |    **100% (100%)** | **100% (100%)** |      **88% (85%)** |           **98% (70%)** |
+
+`pg_trgm` finds more misspelled authors: it has no limit on wrong letters, where Meilisearch forgives none in a name of three letters. The limit of 0.79 for weak matches was set on these same searches: the right papers scored 0.801 or more, eight off-topic searches at most 0.782. That gap is narrow, so measure again with more papers or another model.
+
+### Measured: speed
+
+102,699 papers, 20,831 of them with a vector (`npm run search:speed`, 2026-12-27): the time of one page of results as the API makes it, cards included and HTTP not, median / 95th percentile in ms. "20 users" is 20 searches running at every moment. All but 2,699 papers are made up from pieces of the real ones, so this says nothing about quality.
+
+| Search                        | Three words, 1 user | Three words, 20 users | A common word, 1 user | A common word, 20 users |
+| :---------------------------- | ------------------: | --------------------: | --------------------: | ----------------------: |
+| PostgreSQL full-text (before) |             24 / 46 |             131 / 171 |             452 / 752 |           2,379 / 2,877 |
+| Meilisearch, keyword          |             27 / 36 |             159 / 204 |               21 / 26 |               127 / 134 |
+| Meilisearch, both             |             47 / 83 |             252 / 405 |               45 / 70 |               196 / 207 |
+
+- **Where it helps.** PostgreSQL ranks every paper that has a common word, so that search slows down as the catalog grows. For rarer words both take the same time, most of it loading the cards: Meilisearch itself needs about 3 ms.
+- **Not measured:** more than 103,000 papers, a server of its own (everything ran on one busy laptop), and the time of the AI call that the query cache saves.
+- **Memory.** The index was 0.9 GB with Meilisearch limited to 1 GB, and a full rebuild took 5 minutes. A first version with a bigger index did not fit, and its last batches took up to two minutes each: give Meilisearch more memory than its index.
+- **What the measurement changed.** `proximityPrecision: byAttribute` cut a three-word search inside Meilisearch from 20 to 3 ms and the rebuild from 17 to 5 minutes, with the same quality. Reading 200 instead of 1,000 matches by keyword made the combined search fit its 300 ms.
 
 ## Reading lists
 
@@ -1003,3 +1066,9 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-26 — On shutdown, workers drain in `onModuleDestroy` and connections close in `onApplicationShutdown` — `@nestjs/bullmq` waits for its workers only in the last step, after Prisma had closed, which cut off saves and paid for model calls twice (task-96)
 - 2026-12-26 — `organizationId: null` on `PATCH /me` removes the primary affiliation; past ones stay as secondary — old achievements were done there (task-94)
 - 2026-12-26 — Ask passages label every paragraph (or the first and last, when a passage cannot be split), rebuilt from the reader's text when the prompt is made, not stored on the chunk — it needs no migration and no new embeddings, so papers already indexed are fixed too (task-97)
+- 2026-12-27 — Public search uses Meilisearch, for papers, people, clubs and institutions; PostgreSQL stays the source of truth and the fallback, and club content never leaves it — typo tolerance, results as you type and search by meaning in one engine, designed for a few million papers; today's data alone would not need it (task-111)
+- 2026-12-27 — Triggers fill `search_outbox`, not calls in the services — about ten services and some raw SQL write this data, and a forgotten call would leave the index wrong without an error (task-111)
+- 2026-12-27 — Meilisearch returns ids only, and PostgreSQL loads the cards and checks that they are public — an index that is behind can miss a result but not show a deleted one (task-111)
+- 2026-12-27 — The vectors of searches are cached in PostgreSQL, not Redis — they survive a restart, take no memory from the queues, and one read by key costs far less than the AI call; results are not cached, since cards hold the viewer's own lists (task-111)
+- 2026-12-27 — Keyword and meaning are two searches merged by rank, not Meilisearch's own hybrid — its mix found 8% of misspelled authors in the first 10, ours 88% (task-111)
+- 2026-12-27 — A small HTTP client of our own for Meilisearch — the official one is ESM only, and the API builds to CommonJS (task-111)

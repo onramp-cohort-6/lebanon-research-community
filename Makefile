@@ -21,7 +21,7 @@ build: ## Build every app and package
 	npm run build
 
 ##@ Docker
-services: ## Start Postgres, Redis, Mailpit and storage
+services: ## Start Postgres, Redis, Meilisearch, Mailpit and storage
 	npm run services:init
 services-stop: ## Stop them, keeping your data
 	npm run services:stop
