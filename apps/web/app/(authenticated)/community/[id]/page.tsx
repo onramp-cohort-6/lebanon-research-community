@@ -232,6 +232,12 @@ export default function ResearcherPage({
                 {r.isAbroad && ', abroad'}
               </span>
               <span>{plural(r.connectionCount, 'connection')}</span>
+              <Link
+                href={`/feed?author=${r.id}`}
+                className="font-medium text-cedar-700 hover:underline"
+              >
+                Posts
+              </Link>
               {r.orcid && (
                 <span className="font-mono text-xs">ORCID {r.orcid}</span>
               )}
