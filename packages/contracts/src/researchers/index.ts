@@ -4,6 +4,7 @@ export * from './researcher-summary.response';
 export * from './researcher-list.request';
 export * from './researcher-list.response';
 export * from './researcher-profile.response';
+export * from './institution-list.request';
 export * from './institution-list.response';
 export * from './institution-leaderboard.request';
 export * from './institution-leaderboard.response';

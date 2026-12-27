@@ -5,7 +5,8 @@ import { subtopicSlugSchema } from '../catalog/subtopic-slug.schema';
 // People tab). Every filter is optional and they combine with AND. Paged by
 // `cursor`: none for the first page, then the `nextCursor` of the page before.
 export const researcherListRequestSchema = z.object({
-  // Every word must appear in the name or the primary institution's short name
+  // Every word must appear in the name, the headline or the primary
+  // institution's name; a typo is forgiven
   q: z.string().trim().max(100).optional(),
   // The city as the researcher wrote it, any case
   city: z.string().trim().max(80).optional(),
