@@ -2,8 +2,7 @@ import Link from 'next/link';
 import type { PostAuthor, PostResponse } from '@repo/contracts';
 import { postCategoryLabel, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { DeletePostButton } from '@/components/delete-post-button';
-import { ShareButton } from '@/components/paper-actions';
+import { PostActions } from '@/components/post-actions';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 
 /** Avatar, then name and headline on one line, and what the post is under it. */
@@ -78,12 +77,10 @@ export function PostCard({
   full?: boolean;
   onDeleted?: () => void;
 }) {
-  // A club's post never leaves the club, so it has no share button
-  const shareable = post.visibility === 'PUBLIC';
   return (
     <article
       className={cn(
-        'relative space-y-2.5 rounded-2xl border border-border bg-card px-4 py-3.5',
+        'relative space-y-2.5 rounded-2xl border border-border bg-card px-4 pt-3.5 pb-1.5',
         !full && 'transition-colors hover:border-gray-300',
       )}
     >
@@ -103,19 +100,9 @@ export function PostCard({
       >
         {post.body}
       </p>
-      {(shareable || post.viewerCanDelete) && (
-        <footer className="relative z-10 -mb-2 flex items-center justify-end gap-1 border-t border-border pt-1">
-          {post.viewerCanDelete && (
-            <DeletePostButton postId={post.id} onDeleted={onDeleted} />
-          )}
-          {shareable && (
-            <ShareButton
-              path={`/posts/${post.id}`}
-              title={post.body.slice(0, 80)}
-            />
-          )}
-        </footer>
-      )}
+      <footer className="border-t border-border pt-1">
+        <PostActions post={post} onDeleted={onDeleted} />
+      </footer>
     </article>
   );
 }

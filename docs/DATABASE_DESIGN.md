@@ -377,8 +377,8 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `SessionPrep`            | Stretch | task-46         |
 | `Post`                   | Stretch | built (task-41) |
 | `PostAttachment`         | Stretch | task-109        |
-| `PostComment`            | Stretch | task-59         |
-| `PostReaction`           | Stretch | task-59         |
+| `PostComment`            | Stretch | built (task-59) |
+| `PostReaction`           | Stretch | built (task-59) |
 | `SavedPost`              | Stretch | task-108        |
 | `PostTopic`              | Stretch | task-46         |
 | `PublicPaperSummary`     | Stretch | task-107        |
@@ -1388,7 +1388,7 @@ Postgres does not index foreign keys by itself. Every foreign key is covered by 
 | `post`                | `(workspace_id, created_at DESC, id DESC) WHERE visibility = 'WORKSPACE'`                                               | The club half of the feed                               |
 | `post`                | `(author_user_id, created_at DESC)`, `(author_organization_id, created_at DESC)`                                        | Profile and organization pages; the author foreign keys |
 | `post`                | `(attached_paper_id)`, `(attached_session_id)`, `(attached_achievement_id)`, `(author_unit_id, author_organization_id)` | "Posts about this paper"; foreign keys                  |
-| `post_comment`        | `(post_id, created_at)`, `(parent_id)`, `(user_id)`                                                                     | A post's thread; foreign keys                           |
+| `post_comment`        | `(post_id, created_at DESC, id DESC)`, `(post_id, parent_id)`, `(user_id)`                                              | A post's thread; foreign keys                           |
 | `post_reaction`       | Primary key `(post_id, user_id)`; `(user_id)`                                                                           | Counts per post; the user foreign key                   |
 | `saved_post`          | Primary key `(user_id, post_id)`; `(user_id, saved_at DESC)`; `(post_id)`                                               | "My saved posts", newest first                          |
 | `notification`        | `(user_id, created_at DESC)`; `(user_id) WHERE NOT read`                                                                | The notification list; the unread badge                 |
@@ -1451,7 +1451,7 @@ LIMIT 20;
 
 The page's posts, authors, attachments and counts are then loaded in batches with `WHERE id = ANY ($ids)`, never one query per post.
 
-> **Built (2026-12-27, task-41):** `post` with a person or an organization as author. Columns arrive with the feature that writes them, each with its checks and indexes: `author_unit_id` with unit posting (task-45), `attachment_type` and the `attached_*_id` columns with attachments (task-109), `ai_assisted` with AI writing help. `post_body_check` (1 to 3,000 characters) was added.
+> **Built (2026-12-27, task-41):** `post` with a person or an organization as author. Columns arrive with the feature that writes them, each with its checks and indexes: `author_unit_id` with unit posting (task-45), `attachment_type` and the `attached_*_id` columns with attachments (task-109), `ai_assisted` with AI writing help. `post_body_check` (1 to 3,000 characters) was added. `post_comment` (task-59) also has `deleted_at`, and its replies point at `(post_id, id)`, so a reply is always on the same post.
 
 ### Counts on posts
 

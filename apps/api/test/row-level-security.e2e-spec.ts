@@ -840,6 +840,84 @@ describe('Row-level security (database)', () => {
     });
   });
 
+  describe('post_comment and post_reaction (task-59)', () => {
+    let clubPost: string;
+    const seen = (userId: string) =>
+      scoped(null, userId, async (tx) => ({
+        comments: await tx.postComment.count({ where: { postId: clubPost } }),
+        reactions: await tx.postReaction.count({ where: { postId: clubPost } }),
+      }));
+
+    beforeAll(async () => {
+      const mine = { userId: admin };
+      clubPost = (
+        await ownerPrisma().post.create({
+          data: {
+            authorUserId: admin,
+            category: 'DISCUSSION',
+            visibility: 'WORKSPACE',
+            workspaceId: clubA,
+            body: label('engagement'),
+            comments: { create: { ...mine, body: 'x' } },
+            reactions: { create: { ...mine, type: 'LIKE' } },
+          },
+        })
+      ).id;
+    });
+
+    it('are read by whoever reads the post', async () => {
+      expect(await seen(admin)).toEqual({
+        comments: 1,
+        reactions: 1,
+      });
+      expect(await seen(member)).toEqual({
+        comments: 1,
+        reactions: 1,
+      });
+      expect(await seen(outsider)).toEqual({
+        comments: 0,
+        reactions: 0,
+      });
+    });
+
+    it("are written on a post you can read, in no one else's name", async () => {
+      const attempts: [string, string][] = [
+        [outsider, outsider], // cannot read the post
+        [member, admin], // someone else's name
+      ];
+      for (const [actor, userId] of attempts) {
+        const row = { postId: clubPost, userId };
+        await expect(
+          scoped(null, actor, (tx) =>
+            tx.postComment.createMany({ data: { ...row, body: 'y' } }),
+          ),
+        ).rejects.toThrow(REFUSED);
+        await expect(
+          scoped(null, actor, (tx) =>
+            tx.postReaction.createMany({ data: { ...row, type: 'LIKE' } }),
+          ),
+        ).rejects.toThrow(REFUSED);
+      }
+    });
+
+    it('are changed and removed by their owner only', async () => {
+      const where = { postId: clubPost };
+      const none = await scoped(null, member, async (tx) => [
+        await tx.postComment.updateMany({ where, data: { body: 'z' } }),
+        await tx.postReaction.updateMany({
+          where,
+          data: { type: 'CONGRATULATE' },
+        }),
+        await tx.postReaction.deleteMany({ where }),
+      ]);
+      expect(none).toEqual(Array(3).fill({ count: 0 }));
+      const own = await scoped(null, admin, (tx) =>
+        tx.postReaction.deleteMany({ where }),
+      );
+      expect(own).toEqual({ count: 1 });
+    });
+  });
+
   it('has forced RLS and a policy on every table with a workspace_id column', async () => {
     const tables = await prisma.$queryRaw<
       {

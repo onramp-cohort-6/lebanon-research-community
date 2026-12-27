@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dateSchema } from '../common';
 import { postCategorySchema } from './post-category.schema';
+import { postReactionTypeSchema } from './post-reaction-type.schema';
 import { postVisibilitySchema } from './post-visibility.schema';
 
 // A person, or an institution when one of its admins posts as it
@@ -32,6 +33,12 @@ export const postResponseSchema = z.object({
     .nullable(),
   body: z.string(),
   createdAt: dateSchema,
+  reactions: z.object({
+    like: z.number().int(),
+    congratulate: z.number().int(),
+  }),
+  viewerReaction: postReactionTypeSchema.nullable(),
+  commentCount: z.number().int(), // replies included
   viewerCanDelete: z.boolean(),
 });
 export type PostResponse = z.infer<typeof postResponseSchema>;

@@ -47,13 +47,14 @@ export function DeletePostButton({
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
       <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="rounded-full text-muted-foreground"
+        <button
+          type="button"
+          aria-label="Delete post"
+          className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <Trash2 className="h-4 w-4" /> Delete
-        </Button>
+          <Trash2 className="h-4 w-4" />
+          <span className="hidden sm:inline">Delete</span>
+        </button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>

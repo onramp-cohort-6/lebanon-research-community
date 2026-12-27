@@ -9,12 +9,12 @@
  *
  * Every demo person's email ends with DEMO_DOMAIN, the only thing `remove`
  * matches, so real accounts are never touched. Deleting a user cascades to
- * their profile, interests, affiliations, posts and connections (including the ones
- * with the real account). Re-running `add` changes nothing that already exists.
+ * their profile, interests, affiliations, posts, comments, reactions and connections
+ * (including the ones with the real account). Re-running `add` changes nothing that already exists.
  *
  * Keep this file in step with the schema (AGENTS.md): when the user,
- * researcher_profile, researcher_interest, affiliation, post or connection
- * tables change, update it and run both commands once.
+ * researcher_profile, researcher_interest, affiliation, post, post_comment,
+ * post_reaction or connection tables change, update it and run both commands once.
  */
 import 'dotenv/config';
 import { prisma } from '../../src/client';
@@ -32,7 +32,12 @@ type DemoPerson = {
   institution?: string; // Organization.shortName, top-level or not
   title?: string;
   interests: string[]; // subtopic slugs
-  post?: { category: string; body: string }; // a public post in the feed
+  // A public post in the feed; `reply` is a comment and a like by someone above
+  post?: {
+    category: string;
+    body: string;
+    reply?: { from: string; body: string };
+  };
 };
 
 const DEMO: DemoPerson[] = [
@@ -105,6 +110,10 @@ const DEMO: DemoPerson[] = [
     post: {
       category: 'DISCUSSION',
       body: 'Which small, open datasets do you use to teach generative models on a laptop?',
+      reply: {
+        from: 'hala.mansour',
+        body: 'Handwritten digits first. Students see what goes wrong within minutes.',
+      },
     },
   },
   {
@@ -196,8 +205,22 @@ async function add(forEmail: string) {
         data: subtopics.map((s) => ({ userId: user.id, subtopicId: s.id })),
       });
       if (p.post) {
+        const { category, body, reply } = p.post;
         await prisma.post.create({
-          data: { ...p.post, authorUserId: user.id, visibility: 'PUBLIC' },
+          data: {
+            category,
+            body,
+            authorUserId: user.id,
+            visibility: 'PUBLIC',
+            ...(reply && {
+              comments: {
+                create: { userId: ids.get(reply.from)!, body: reply.body },
+              },
+              reactions: {
+                create: { userId: ids.get(reply.from)!, type: 'LIKE' },
+              },
+            }),
+          },
         });
       }
     }
