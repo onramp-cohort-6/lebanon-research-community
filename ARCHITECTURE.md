@@ -782,7 +782,7 @@ search -> API -> Meilisearch (ids) -> PostgreSQL (the cards, checked again) -> b
 - **Meaning, papers only.** The `search-embed` queue gives each found paper a vector, 100 per call, every minute; a trigger empties it when the title or abstract changes. With `meaning=true` the first 200 papers by keyword and the 50 closest in meaning become one list by reciprocal rank fusion (`fuse.ts`), so a paper both found comes first. Papers scoring under 0.79 are left out: a search for something we do not have finds nothing. The web app sends it on Enter only.
 - **Query cache.** The vector of a search is kept in `search_query_embedding` (PostgreSQL), keyed by a hash of the normalized text and the model, and deleted 30 days after its last use. A cached search makes no AI call. A new one counts against 20 a minute per user and gets 1.5 s; past either, the search is by keyword.
 - **As you type.** `GET /search/suggest` gives up to 4 papers and 3 of each other kind, by keyword, from the same services as the full lists.
-- **Meilisearch down.** Meilisearch stops ranking after 150 ms and answers with what it has. A search waits 300 ms; after 3 failures the API uses PostgreSQL for 30 s, then tries again. Then there is no typo tolerance and no search by meaning. `/ready` does not depend on it. Without `MEILI_URL` the API uses PostgreSQL only.
+- **Meilisearch down.** Meilisearch stops ranking after 150 ms and answers with what it has. A search waits 300 ms; after 3 failures the API uses PostgreSQL for 30 s, then tries again. Then there is no typo tolerance and no search by meaning, and the next page of a list that Meilisearch began answers 503, since PostgreSQL has another order. `/ready` does not depend on it. Without `MEILI_URL` the API uses PostgreSQL only.
 - **Nothing is lost.** An outbox row is deleted only after Meilisearch confirms it, and the job sends the row as it is at that moment, so a repeat or a late run does no harm. After 10 minutes of failures it logs an error, "search index is behind": put the alert there.
 - **Rebuild and repair.** A missing index is built at startup. Every night at 03:30 Asia/Beirut a job compares both sides and repairs differences. `npm run search:rebuild` fills a new index and swaps it in while the old one answers. After a change to `index-settings.ts` or to the documents, raise `INDEX_VERSION`.
 - **Production.** The API needs a key with `search`, `documents.*`, `indexes.*`, `settings.*` and `tasks.get` on `cedarscholar_*`, not the master key, and the port must not be public. The free edition runs on one server; past what one holds, the choice is its paid edition or OpenSearch.
@@ -797,10 +797,10 @@ search -> API -> Meilisearch (ids) -> PostgreSQL (the cards, checked again) -> b
 | PostgreSQL `pg_trgm`            |        100% (100%) |     100% (100%) |          95% (83%) |                 3% (0%) |
 | Meilisearch, keyword            |          98% (98%) |       98% (98%) |          88% (88%) |                 0% (0%) |
 | Meilisearch, meaning            |          98% (98%) |       98% (98%) |            5% (3%) |               98% (70%) |
-| Meilisearch, its own mix        |          98% (98%) |       98% (95%) |            8% (5%) |               98% (70%) |
+| Meilisearch, its own mix        |          98% (98%) |       98% (98%) |            8% (5%) |               98% (70%) |
 | **Both merged (what we built)** |    **100% (100%)** | **100% (100%)** |      **88% (85%)** |           **98% (70%)** |
 
-`pg_trgm` finds more misspelled authors: it has no limit on wrong letters, where Meilisearch forgives none in a name of three letters. The limit of 0.79 for weak matches was set on these same searches: the right papers scored 0.801 or more, eight off-topic searches at most 0.782. That gap is narrow, so measure again with more papers or another model.
+`pg_trgm` finds more misspelled authors: it has no limit on wrong letters, where Meilisearch forgives none in a name of three letters. The limit of 0.79 for weak matches was set on these same searches: 39 of the 40 right papers scored 0.801 or more and one was not in the first 50, eight off-topic searches at most 0.782. That gap is narrow, so measure again with more papers or another model.
 
 ### Measured: speed
 

@@ -13,19 +13,40 @@
  * of the searches go through the cache table, so a second run calls no AI.
  */
 import 'dotenv/config';
+import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PrismaClient, PrismaPg } from '@repo/db';
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import { Prisma, PrismaClient, PrismaPg } from '@repo/db';
 import { EMBEDDING_MODEL } from '../src/ai/ai.constants';
-import { GeminiAiProvider } from '../src/ai/gemini.provider';
+import { AiModule } from '../src/ai/ai.module';
+import { AiService } from '../src/ai/ai.service';
+import { validateEnv } from '../src/config/env';
+import { DatabaseModule } from '../src/database/database.module';
 import type { PrismaService } from '../src/database/prisma.service';
 import { MeiliClient } from '../src/search/meili.client';
 import { normalize, queryHash } from '../src/search/query-embedding.service';
 import { SearchDocumentsService } from '../src/search/search-documents.service';
 import { SearchEngine, type SearchDocument } from '../src/search/search-engine';
+import { PAPER_SEARCH_PROMPT_VERSION } from '../src/search/search.constants';
 import { STOP_WORDS } from '../src/search/index-settings';
 
 const TOP = 10;
+
+/** The papers every method searches, so a difference is the method's own. */
+const ELIGIBLE = Prisma.sql`p.lookup_status = 'FOUND'
+  AND p.embedding IS NOT NULL AND p.embedding_model = ${EMBEDDING_MODEL}`;
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    DatabaseModule,
+    AiModule,
+  ],
+})
+class QualityModule {}
 
 interface Target {
   id: string;
@@ -73,7 +94,7 @@ async function searches(): Promise<Search[]> {
     SELECT p.id::text AS id, coalesce(p.arxiv_id, p.doi) AS key, p.title,
            (SELECT a.name FROM paper_author a WHERE a.paper_id = p.id AND a.position = 0) AS author
       FROM paper p
-     WHERE coalesce(p.arxiv_id, p.doi) = ANY(${keys}) AND p.embedding IS NOT NULL`;
+     WHERE coalesce(p.arxiv_id, p.doi) = ANY(${keys}) AND ${ELIGIBLE}`;
   if (targets.length < keys.length) {
     console.log(
       `only ${targets.length} of ${keys.length} papers have a vector`,
@@ -113,15 +134,29 @@ async function vectorsOf(texts: string[]): Promise<Map<string, number[]>> {
     if (row) vectors.set(text, JSON.parse(row.embedding) as number[]);
     else missing.push(text);
   }
-  if (missing.length > 0) {
-    const ai = new GeminiAiProvider(process.env.GEMINI_API_KEY ?? '');
+  if (missing.length === 0) return vectors;
+  const app = await NestFactory.createApplicationContext(QualityModule, {
+    logger: ['error', 'warn'],
+  });
+  try {
+    const ai = app.get(AiService); // meters every call in ai_run
+    if (ai.embeddingModel !== EMBEDDING_MODEL) {
+      throw new Error('Set GEMINI_API_KEY: fake vectors measure nothing');
+    }
     for (let n = 0; n < missing.length; n += 90) {
       // The free tier takes 100 texts a minute
       if (n > 0) await new Promise((resolve) => setTimeout(resolve, 62_000));
       const batch = missing.slice(n, n + 90);
-      const made = await ai.embed(batch, 'query');
+      const made = await ai.embed(
+        {
+          feature: 'SEMANTIC_SEARCH',
+          promptVersion: PAPER_SEARCH_PROMPT_VERSION,
+        },
+        batch,
+        'query',
+      );
       for (const [i, text] of batch.entries()) {
-        const vector = made.vectors[i]!;
+        const vector = made[i]!;
         vectors.set(text, vector);
         await prisma.$executeRaw`
           INSERT INTO search_query_embedding (query_hash, model, embedding)
@@ -129,6 +164,8 @@ async function vectorsOf(texts: string[]): Promise<Map<string, number[]>> {
           ON CONFLICT DO NOTHING`;
       }
     }
+  } finally {
+    await app.close();
   }
   return vectors;
 }
@@ -136,8 +173,13 @@ async function vectorsOf(texts: string[]): Promise<Map<string, number[]>> {
 async function* papersWithVector(): AsyncGenerator<SearchDocument[]> {
   const documents = new SearchDocumentsService(prisma as PrismaService);
   for await (const ids of documents.ids('PAPER', 500)) {
-    const batch = await documents.byIds('PAPER', ids);
-    yield batch.filter((d) => d.embeddingModel === EMBEDDING_MODEL);
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT p.id::text AS id FROM paper p
+       WHERE p.id = ANY(${ids}::uuid[]) AND ${ELIGIBLE}`;
+    yield await documents.byIds(
+      'PAPER',
+      rows.map((row) => row.id),
+    );
   }
 }
 
@@ -157,7 +199,7 @@ async function main() {
     process.env.MEILI_URL ?? '',
     process.env.MEILI_API_KEY ?? '',
   );
-  const engine = new SearchEngine(client, 'quality');
+  const engine = new SearchEngine(client, 'quality', 10_000);
   const list = await searches();
   const vectors = await vectorsOf([...list.map((s) => s.q), ...OFF_TOPIC]);
   await prisma.$executeRaw`CREATE EXTENSION IF NOT EXISTS pg_trgm`;
@@ -182,7 +224,7 @@ async function main() {
       ids(
         await prisma.$queryRaw<{ id: string }[]>`
           SELECT p.id::text AS id FROM paper p, websearch_to_tsquery('english', ${q}) s
-           WHERE p.search_text @@ s AND p.embedding IS NOT NULL
+           WHERE p.search_text @@ s AND ${ELIGIBLE}
            ORDER BY ts_rank(p.search_text, s) DESC, p.id DESC LIMIT ${TOP}`,
       ),
     // The closest titles and author names by shared groups of three letters
@@ -190,7 +232,7 @@ async function main() {
       ids(
         await prisma.$queryRaw<{ id: string }[]>`
           SELECT p.id::text AS id FROM paper p
-           WHERE p.embedding IS NOT NULL
+           WHERE ${ELIGIBLE}
            ORDER BY greatest(word_similarity(${q}, p.title),
              (SELECT max(word_similarity(${q}, a.name)) FROM paper_author a WHERE a.paper_id = p.id)) DESC,
              p.id DESC LIMIT ${TOP}`,
@@ -211,15 +253,17 @@ async function main() {
           hybrid: { embedder: 'paper', semanticRatio: 0.5 },
         }),
       ),
-    'Both (what the app does)': async (q) =>
-      (
-        await engine.search({
-          kind: 'PAPER',
-          q,
-          limit: TOP,
-          vector: vectors.get(normalize(q)),
-        })
-      )?.ids ?? [],
+    'Both (what the app does)': async (q) => {
+      const found = await engine.search({
+        kind: 'PAPER',
+        q,
+        limit: TOP,
+        vector: vectors.get(normalize(q)),
+      });
+      // No answer is not a wrong answer
+      if (!found) throw new Error('Meilisearch did not answer: run it again');
+      return found.ids;
+    },
   };
 
   const kinds = ['title', 'typo', 'author', 'idea'] as const;
@@ -255,12 +299,16 @@ async function main() {
       ? hits.find((hit) => right.has(hit.id))?._rankingScore
       : hits[0]?._rankingScore;
   };
-  const show = (values: (number | undefined)[]) =>
-    values
-      .map((v) => v ?? 0)
-      .sort((a, b) => a - b)
-      .map((v) => v.toFixed(3))
-      .join(' ');
+  const show = (values: (number | undefined)[]) => {
+    const scores = values.filter((v) => v !== undefined);
+    const missing = values.length - scores.length;
+    return (
+      scores
+        .sort((a, b) => a - b)
+        .map((v) => v.toFixed(3))
+        .join(' ') + (missing ? ` (${missing} not in the first 50)` : '')
+    );
+  };
   const right: (number | undefined)[] = [];
   for (const s of list.filter(({ kind }) => kind === 'idea')) {
     right.push(await score(s.q, s.right));

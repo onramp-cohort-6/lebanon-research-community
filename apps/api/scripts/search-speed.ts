@@ -19,7 +19,7 @@ import { PrismaService } from '../src/database/prisma.service';
 import { MeiliClient } from '../src/search/meili.client';
 import type { QueryEmbeddingService } from '../src/search/query-embedding.service';
 import { SearchDocumentsService } from '../src/search/search-documents.service';
-import { SearchEngine } from '../src/search/search-engine';
+import { SearchEngine, type SearchRequest } from '../src/search/search-engine';
 
 const BATCH = 2_000;
 const VENUE = 'search-speed'; // marks a made-up paper
@@ -58,38 +58,39 @@ async function fill(papers: number, vectors: number): Promise<void> {
   const titles = real.map((p) => p.title.split(' '));
   const abstracts = real.map((p) => p.abstract.split(' '));
   const names = real.flatMap((p) => p.authors.map((a) => a.name.split(' ')));
-  // The new index is built from the tables, not from the outbox
-  await owner.$executeRaw`ALTER TABLE paper DISABLE TRIGGER USER`;
-  await owner.$executeRaw`ALTER TABLE paper_author DISABLE TRIGGER USER`;
-  for (let n = have; n < papers; n += BATCH) {
-    const rows = Array.from({ length: Math.min(BATCH, papers - n) }, () => {
-      const id = randomUUID();
-      return {
-        id,
-        title: `${piece(titles, 5)} ${piece(titles, 4)}`.slice(0, 500),
-        abstract: Array.from({ length: 10 }, () => piece(abstracts, 12)).join(
-          ' ',
+  try {
+    // The new index is built from the tables, not from the outbox
+    await owner.$executeRaw`ALTER TABLE paper DISABLE TRIGGER USER`;
+    await owner.$executeRaw`ALTER TABLE paper_author DISABLE TRIGGER USER`;
+    for (let n = have; n < papers; n += BATCH) {
+      const rows = Array.from({ length: Math.min(BATCH, papers - n) }, () => {
+        const id = randomUUID();
+        return {
+          id,
+          title: `${piece(titles, 5)} ${piece(titles, 4)}`.slice(0, 500),
+          abstract: Array.from({ length: 10 }, () => piece(abstracts, 12)).join(
+            ' ',
+          ),
+          venue: VENUE,
+          year: 1990 + Math.floor(Math.random() * 37),
+          doi: `10.5555/speed-${id}`,
+          citationCount: Math.floor(Math.random() ** 4 * 2_000),
+          lookupStatus: 'FOUND',
+        };
+      });
+      await owner.paper.createMany({ data: rows });
+      await owner.paperAuthor.createMany({
+        data: rows.flatMap(({ id }) =>
+          [0, 1, 2].map((position) => ({
+            paperId: id,
+            position,
+            name: `${pick(names)[0]} ${pick(names).at(-1)}`,
+          })),
         ),
-        venue: VENUE,
-        year: 1990 + Math.floor(Math.random() * 37),
-        doi: `10.5555/speed-${id}`,
-        citationCount: Math.floor(Math.random() ** 4 * 2_000),
-        lookupStatus: 'FOUND',
-      };
-    });
-    await owner.paper.createMany({ data: rows });
-    await owner.paperAuthor.createMany({
-      data: rows.flatMap(({ id }) =>
-        [0, 1, 2].map((position) => ({
-          paperId: id,
-          position,
-          name: `${pick(names)[0]} ${pick(names).at(-1)}`,
-        })),
-      ),
-    });
-  }
-  // A real vector moved a little, so there are groups of near papers as in life
-  await owner.$executeRaw`
+      });
+    }
+    // A real vector moved a little, so there are groups of near papers as in life
+    await owner.$executeRaw`
     WITH base AS (
       SELECT row_number() OVER () - 1 AS n, embedding, embedding_model FROM paper
        WHERE embedding IS NOT NULL AND venue IS DISTINCT FROM ${VENUE}
@@ -108,8 +109,10 @@ async function fill(papers: number, vectors: number): Promise<void> {
      WHERE p.id = mine.id AND p.embedding IS NULL
        AND base.n = mine.n % (SELECT count(*) FROM base)
        AND noise.n = (mine.n / (SELECT count(*) FROM base)) % 500`;
-  await owner.$executeRaw`ALTER TABLE paper ENABLE TRIGGER USER`;
-  await owner.$executeRaw`ALTER TABLE paper_author ENABLE TRIGGER USER`;
+  } finally {
+    await owner.$executeRaw`ALTER TABLE paper ENABLE TRIGGER USER`;
+    await owner.$executeRaw`ALTER TABLE paper_author ENABLE TRIGGER USER`;
+  }
   await owner.$executeRawUnsafe('VACUUM ANALYZE paper, paper_author');
 }
 
@@ -151,6 +154,16 @@ async function main() {
   );
   // Slow answers must be measured, not replaced by PostgreSQL's
   const engine = new SearchEngine(client, 'speed', 60_000);
+  // The catalog would answer from PostgreSQL instead: that time is not
+  // Meilisearch's, so such a search counts as failed
+  const strict = {
+    available: true,
+    search: async (request: SearchRequest) => {
+      const found = await engine.search(request);
+      if (!found) throw new Error('Meilisearch did not answer');
+      return found;
+    },
+  } as unknown as SearchEngine;
   try {
     let start = Date.now();
     if (!process.argv.includes('--same-index')) {
@@ -190,7 +203,7 @@ async function main() {
     } as unknown as QueryEmbeddingService;
     const user = randomUUID();
     const postgres = new CatalogService(prisma, null, cached);
-    const meili = new CatalogService(prisma, engine, cached);
+    const meili = new CatalogService(prisma, strict, cached);
     const methods: [string, (q: string) => Promise<unknown>][] = [
       ['PostgreSQL full-text', (q) => postgres.list(user, { q })],
       ['Meilisearch, keyword', (q) => meili.list(user, { q })],
