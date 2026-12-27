@@ -166,6 +166,7 @@ describe('Topics (e2e)', () => {
     });
 
     it('refuses more than 10 and an unknown slug, keeping the old set', async () => {
+      await interests('admin', [sub('a'), sub('b')]).expect(200);
       await interests(
         'admin',
         Array.from({ length: 11 }, () => sub('a')),
@@ -179,6 +180,7 @@ describe('Topics (e2e)', () => {
     });
 
     it('filter the researcher directory', async () => {
+      await interests('admin', [sub('a')]).expect(200);
       await interests('moderator', [sub('c')]).expect(200);
       const found = async (slug: string) =>
         (

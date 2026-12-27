@@ -6,6 +6,7 @@ import {
   parseLine,
   toBlocks,
   toPoint,
+  pointText,
 } from './reading-parse';
 
 const sections: ReaderSection[] = [
@@ -161,5 +162,37 @@ describe('toBlocks', () => {
       { heading: 'Problem', points: [point('p1')] },
       { heading: 'Key results', points: [point('r1'), point('r2')] },
     ]);
+  });
+});
+
+describe('pointText (task-97)', () => {
+  it('removes the paragraph codes a real answer had in its text', () => {
+    expect(
+      pointText(
+        'They struggle with tasks like math word problems [s2p2, s4p0]. Standard prompting often fails for complex reasoning [s2p2, s5p2].',
+      ),
+    ).toBe(
+      'They struggle with tasks like math word problems. Standard prompting often fails for complex reasoning.',
+    );
+  });
+
+  it.each([
+    ['A claim (s3p1–s3p4), then more.', 'A claim, then more.'],
+    ['A claim [s1p0; s3p0 and s4p1].', 'A claim.'],
+    ['A claim [s1p0, s2p1, and s3p2].', 'A claim.'],
+    ['A claim [s1p0—s1p4] holds.', 'A claim holds.'],
+    ['The [s1p0]claim is supported.', 'The claim is supported.'],
+    ['They call it "a claim [s1p0]" twice.', 'They call it "a claim" twice.'],
+    ['[s1p0] [s2p0].', ''],
+    ['Receptor 1 (S1P1) and others (S1P1, S1P3).', null],
+    ['It cites [12] and uses f(x) on S2P [see 3].', null],
+  ])('%s', (text, expected) => {
+    expect(pointText(text)).toBe(expected ?? text);
+  });
+
+  it('stays fast on a long run of spaces', () => {
+    // Took over 10 s when the pattern began with the space before a code
+    expect(pointText(`x${' '.repeat(100_000)}[s1p0]y`)).toBe('x y');
+    expect(pointText(`x${' '.repeat(100_000)}y`)).toHaveLength(1);
   });
 });

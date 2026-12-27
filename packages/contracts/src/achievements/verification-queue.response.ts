@@ -10,8 +10,11 @@ export const verificationQueueResponseSchema = z.object({
     verified: z.number().int(),
     rejected: z.number().int(),
   }),
-  // The institutions the caller administers
-  institutions: z.array(institutionSummarySchema),
+  // The institutions the caller administers; wholeInstitution is false for an
+  // admin of units only, who cannot manage its admins
+  institutions: z.array(
+    institutionSummarySchema.extend({ wholeInstitution: z.boolean() }),
+  ),
 });
 export type VerificationQueueResponse = z.infer<
   typeof verificationQueueResponseSchema

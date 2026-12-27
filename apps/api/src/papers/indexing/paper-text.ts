@@ -318,3 +318,45 @@ export function chunkSections(
   }
   return chunks;
 }
+
+/**
+ * A chunk's text split back into its paragraphs, each with its id, so a prompt
+ * can name every paragraph and not only the first and last (task-97). The
+ * overlap can start a chunk in the middle of its first paragraph. Null when
+ * the text is not made of these paragraphs (cut by other rules).
+ */
+export function splitChunk(
+  sections: ReaderSection[],
+  chunk: Pick<PaperChunkDraft, 'text' | 'firstParagraphId' | 'lastParagraphId'>,
+  options: ChunkOptions = CHUNK_OPTIONS,
+): { id: string; text: string }[] | null {
+  const section = sections.find((s) =>
+    s.paragraphs.some((p) => p.id === chunk.firstParagraphId),
+  );
+  if (!section) return null;
+  const at = (id: string) => section.paragraphs.findIndex((p) => p.id === id);
+  const all = section.paragraphs
+    .slice(at(chunk.firstParagraphId), at(chunk.lastParagraphId) + 1)
+    .flatMap((p) => units(p, options.targetTokens));
+
+  for (let start = 0; start < all.length; start++) {
+    if (all[start]!.paragraphId !== chunk.firstParagraphId) break;
+    const parts: { id: string; text: string }[] = [];
+    let used = 0; // characters of the chunk matched so far
+    for (let i = start; i < all.length; i++) {
+      const unit = all[i]!;
+      if (!chunk.text.startsWith(unit.text, used)) break;
+      const last = parts.at(-1);
+      if (last?.id === unit.paragraphId) last.text += ` ${unit.text}`;
+      else parts.push({ id: unit.paragraphId, text: unit.text });
+      used += unit.text.length + 1; // the space chunkSections joins with
+      if (used > chunk.text.length) {
+        // Repeated sentences can match too early: the end must fit as well
+        if (unit.paragraphId === chunk.lastParagraphId) return parts;
+        break;
+      }
+      if (chunk.text[used - 1] !== ' ') break;
+    }
+  }
+  return null;
+}
