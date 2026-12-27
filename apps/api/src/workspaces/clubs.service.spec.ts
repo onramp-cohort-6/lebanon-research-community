@@ -28,6 +28,7 @@ describe('ClubsService topic tags', () => {
     prisma as unknown as PrismaService,
     { isVisible: () => true } as unknown as ResearchersService,
     {} as JoinRequestsService,
+    null, // no Meilisearch
   );
   const scope = { workspaceId: 'w1', userId: 'u1', role: 'ADMIN' as const };
 

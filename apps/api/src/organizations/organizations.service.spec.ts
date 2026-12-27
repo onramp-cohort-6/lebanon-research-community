@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrganizationsService } from './organizations.service';
+import { SEARCH_ENGINE } from '../search/search.constants';
 import { PrismaService } from '../database/prisma.service';
 
 // A row as Prisma returns it for the detail select
@@ -64,6 +65,7 @@ describe('OrganizationsService', () => {
       providers: [
         OrganizationsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: SEARCH_ENGINE, useValue: null },
       ],
     }).compile();
 

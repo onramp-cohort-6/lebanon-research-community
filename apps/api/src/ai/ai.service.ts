@@ -56,6 +56,11 @@ export class AiService {
     return this.provider.name === 'fake' ? 'fake' : CHAT_MODEL;
   }
 
+  /** The model name stored with a vector: the fake's never match Gemini's. */
+  get embeddingModel(): string {
+    return this.provider.name === 'fake' ? 'fake' : EMBEDDING_MODEL;
+  }
+
   /**
    * Pass every text the job has in one call: up to 100 go in each request.
    * Never call this once per chunk in a loop (AGENTS.md, batch to save cost).

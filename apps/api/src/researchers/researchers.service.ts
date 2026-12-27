@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@repo/db';
 import type {
   ConnectionStatus,
@@ -14,11 +14,14 @@ import {
   statusFor,
   type PairRow,
 } from '../connections/connection-rules';
+import type { SearchEngine } from '../search/search-engine';
+import { MAX_RESULTS, SEARCH_ENGINE } from '../search/search.constants';
 import { SUBTOPIC_ORDER, subtopicIds } from '../topics/subtopic-slugs';
 import {
   DIRECTORY_PAGE_SIZE,
   afterCursor,
   decodeDirectoryCursor,
+  directoryFilter,
   directoryWhere,
   encodeDirectoryCursor,
 } from './directory-query';
@@ -56,20 +59,30 @@ export class ResearchersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly achievements: AchievementsService,
+    @Inject(SEARCH_ENGINE) private readonly engine: SearchEngine | null,
   ) {}
 
   /**
-   * One page of the directory, sorted by name, with the total matching.
+   * One page of the directory, sorted by name, with the total matching; a
+   * search shows the best match first.
    * Keyset paging on (name, id), so a page never repeats or skips someone.
    */
   async list(query: ResearcherListQuery): Promise<ResearcherListResponse> {
     const cursor = decodeDirectoryCursor(query.cursor);
     // An unknown slug is a 400, not an empty directory
     if (query.subtopic) await subtopicIds(this.prisma, [query.subtopic]);
+    // A keyset cursor was made by PostgreSQL, which then finishes the list
+    if (query.q && !(cursor && 'id' in cursor)) {
+      const page = await this.search(query, query.q, cursor?.offset ?? 0);
+      if (page) return page;
+    }
     const where = { AND: [visible, directoryWhere(query)] };
     const [found, total] = await Promise.all([
       this.prisma.user.findMany({
-        where: { AND: [where, afterCursor(cursor)] },
+        where: {
+          AND: [where, afterCursor(cursor && 'id' in cursor ? cursor : null)],
+        },
+        skip: cursor && 'offset' in cursor ? cursor.offset : 0,
         select: { id: true, name: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: DIRECTORY_PAGE_SIZE + 1,
@@ -84,6 +97,37 @@ export class ResearchersService {
       nextCursor:
         found.length > DIRECTORY_PAGE_SIZE && last
           ? encodeDirectoryCursor({ name: last.name, id: last.id })
+          : null,
+    };
+  }
+
+  /**
+   * One page of the best matches from Meilisearch (task-111), or null when
+   * PostgreSQL must answer. `summaries` reads them from PostgreSQL and leaves
+   * out anyone no longer visible.
+   */
+  private async search(
+    filters: ResearcherListQuery,
+    q: string,
+    offset: number,
+  ): Promise<ResearcherListResponse | null> {
+    const found = await this.engine?.search({
+      kind: 'PERSON',
+      q,
+      offset,
+      limit: DIRECTORY_PAGE_SIZE + 1,
+      filter: directoryFilter(filters),
+    });
+    if (!found) return null;
+    const next = offset + DIRECTORY_PAGE_SIZE;
+    return {
+      researchers: await this.summaries(
+        found.ids.slice(0, DIRECTORY_PAGE_SIZE),
+      ),
+      total: found.total,
+      nextCursor:
+        found.ids.length > DIRECTORY_PAGE_SIZE && next < MAX_RESULTS
+          ? encodeDirectoryCursor({ offset: next })
           : null,
     };
   }

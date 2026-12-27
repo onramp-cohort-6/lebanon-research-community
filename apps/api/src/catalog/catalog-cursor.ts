@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { MAX_RESULTS } from '../search/search.constants';
 
 /** How a page is ordered; `match` is the best match for the words first. */
 export type CatalogOrder = 'match' | 'new' | 'cited';
@@ -12,21 +13,43 @@ export interface CatalogCursor {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export function encodeCatalogCursor({ order, key, id }: CatalogCursor): string {
-  return Buffer.from(JSON.stringify([order, key, id])).toString('base64url');
+/** Where a page of Meilisearch's results ends: how many came before. */
+export interface OffsetCursor {
+  order: CatalogOrder;
+  offset: number;
+}
+
+export function encodeCatalogCursor(
+  cursor: CatalogCursor | OffsetCursor,
+): string {
+  const parts =
+    'offset' in cursor
+      ? [cursor.order, cursor.offset]
+      : [cursor.order, cursor.key, cursor.id];
+  return Buffer.from(JSON.stringify(parts)).toString('base64url');
 }
 
 /** A cursor belongs to the order it was made for: any other is a 400. */
 export function decodeCatalogCursor(
   value: string | undefined,
   order: CatalogOrder,
-): CatalogCursor | null {
+): CatalogCursor | OffsetCursor | null {
   if (!value) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(value, 'base64url').toString());
   } catch {
     throw new BadRequestException('Invalid cursor');
+  }
+  if (
+    Array.isArray(parsed) &&
+    parsed.length === 2 &&
+    parsed[0] === order &&
+    Number.isInteger(parsed[1]) &&
+    parsed[1] > 0 &&
+    parsed[1] < MAX_RESULTS
+  ) {
+    return { order, offset: parsed[1] as number };
   }
   if (
     !Array.isArray(parsed) ||

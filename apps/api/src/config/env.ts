@@ -34,6 +34,11 @@ const envSchema = z
     // AI provider, so a laptop or CI needs no key. Tests use the fake one even
     // with a key (ai.module.ts), so no test calls Gemini.
     GEMINI_API_KEY: z.string().optional(), // empty counts as unset
+    // Meilisearch, for public search (task-111). Unset: PostgreSQL answers alone.
+    // In production, a key limited to our indexes (docs/search-plan.md), never
+    // the master key.
+    MEILI_URL: z.union([z.url(), z.literal('')]).optional(),
+    MEILI_API_KEY: z.string().optional(),
     // Proxies in front of the API that set X-Forwarded-For (task-51): 0 on a
     // laptop, 1 behind one load balancer or Cloudflare. Wrong in production
     // means every user shares one rate limit (too low) or anyone can fake
@@ -82,6 +87,10 @@ const envSchema = z
         'EMAIL_LINK_SECRET is the public development value: set a secret of your own in production',
     },
   )
+  .refine((env) => !env.MEILI_URL || Boolean(env.MEILI_API_KEY), {
+    path: ['MEILI_API_KEY'],
+    message: 'MEILI_API_KEY is required with MEILI_URL',
+  })
   .refine((env) => env.NODE_ENV !== 'production' || !isLocalUrl(env.API_URL), {
     path: ['API_URL'],
     message:
