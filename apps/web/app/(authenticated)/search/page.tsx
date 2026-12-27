@@ -7,7 +7,7 @@ import { usePaperSearch } from '@/hooks/use-feed';
 import { useResearchers } from '@/hooks/use-researchers';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PaperListItem } from '@/components/paper-list-item';
+import { PaperResults } from '@/components/paper-results';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
 import { ShowMore } from '@/components/connection-person-row';
@@ -24,8 +24,10 @@ function Results() {
   const papers = usePaperSearch({ q }, q.length > 0);
   const people = useResearchers({ q }, q.length > 0);
 
-  const counts: Record<Tab, number | undefined> = {
-    papers: papers.papers?.length,
+  const counts: Record<Tab, number | string | undefined> = {
+    papers: papers.hasMore
+      ? `${papers.papers?.length}+`
+      : papers.papers?.length,
     people: q ? people.total : undefined,
   };
 
@@ -81,20 +83,9 @@ function Results() {
         ))}
       </div>
 
-      {tab === 'papers' &&
-        (papers.error && !papers.papers ? (
-          <ErrorPanel error={papers.error} />
-        ) : papers.isLoading && !papers.papers ? (
-          loading
-        ) : papers.papers?.length ? (
-          <div className="divide-y divide-border">
-            {papers.papers.map((p) => (
-              <PaperListItem key={p.id} paper={p} />
-            ))}
-          </div>
-        ) : (
-          empty('papers')
-        ))}
+      {tab === 'papers' && (
+        <PaperResults feed={papers} empty={empty('papers')} />
+      )}
 
       {tab === 'people' &&
         (people.error && !people.researchers?.length ? (

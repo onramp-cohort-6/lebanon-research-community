@@ -6,9 +6,8 @@ import { Check, Loader2, Plus, Share2 } from 'lucide-react';
 import type { PaperCardResponse } from '@repo/contracts';
 import { ApiError } from '@/lib/api';
 import {
-  setPaperCollections,
   useCollections,
-  useRefreshLibrary,
+  useSetPaperCollections,
 } from '@/hooks/use-collections';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -35,7 +34,7 @@ export function ReadingListButton({
   const [busy, setBusy] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const { collections, create } = useCollections();
-  const refresh = useRefreshLibrary();
+  const setPaperCollections = useSetPaperCollections();
   const current = selected ?? paper.viewerCollectionIds;
   const saved = current.length > 0;
 
@@ -44,9 +43,7 @@ export function ReadingListButton({
     setSelected(next);
     setBusy(busyKey);
     try {
-      const res = await setPaperCollections(paper.id, next);
-      setSelected(res.collectionIds);
-      void refresh();
+      setSelected(await setPaperCollections(paper.id, next));
       return true;
     } catch (e) {
       setSelected(previous);

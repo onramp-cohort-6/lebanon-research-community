@@ -45,7 +45,14 @@ export interface PaperLookupJob {
 
 export const paperInclude = {
   workspace: { select: { id: true, slug: true, name: true } },
-  paper: { include: { authors: { orderBy: { position: 'asc' } } } },
+  paper: {
+    include: {
+      authors: { orderBy: { position: 'asc' } },
+      subtopics: {
+        select: { subtopic: { select: { topic: { select: { slug: true } } } } },
+      },
+    },
+  },
   addedBy: { select: { id: true, name: true } },
   // Only the notes the caller can see: row-level security hides the others'
   // private ones from this count (task-31)
@@ -78,6 +85,9 @@ export function toResponse(row: PaperRow): WorkspacePaperResponse {
     year: paper?.year ?? null,
     doi: paper?.doi ?? null,
     arxivId: paper?.arxivId ?? null,
+    topics: [
+      ...new Set(paper?.subtopics.map((s) => s.subtopic.topic.slug) ?? []),
+    ],
     isDraft: paper === null,
     lookupStatus: (paper?.lookupStatus ??
       null) as WorkspacePaperResponse['lookupStatus'], // paper_lookup_status_check

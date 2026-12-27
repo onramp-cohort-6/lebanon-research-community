@@ -201,6 +201,17 @@ export const PAPER_TAKEAWAYS: Record<string, string> = {
     'Replacing some of the attention heads in a language model with a cheaper design saves memory on long texts and keeps the quality.',
 };
 
+/**
+ * How often each demo paper is cited, by arXiv id: OpenAlex's counts on
+ * 2026-12-25. arXiv, where a lookup finds these papers, does not count.
+ */
+export const PAPER_CITATIONS: Record<string, number> = {
+  '2201.11903': 43300,
+  '2403.18350': 19,
+  '2106.02118': 55,
+  '2410.12850': 6,
+};
+
 /** Which library holds which paper (papers/<arxivId>.json), and who added it. */
 export const LIBRARY: { club: string; arxivId: string; addedBy: string }[] = [
   { club: 'beirut-ai-reading-club', arxivId: '2201.11903', addedBy: LAYLA },

@@ -1,11 +1,11 @@
 ---
 id: TASK-30
 title: 'UI states: empty, loading, errors, blocked actions'
-status: In Progress
+status: Done
 assignee:
   - '@RaefKrayem'
 created_date: '2026-12-07T11:52:07Z'
-updated_date: '2026-12-24T18:47:31Z'
+updated_date: '2026-12-25T12:20:42Z'
 labels:
   - frontend
 milestone: m-3

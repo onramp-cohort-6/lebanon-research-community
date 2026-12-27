@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, ExternalLink, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import type { CollectionPaper } from '@repo/contracts';
 import { authorLine, timeAgo } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 
 /**
  * One paper of a reading list, with its move and remove buttons. It opens in a
- * club the reader is in, else at its source.
+ * club the reader is in, else on its public page.
  */
 export function CollectionPaperRow({
   paper,
@@ -24,11 +24,9 @@ export function CollectionPaperRow({
   onRemove: () => void;
 }) {
   const [copy] = paper.workspaceCopies;
-  const source = paper.arxivId
-    ? `https://arxiv.org/abs/${paper.arxivId}`
-    : paper.doi
-      ? `https://doi.org/${paper.doi}`
-      : null;
+  const href = copy
+    ? `/w/${copy.workspaceSlug}/papers/${copy.workspacePaperId}`
+    : `/papers/${paper.id}`;
   const meta = [
     paper.venue,
     paper.year,
@@ -39,25 +37,9 @@ export function CollectionPaperRow({
     <li className="flex items-start gap-3 px-4 py-3.5">
       <div className="min-w-0 flex-1 space-y-1">
         <h2 className="text-base leading-snug">
-          {copy ? (
-            <Link
-              href={`/w/${copy.workspaceSlug}/papers/${copy.workspacePaperId}`}
-              className="hover:underline"
-            >
-              {paper.title}
-            </Link>
-          ) : source ? (
-            <a
-              href={source}
-              target="_blank"
-              rel="noreferrer"
-              className="hover:underline"
-            >
-              {paper.title} <ExternalLink className="inline h-3.5 w-3.5" />
-            </a>
-          ) : (
-            paper.title
-          )}
+          <Link href={href} className="hover:underline">
+            {paper.title}
+          </Link>
         </h2>
         {paper.authors.length > 0 && (
           <p className="truncate text-sm text-muted-foreground">
