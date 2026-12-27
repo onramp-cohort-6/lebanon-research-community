@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { FilterField } from '@/components/search-filter-bar';
+import { ALL, FilterField } from '@/components/search-filter-bar';
 
 /** The "Field" filter: one subtopic (by slug) or all, grouped by topic. */
 export function FieldSelect({
@@ -26,14 +26,14 @@ export function FieldSelect({
   return (
     <FilterField label="Field" htmlFor={id}>
       <Select
-        value={value ?? 'all'}
-        onValueChange={(v) => onChange(v === 'all' ? undefined : v)}
+        value={value ?? ALL}
+        onValueChange={(v) => onChange(v === ALL ? undefined : v)}
       >
         <SelectTrigger id={id} className="w-full shadow-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All fields</SelectItem>
+          <SelectItem value={ALL}>All fields</SelectItem>
           {topics?.map((t) => (
             <SelectGroup key={t.slug}>
               <SelectLabel>{t.name}</SelectLabel>

@@ -125,8 +125,14 @@ export function LibrarySearch({
   const text = MODES[mode];
 
   const submit = async () => {
+    const words = query.trim();
+    // The input's own minLength counts spaces, the API does not
+    if (words.length < text.minLength) {
+      toast.error(`Type at least ${text.minLength} characters.`);
+      return;
+    }
     try {
-      await search(mode, query.trim());
+      await search(mode, words);
     } catch (error) {
       toast.error(
         error instanceof ApiError
