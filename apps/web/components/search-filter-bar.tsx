@@ -160,6 +160,9 @@ export function FilterField({
   );
 }
 
+/** The "all" item of a filter select: no slug or enum value has underscores around it. */
+export const ALL = '__all__';
+
 /** A filter with one choice from a list, or all of them (undefined). */
 export function FilterSelect<T extends string>({
   id,
@@ -179,14 +182,14 @@ export function FilterSelect<T extends string>({
   return (
     <FilterField label={label} htmlFor={id}>
       <Select
-        value={value ?? 'all'}
-        onValueChange={(v) => onChange(v === 'all' ? undefined : (v as T))}
+        value={value ?? ALL}
+        onValueChange={(v) => onChange(v === ALL ? undefined : (v as T))}
       >
         <SelectTrigger id={id} className="w-full shadow-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">{allLabel}</SelectItem>
+          <SelectItem value={ALL}>{allLabel}</SelectItem>
           {options.map((o) => (
             <SelectItem key={o.value} value={o.value}>
               {o.label}
