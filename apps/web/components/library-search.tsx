@@ -4,55 +4,18 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
-import {
-  useLibrarySearch,
-  type LibrarySearchMode,
-  type LibrarySearchResult,
-} from '@/hooks/use-papers';
+import type { LibrarySearchResult } from '@repo/contracts';
+import { useLibrarySearch } from '@/hooks/use-papers';
 import { ApiError } from '@/lib/api';
 import { authorLine } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { SearchFilterBar } from '@/components/search-filter-bar';
 import { StatePanel } from '@/components/state-panel';
 
-const MODES: Record<
-  LibrarySearchMode,
-  {
-    label: string;
-    inputLabel: string;
-    placeholder: string;
-    minLength: number; // the limits of the request schemas in @repo/contracts
-    maxLength: number;
-    found: string;
-    nothing: string;
-    advice: string;
-  }
-> = {
-  WORDS: {
-    label: 'Words',
-    inputLabel: 'Search this library by words',
-    placeholder: 'Words from a title, an author or the text',
-    minLength: 2,
-    maxLength: 200,
-    found: 'Best matches first',
-    nothing: 'No paper has these words',
-    advice:
-      'Every word must appear. Try fewer words, or search by meaning. The text of a paper still being indexed cannot be found yet.',
-  },
-  MEANING: {
-    label: 'Meaning',
-    inputLabel: 'Search this library by meaning',
-    placeholder: 'Describe what you are looking for, in your own words',
-    minLength: 3,
-    maxLength: 300,
-    found: 'Closest passages first',
-    nothing: 'Nothing close in this library',
-    advice:
-      'Try other words, or a fuller question. Papers still being indexed cannot be found yet.',
-  },
-};
-const MODE_KEYS = Object.keys(MODES) as LibrarySearchMode[];
+// The limits of librarySearchRequestSchema
+const MIN_LENGTH = 2;
+const MAX_LENGTH = 300;
+const NOTHING_FOUND = 'Nothing found in this library';
 
 /** A paper and the passage that matched; it opens the reader at the passage. */
 function SearchResult({
@@ -101,9 +64,10 @@ function SearchResult({
 }
 
 /**
- * Finds the club's papers by the words in them (task-24) or by meaning
- * (task-21). While results show, they take the place of the library
- * (`children`), and the filters go: they apply to the library, not to a search.
+ * Finds the club's papers. The API decides how to search (task-105), so there
+ * is nothing to choose here. While results show, they take the place of the
+ * library (`children`), and the filters go: they apply to the library, not to
+ * a search.
  */
 export function LibrarySearch({
   workspaceId,
@@ -119,20 +83,18 @@ export function LibrarySearch({
   onClearFilters?: () => void;
   children: React.ReactNode;
 }) {
-  const [mode, setMode] = useState<LibrarySearchMode>('WORDS');
   const [query, setQuery] = useState('');
   const { results, isSearching, search, clear } = useLibrarySearch(workspaceId);
-  const text = MODES[mode];
 
   const submit = async () => {
     const words = query.trim();
     // The input's own minLength counts spaces, the API does not
-    if (words.length < text.minLength) {
-      toast.error(`Type at least ${text.minLength} characters.`);
+    if (words.length < MIN_LENGTH) {
+      toast.error(`Type at least ${MIN_LENGTH} characters.`);
       return;
     }
     try {
-      await search(mode, words);
+      await search(words);
     } catch (error) {
       toast.error(
         error instanceof ApiError
@@ -144,58 +106,28 @@ export function LibrarySearch({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div
-          role="radiogroup"
-          aria-label="Search by"
-          className="flex shrink-0 self-start rounded-xl border border-border bg-card p-1"
-        >
-          {MODE_KEYS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => {
-                if (m === mode) return;
-                setMode(m);
-                clear(); // the other search's results; the words stay
-              }}
-              className={cn(
-                'rounded-lg px-3 py-1 text-sm leading-[22px] transition-colors',
-                mode === m
-                  ? 'bg-cedar-700 text-white'
-                  : 'text-gray-600 hover:bg-gray-100',
-              )}
-            >
-              {MODES[m].label}
-            </button>
-          ))}
-        </div>
-        <SearchFilterBar
-          id="library-search"
-          label={text.inputLabel}
-          placeholder={text.placeholder}
-          value={query}
-          onChange={setQuery}
-          onSubmit={submit}
-          isSearching={isSearching}
-          required
-          minLength={text.minLength}
-          maxLength={text.maxLength}
-          activeFilters={activeFilters}
-          onClearFilters={onClearFilters}
-          className="flex-1"
-        >
-          {!results && filters}
-        </SearchFilterBar>
-      </div>
+      <SearchFilterBar
+        id="library-search"
+        label="Search this library"
+        placeholder="A title, an author, a topic or a question"
+        value={query}
+        onChange={setQuery}
+        onSubmit={submit}
+        isSearching={isSearching}
+        required
+        minLength={MIN_LENGTH}
+        maxLength={MAX_LENGTH}
+        activeFilters={activeFilters}
+        onClearFilters={onClearFilters}
+      >
+        {!results && filters}
+      </SearchFilterBar>
 
       {results ? (
         <section aria-label="Search results" className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <p role="status" className="text-sm text-gray-600">
-              {results.length ? text.found : text.nothing}
+              {results.length ? 'Best matches first' : NOTHING_FOUND}
             </p>
             <Button
               size="sm"
@@ -215,8 +147,9 @@ export function LibrarySearch({
               ))}
             </ul>
           ) : (
-            <StatePanel kind="no-results" title={text.nothing}>
-              {text.advice}
+            <StatePanel kind="no-results" title={NOTHING_FOUND}>
+              Try other words, or a fuller question. The text of a paper still
+              being indexed cannot be found yet.
             </StatePanel>
           )}
         </section>

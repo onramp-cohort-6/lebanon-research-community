@@ -4,15 +4,15 @@ import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'sonner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
-  LibraryKeywordSearchResponse,
   LibrarySearchRequest,
   LibrarySearchResponse,
+  LibrarySearchResult,
   PaperAddRequest,
   PaperReaderResponse,
   WorkspacePaperListResponse,
   WorkspacePaperResponse,
 } from '@repo/contracts';
-import { ApiError, apiPost, apiPut, fetcher } from '@/lib/api';
+import { ApiError, apiPost, apiPut } from '@/lib/api';
 
 export function useWorkspacePapers(workspaceId: string | undefined) {
   const { data, error, isLoading, mutate } = useSWR<
@@ -60,49 +60,23 @@ export function useWorkspacePapers(workspaceId: string | undefined) {
   };
 }
 
-/** The words themselves (task-24), or what they mean (task-21, an AI call). */
-export type LibrarySearchMode = 'WORDS' | 'MEANING';
-
-/** One shape for both searches: a passage found by meaning has no matches. */
-export type LibrarySearchResult =
-  LibraryKeywordSearchResponse['results'][number];
-
-async function searchLibrary(
-  workspaceId: string,
-  mode: LibrarySearchMode,
-  query: string,
-): Promise<LibrarySearchResult[]> {
-  const papers = `/workspaces/${workspaceId}/papers`;
-  if (mode === 'WORDS') {
-    const { results } = await fetcher<LibraryKeywordSearchResponse>(
-      `${papers}/search?q=${encodeURIComponent(query)}`,
-    );
-    return results;
-  }
-  const { results } = await apiPost<LibrarySearchResponse>(
-    `${papers}/semantic-search`,
-    { query } satisfies LibrarySearchRequest,
-  );
-  return results.map(({ paper, passage: { text, ...place } }) => ({
-    paper,
-    snippet: { ...place, parts: [{ text, isMatch: false }] },
-  }));
-}
-
-/** Searches a library on demand, since a search by meaning is an AI call. */
+/** Searches a library on demand, since a search may be an AI call (task-105). */
 export function useLibrarySearch(workspaceId: string) {
   const [results, setResults] = useState<LibrarySearchResult[] | null>(null);
   const [isSearching, setSearching] = useState(false);
-  // Going back to the library, or to the other kind of search, drops a search
-  // still running: its late answer must not bring the results back
+  // Going back to the library drops a search still running: its late answer
+  // must not bring the results back
   const latest = useRef(0);
   const search = useCallback(
-    async (mode: LibrarySearchMode, query: string) => {
+    async (query: string) => {
       const run = ++latest.current;
       setSearching(true);
       try {
-        const found = await searchLibrary(workspaceId, mode, query);
-        if (run === latest.current) setResults(found);
+        const found = await apiPost<LibrarySearchResponse>(
+          `/workspaces/${workspaceId}/papers/search`,
+          { query } satisfies LibrarySearchRequest,
+        );
+        if (run === latest.current) setResults(found.results);
       } catch (error) {
         if (run === latest.current) throw error;
       } finally {

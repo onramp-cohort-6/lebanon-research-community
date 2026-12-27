@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { LibraryKeywordSearchResponse } from '@repo/contracts';
+import type { LibrarySearchResult } from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import { KEYWORD_SEARCH_RESULTS } from './papers.constants';
@@ -27,7 +27,7 @@ export class KeywordSearchService {
   async search(
     scope: WorkspaceScope,
     q: string,
-  ): Promise<LibraryKeywordSearchResponse> {
+  ): Promise<LibrarySearchResult[]> {
     const { matches, papers } = await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
@@ -43,14 +43,12 @@ export class KeywordSearchService {
     );
 
     const byId = new Map(papers.map((paper) => [paper.id, paper]));
-    return {
-      results: matches.flatMap((row) => {
-        const paper = byId.get(row.workspacePaperId);
-        return paper
-          ? [{ paper: toResponse(paper), snippet: toSnippet(row) }]
-          : [];
-      }),
-    };
+    return matches.flatMap((row) => {
+      const paper = byId.get(row.workspacePaperId);
+      return paper
+        ? [{ paper: toResponse(paper), snippet: toSnippet(row) }]
+        : [];
+    });
   }
 
   /**
@@ -119,9 +117,7 @@ export class KeywordSearchService {
   }
 }
 
-function toSnippet(
-  row: MatchRow,
-): LibraryKeywordSearchResponse['results'][number]['snippet'] {
+function toSnippet(row: MatchRow): LibrarySearchResult['snippet'] {
   if (row.passage !== null) {
     return {
       parts: toSnippetParts(row.passage),

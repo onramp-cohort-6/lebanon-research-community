@@ -1,80 +1,133 @@
 import { Test } from '@nestjs/testing';
 import {
-  HttpException,
-  HttpStatus,
+  ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AiProviderError } from '../ai/ai-provider';
-import { AiService } from '../ai/ai.service';
-import { PrismaService } from '../database/prisma.service';
+import { RateLimitService } from '../auth/rate-limit.service';
+import { TooManyRequestsException } from '../common/exceptions';
+import { KeywordSearchService } from './keyword-search.service';
 import { LibrarySearchService } from './library-search.service';
+import { MeaningSearchService } from './meaning-search.service';
+import { MEANING_SEARCH_WAIT_MS } from './papers.constants';
 
 const scope = {
   workspaceId: 'workspace-1',
   userId: 'user-1',
   role: 'MEMBER' as const,
 };
+const papers = (...ids: string[]) =>
+  ids.map((id) => ({ paper: { id }, snippet: null }));
 
-// The query itself (scope, ranking, cut-off) runs on a real database in
-// test/library-search.e2e-spec.ts; here, what happens when the AI call fails
 describe('LibrarySearchService', () => {
-  const embed = jest.fn();
-  const forWorkspace = jest.fn();
+  const byWords = jest.fn();
+  const byMeaning = jest.fn();
+  const consumeLeniently = jest.fn();
   let service: LibrarySearchService;
+
+  const found = async (query = 'cedar growth') =>
+    (await service.search(scope, query)).results.map((r) => r.paper.id);
 
   beforeEach(async () => {
     jest.resetAllMocks();
     const module = await Test.createTestingModule({
       providers: [
         LibrarySearchService,
-        { provide: AiService, useValue: { embed } },
-        { provide: PrismaService, useValue: { forWorkspace } },
+        { provide: KeywordSearchService, useValue: { search: byWords } },
+        { provide: MeaningSearchService, useValue: { search: byMeaning } },
+        { provide: RateLimitService, useValue: { consumeLeniently } },
       ],
     }).compile();
-    module.useLogger(false);
     service = module.get(LibrarySearchService);
   });
 
-  it('meters the question to the member and the club, as a query', async () => {
-    embed.mockResolvedValue([[0.1, 0.2]]);
-    forWorkspace.mockResolvedValue({ nearest: [], papers: [] });
+  it('makes no AI call, and counts none, when enough papers have the words', async () => {
+    byWords.mockResolvedValue(papers('a', 'b', 'c'));
 
-    await expect(service.search(scope, 'cedar growth')).resolves.toEqual({
-      results: [],
-    });
-
-    expect(embed).toHaveBeenCalledWith(
-      expect.objectContaining({
-        feature: 'SEMANTIC_SEARCH',
-        userId: 'user-1',
-        workspaceId: 'workspace-1',
-      }),
-      ['cedar growth'],
-      'query',
-    );
+    await expect(found()).resolves.toEqual(['a', 'b', 'c']);
+    expect(byMeaning).not.toHaveBeenCalled();
+    expect(consumeLeniently).not.toHaveBeenCalled();
   });
 
-  it('answers 503 when the AI provider fails, without its details', async () => {
-    embed.mockRejectedValue(
-      new AiProviderError('ERROR', 'Gemini embed: HTTP 500 key=abc'),
-    );
+  it('adds the papers close in meaning after a few word matches, none twice', async () => {
+    byWords.mockResolvedValue(papers('a', 'b'));
+    byMeaning.mockResolvedValue(papers('c', 'a', 'd'));
 
-    const error: unknown = await service
-      .search(scope, 'cedar growth')
-      .catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(ServiceUnavailableException);
-    expect((error as Error).message).not.toContain('Gemini');
-    expect(forWorkspace).not.toHaveBeenCalled();
+    await expect(found()).resolves.toEqual(['a', 'b', 'c', 'd']);
   });
 
-  it("passes on the club's monthly AI limit as it is", async () => {
-    const limit = new HttpException(
-      'This workspace used its 1000 AI calls for this month.',
-      HttpStatus.TOO_MANY_REQUESTS,
-    );
-    embed.mockRejectedValue(limit);
+  it.each([
+    '"cedar growth"',
+    'cedar -growth',
+    '-growth cedar',
+    '-"tree rings"',
+  ])('stays exact for %s', async (query) => {
+    byWords.mockResolvedValue([]);
 
-    await expect(service.search(scope, 'cedar growth')).rejects.toBe(limit);
+    await expect(found(query)).resolves.toEqual([]);
+    expect(byMeaning).not.toHaveBeenCalled();
+  });
+
+  it.each(['self-attention', 'why do trees grow - and when', 'a 5" pipe'])(
+    'does not take %s for an exact search',
+    async (query) => {
+      byWords.mockResolvedValue([]);
+      byMeaning.mockResolvedValue(papers('a'));
+
+      await expect(found(query)).resolves.toEqual(['a']);
+    },
+  );
+
+  const unavailable = [
+    new ServiceUnavailableException('Search is not available right now.'),
+    new TooManyRequestsException('This workspace used its AI calls.', 60),
+  ];
+
+  it.each(unavailable)(
+    'still shows the word matches after: %s',
+    async (error) => {
+      byWords.mockResolvedValue(papers('a'));
+      byMeaning.mockRejectedValue(error);
+
+      await expect(found()).resolves.toEqual(['a']);
+    },
+  );
+
+  it.each(unavailable)(
+    'passes the error on when no paper has the words: %s',
+    async (error) => {
+      byWords.mockResolvedValue([]);
+      byMeaning.mockRejectedValue(error);
+
+      await expect(found()).rejects.toBe(error);
+    },
+  );
+
+  it('still shows the word matches past the AI limit per minute, with no call', async () => {
+    byWords.mockResolvedValue(papers('a'));
+    consumeLeniently.mockRejectedValue(new TooManyRequestsException('', 60));
+
+    await expect(found()).resolves.toEqual(['a']);
+    expect(byMeaning).not.toHaveBeenCalled();
+  });
+
+  it('does not hide other errors, such as access lost meanwhile', async () => {
+    byWords.mockResolvedValue(papers('a'));
+    byMeaning.mockRejectedValue(new ForbiddenException());
+
+    await expect(found()).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('shows the word matches without waiting long for a slow AI', async () => {
+    jest.useFakeTimers();
+    try {
+      byWords.mockResolvedValue(papers('a'));
+      byMeaning.mockReturnValue(new Promise(() => {}));
+
+      const results = found();
+      await jest.advanceTimersByTimeAsync(MEANING_SEARCH_WAIT_MS);
+      await expect(results).resolves.toEqual(['a']);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

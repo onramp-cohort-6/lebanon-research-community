@@ -3,7 +3,10 @@ import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import type { LibraryKeywordSearchResponse } from '@repo/contracts';
+import type {
+  LibrarySearchResponse,
+  LibrarySearchResult,
+} from '@repo/contracts';
 import type { PrismaClient } from '@repo/db';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/app.setup';
@@ -11,10 +14,9 @@ import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { ownerPrisma } from './owner-prisma';
 
-type Result = LibraryKeywordSearchResponse['results'][number];
-
-// Search by keyword in a club's library, through the real API and Postgres
-// full-text search (task-24)
+// What a library search finds by words, through the real API and Postgres
+// full-text search (task-24). The passages here have no vector, so the search
+// by meaning that follows a few matches (task-105) adds nothing
 describe('Library keyword search (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaClient; // the owner: fixtures and checks
@@ -22,18 +24,17 @@ describe('Library keyword search (e2e)', () => {
   const ids: Record<string, string> = {};
   const cookies: Record<string, string> = {};
 
-  const search = (who: string, club: string, q?: string) =>
+  const search = (who: string, club: string, query?: string) =>
     request(app.getHttpServer())
-      .get(`/workspaces/${ids[club]}/papers/search`)
+      .post(`/workspaces/${ids[club]}/papers/search`)
       .set('Cookie', cookies[who] ?? '')
-      .query(q === undefined ? {} : { q });
+      .send({ query });
   const found = async (who: string, club: string, q: string) =>
-    (
-      (await search(who, club, q).expect(200))
-        .body as LibraryKeywordSearchResponse
-    ).results;
-  const titles = (results: Result[]) => results.map((r) => r.paper.title);
-  const matched = (result: Result) =>
+    ((await search(who, club, q).expect(200)).body as LibrarySearchResponse)
+      .results;
+  const titles = (results: LibrarySearchResult[]) =>
+    results.map((r) => r.paper.title);
+  const matched = (result: LibrarySearchResult) =>
     result.snippet?.parts.filter((p) => p.isMatch).map((p) => p.text);
 
   /** A club's copy of a paper, with its passages. */
@@ -150,9 +151,9 @@ describe('Library keyword search (e2e)', () => {
     await prisma.paper.deleteMany({
       where: { doi: { startsWith: `10.5555/key-${run}` } },
     });
-    await prisma.user.deleteMany({
-      where: { id: { in: [ids.nada!, ids.omar!] } },
-    });
+    const userId = { in: [ids.nada!, ids.omar!] };
+    await prisma.aiRun.deleteMany({ where: { userId } });
+    await prisma.user.deleteMany({ where: { id: userId } });
     await prisma.$disconnect();
     await app.close();
   });
@@ -233,7 +234,7 @@ describe('Library keyword search (e2e)', () => {
   it('refuses a search that is missing, too short, too long or not text', async () => {
     await search('nada', 'A').expect(400);
     await search('nada', 'A', ' a ').expect(400);
-    await search('nada', 'A', 'a'.repeat(201)).expect(400);
+    await search('nada', 'A', 'a'.repeat(301)).expect(400);
     await search('nada', 'A', 'ced\0ar').expect(400);
   });
 

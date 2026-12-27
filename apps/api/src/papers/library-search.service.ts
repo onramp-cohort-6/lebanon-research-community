@@ -1,128 +1,93 @@
-import {
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import type { LibrarySearchResponse } from '@repo/contracts';
-import { EMBEDDING_MODEL } from '../ai/ai.constants';
-import { AiProviderError } from '../ai/ai-provider';
-import { AiService } from '../ai/ai.service';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import type {
+  LibrarySearchResponse,
+  LibrarySearchResult,
+} from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
-import { PrismaService } from '../database/prisma.service';
+import { AI_RATE_LIMIT, TOO_MANY_REQUESTS } from '../auth/rate-limit.constants';
+import { RateLimitService } from '../auth/rate-limit.service';
+import { KeywordSearchService } from './keyword-search.service';
+import { MeaningSearchService } from './meaning-search.service';
 import {
-  LIBRARY_SEARCH_MIN_SIMILARITY,
-  LIBRARY_SEARCH_PROMPT_VERSION,
-  LIBRARY_SEARCH_RESULTS,
+  ENOUGH_KEYWORD_RESULTS,
+  MEANING_SEARCH_WAIT_MS,
 } from './papers.constants';
-import { paperInclude, paperOmit, toResponse } from './papers.service';
 
-interface PassageRow {
-  workspacePaperId: string;
-  text: string;
-  sectionHeading: string | null;
-  paragraphId: string;
-  similarity: number; // cosine: 1 is the same meaning
-}
+/** "Quoted words" or a -word: the person wants exactly these words. */
+const EXACT_SEARCH = /"[^"]+"|(^|\s)-[\p{L}\p{N}"]/u;
 
-/** Search by meaning in a workspace's own papers (task-21). */
+/**
+ * The one search of a workspace's library (task-105). The person never picks
+ * how: papers with the words come first, at no AI cost, and when they are few
+ * the papers closest in meaning follow.
+ */
 @Injectable()
 export class LibrarySearchService {
-  private readonly logger = new Logger(LibrarySearchService.name);
-
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly ai: AiService,
+    private readonly keywordSearch: KeywordSearchService,
+    private readonly meaningSearch: MeaningSearchService,
+    private readonly rateLimit: RateLimitService,
   ) {}
 
   async search(
     scope: WorkspaceScope,
     query: string,
   ): Promise<LibrarySearchResponse> {
-    const vector = await this.embed(scope, query);
-    const { nearest, papers } = await this.prisma.forWorkspace(
-      scope.workspaceId,
-      scope.userId,
-      async (tx) => {
-        // Raw SQL is not scoped by forWorkspace: it names the workspace
-        // itself, and row-level security checks it again.
-        // It compares every passage of the club instead of using the vector
-        // index, which holds all clubs: that one finds the nearest passages
-        // anywhere, then drops other clubs' and leaves a small club with too
-        // few results (ARCHITECTURE.md, Dec 21).
-        const nearest = await tx.$queryRaw<PassageRow[]>`
-          WITH best AS (
-            SELECT DISTINCT ON (c.workspace_paper_id)
-                   c.id, c.embedding <=> ${`[${vector.join(',')}]`}::vector AS distance
-              FROM paper_chunk c
-              JOIN workspace_paper p
-                ON p.workspace_id = c.workspace_id AND p.id = c.workspace_paper_id
-             WHERE c.workspace_id = ${scope.workspaceId}::uuid
-               AND c.embedding IS NOT NULL
-               AND c.embedding_model = ${EMBEDDING_MODEL}
-               AND p.index_status = 'INDEXED'
-             ORDER BY c.workspace_paper_id, distance
-          )
-          SELECT c.workspace_paper_id::text AS "workspacePaperId",
-                 c.text,
-                 c.section_heading AS "sectionHeading",
-                 c.first_paragraph_id AS "paragraphId",
-                 1 - best.distance AS similarity
-            FROM best
-            JOIN paper_chunk c ON c.id = best.id
-           WHERE c.workspace_id = ${scope.workspaceId}::uuid
-           ORDER BY best.distance, c.id
-           LIMIT ${LIBRARY_SEARCH_RESULTS}`;
-        const papers = await tx.workspacePaper.findMany({
-          where: { id: { in: nearest.map((row) => row.workspacePaperId) } },
-          include: paperInclude,
-          omit: paperOmit,
-        });
-        return { nearest, papers };
-      },
-    );
-
-    const byId = new Map(papers.map((paper) => [paper.id, paper]));
-    const results = nearest
-      .filter((row) => row.similarity >= LIBRARY_SEARCH_MIN_SIMILARITY)
-      .flatMap(({ workspacePaperId, text, sectionHeading, paragraphId }) => {
-        const paper = byId.get(workspacePaperId);
-        return paper
-          ? [
-              {
-                paper: toResponse(paper),
-                passage: { text, sectionHeading, paragraphId },
-              },
-            ]
-          : [];
-      });
-    // The numbers the cut-off is tuned with; never the question itself
-    this.logger.log(
-      `search in workspace ${scope.workspaceId}: ${results.length} results, closest ${nearest[0]?.similarity.toFixed(3) ?? 'none'}`,
-    );
-    return { results };
+    const byWords = await this.keywordSearch.search(scope, query);
+    if (byWords.length >= ENOUGH_KEYWORD_RESULTS || EXACT_SEARCH.test(query)) {
+      return { results: byWords };
+    }
+    const byMeaning = byWords.length
+      ? await noneIfUnavailable(this.searchByMeaning(scope, query))
+      : await this.searchByMeaning(scope, query);
+    const found = new Set(byWords.map(({ paper }) => paper.id));
+    return {
+      results: [
+        ...byWords,
+        ...byMeaning.filter(({ paper }) => !found.has(paper.id)),
+      ],
+    };
   }
 
-  private async embed(scope: WorkspaceScope, query: string): Promise<number[]> {
-    try {
-      const [vector] = await this.ai.embed(
-        {
-          feature: 'SEMANTIC_SEARCH',
-          promptVersion: LIBRARY_SEARCH_PROMPT_VERSION,
-          userId: scope.userId,
-          workspaceId: scope.workspaceId,
-        },
-        [query],
-        'query',
-      );
-      return vector!; // one text in, one vector out (AiProvider)
-    } catch (error) {
-      if (!(error instanceof AiProviderError)) throw error;
-      this.logger.warn(
-        `search in workspace ${scope.workspaceId}: ${error.message}`,
-      );
-      throw new ServiceUnavailableException(
-        'Search is not available right now. Try again in a moment.',
-      );
-    }
+  /**
+   * Counts against the AI limit here, not with @RateLimit() on the route: a
+   * search answered by words alone calls no model.
+   */
+  private async searchByMeaning(scope: WorkspaceScope, query: string) {
+    await this.rateLimit.consumeLeniently(
+      `library-search:user:${scope.userId}`,
+      AI_RATE_LIMIT.limit,
+      AI_RATE_LIMIT.windowSeconds,
+      TOO_MANY_REQUESTS,
+    );
+    return this.meaningSearch.search(scope, query);
   }
 }
+
+/**
+ * The papers found by words are worth showing without the others: when the AI
+ * is slow, down or past a limit, the search by meaning adds nothing.
+ */
+async function noneIfUnavailable(
+  search: Promise<LibrarySearchResult[]>,
+): Promise<LibrarySearchResult[]> {
+  let timer: NodeJS.Timeout | undefined;
+  const tooSlow = new Promise<LibrarySearchResult[]>((resolve) => {
+    timer = setTimeout(() => resolve([]), MEANING_SEARCH_WAIT_MS);
+  });
+  try {
+    return await Promise.race([search, tooSlow]);
+  } catch (error) {
+    if (isUnavailable(error)) return [];
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const UNAVAILABLE: number[] = [
+  HttpStatus.SERVICE_UNAVAILABLE,
+  HttpStatus.TOO_MANY_REQUESTS,
+];
+const isUnavailable = (error: unknown) =>
+  error instanceof HttpException && UNAVAILABLE.includes(error.getStatus());

@@ -1,8 +1,6 @@
-import type { LibraryKeywordSearchResponse } from '@repo/contracts';
+import type { LibrarySearchResult } from '@repo/contracts';
 
-type Snippet = NonNullable<
-  LibraryKeywordSearchResponse['results'][number]['snippet']
->;
+type Snippet = NonNullable<LibrarySearchResult['snippet']>;
 
 // Control characters around each match in Postgres's ts_headline: no paper
 // needs them, and the query removes any the text holds
