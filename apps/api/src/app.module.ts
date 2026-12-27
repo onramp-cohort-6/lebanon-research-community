@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule } from '@nestjs/config';
+import { DiscoveryModule } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -25,6 +26,7 @@ import { DatabaseModule } from './database/database.module';
 import { AiModule } from './ai/ai.module';
 import { RankingModule } from './ranking/ranking.module';
 import { ClubUpdatesModule } from './club-updates/club-updates.module';
+import { WorkerDrainService } from './queue/worker-drain.service';
 import { TopicsModule } from './topics/topics.module';
 import { validateEnv } from './config/env';
 
@@ -36,6 +38,7 @@ import { validateEnv } from './config/env';
         url: process.env.REDIS_URL,
       },
     }),
+    DiscoveryModule,
     DatabaseModule,
     AuthModule,
     MailModule,
@@ -61,6 +64,6 @@ import { validateEnv } from './config/env';
     TopicsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, WorkerDrainService],
 })
 export class AppModule {}

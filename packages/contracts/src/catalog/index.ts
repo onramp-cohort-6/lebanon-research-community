@@ -6,7 +6,3 @@ export * from './paper-card.response';
 export * from './paper-feed.request';
 export * from './paper-feed.response';
 export * from './paper-detail.response';
-export * from './paper-match.schema';
-export * from './paper-semantic-search.request';
-export * from './paper-semantic-search.response';
-export * from './recommendation-list.response';

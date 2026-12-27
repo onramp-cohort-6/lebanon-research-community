@@ -149,9 +149,9 @@ Retrieval for a question is exact search over the paper's `paper_chunk` rows (`O
 
 ## 4. Endpoint to table map
 
-AI endpoints, plus the verification queue that needed new columns.
+AI endpoints, plus the verification queue that needed new columns. This is the original map: the contracts of the stretch endpoints (public paper AI, digest, recommendations, collaborators, post and achievement AI, session prep, library-wide ask) were removed with their screens in task-36.
 
-| Endpoint (mocked today)                  | Contract                                | Reads                                                                                                                                                | Writes                                                                                                |
+| Endpoint                                 | Contract                                | Reads                                                                                                                                                | Writes                                                                                                |
 | :--------------------------------------- | :-------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
 | `GET /papers/:id/ai/:mode`               | `paper-summary.response`                | `PublicPaperSummary`                                                                                                                                 | `PublicPaperSummary` on a cache miss, `AiRun`                                                         |
 | `GET /papers/:id/ai/terms`               | `key-term-list.response`                | `PublicPaperSummary` (kind `KEY_TERMS`)                                                                                                              | as above                                                                                              |
