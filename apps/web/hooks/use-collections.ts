@@ -46,14 +46,17 @@ export function useRefreshLibrary() {
   );
 }
 
-/** The view with the paper's lists replaced wherever it shows that paper. */
-function withSavedLists(
-  view: PaperView,
-  paperId: string,
-  viewerCollectionIds: string[],
-): PaperView {
-  const mark = <T extends { id: string }>(paper: T): T =>
-    paper.id === paperId ? { ...paper, viewerCollectionIds } : paper;
+/** The lists a paper is in after a change, from those it was in. */
+type ListChange = (paperId: string, listIds: string[]) => string[];
+
+/** The view with the change made to the lists of every paper it shows. */
+function withSavedLists(view: PaperView, change: ListChange): PaperView {
+  const mark = <T extends { id: string; viewerCollectionIds: string[] }>(
+    paper: T,
+  ): T => ({
+    ...paper,
+    viewerCollectionIds: change(paper.id, paper.viewerCollectionIds),
+  });
   const markPage = (page: PaperFeedResponse) => ({
     ...page,
     papers: page.papers.map(mark),
@@ -63,17 +66,40 @@ function withSavedLists(
   if ('similar' in view) {
     return { ...mark(view), similar: view.similar.map(mark) };
   }
-  return view.paperId === paperId ? { ...view, viewerCollectionIds } : view;
+  if (!view.paperId) return view; // a private draft is in no list
+  return {
+    ...view,
+    viewerCollectionIds: change(view.paperId, view.viewerCollectionIds),
+  };
 }
 
 /**
- * Replaces the reading lists a paper is in. Refreshing reloads only what is on
- * screen, so the result is also written into every cached view: a list opened
- * again must not offer the old lists, or the next save would drop the paper
- * from the new ones.
+ * Writes a change of reading lists into every cached view of a paper.
+ * Refreshing reloads only what is on screen, and a page opened again must not
+ * offer the old lists: a save sends all of them, so it would undo the change.
  */
-export function useSetPaperCollections() {
+function useWriteSavedLists() {
   const { mutate, cache } = useSWRConfig();
+  return useCallback(
+    (change: ListChange) =>
+      Promise.all(
+        [...cache.keys()]
+          .filter((key) => PAPER_VIEWS.test(key) && cache.get(key)?.data)
+          .map((key) =>
+            mutate<PaperView>(
+              key,
+              (view) => view && withSavedLists(view, change),
+              { revalidate: false },
+            ),
+          ),
+      ),
+    [mutate, cache],
+  );
+}
+
+/** Replaces the reading lists a paper is in. */
+export function useSetPaperCollections() {
+  const writeSavedLists = useWriteSavedLists();
   const refresh = useRefreshLibrary();
   return useCallback(
     async (paperId: string, collectionIds: string[]) => {
@@ -81,22 +107,13 @@ export function useSetPaperCollections() {
         `/papers/${paperId}/collections`,
         { collectionIds },
       );
-      await Promise.all(
-        [...cache.keys()]
-          .filter((key) => PAPER_VIEWS.test(key) && cache.get(key)?.data)
-          .map((key) =>
-            mutate<PaperView>(
-              key,
-              (view) =>
-                view && withSavedLists(view, paperId, saved.collectionIds),
-              { revalidate: false },
-            ),
-          ),
+      await writeSavedLists((id, listIds) =>
+        id === paperId ? saved.collectionIds : listIds,
       );
       void refresh();
       return saved.collectionIds;
     },
-    [mutate, cache, refresh],
+    [writeSavedLists, refresh],
   );
 }
 
@@ -126,15 +143,17 @@ export function useCollection(id: string) {
     CollectionDetailResponse,
     ApiError
   >(`/me/collections/${id}`);
+  const writeSavedLists = useWriteSavedLists();
   const refresh = useRefreshLibrary();
 
   const remove = useCallback(async () => {
     const result = await apiDelete<CollectionDeleteResponse>(
       `/me/collections/${id}`,
     );
+    await writeSavedLists((_, listIds) => listIds.filter((l) => l !== id));
     await refresh(`/me/collections/${id}`);
     return result;
-  }, [id, refresh]);
+  }, [id, writeSavedLists, refresh]);
 
   /** Shows the new order at once; a refusal puts the old one back. */
   const reorder = useCallback(
@@ -181,11 +200,14 @@ export function useCollection(id: string) {
             revalidate: false,
           },
         );
+        await writeSavedLists((p, listIds) =>
+          p === paperId ? listIds.filter((l) => l !== id) : listIds,
+        );
       } finally {
         void refresh(); // after a refusal too: the list changed somewhere else
       }
     },
-    [data, id, mutate, refresh],
+    [data, id, mutate, writeSavedLists, refresh],
   );
 
   return {
