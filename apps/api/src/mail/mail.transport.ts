@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 
 export interface OutgoingMail {
@@ -20,7 +20,7 @@ export function mustRequireTls(env: string | undefined = process.env.NODE_ENV) {
  * `send` throws on failure so the queue can retry.
  */
 @Injectable()
-export class MailTransport implements OnModuleDestroy {
+export class MailTransport implements OnApplicationShutdown {
   private readonly logger = new Logger(MailTransport.name);
   private readonly transporter: Transporter | null;
 
@@ -53,7 +53,7 @@ export class MailTransport implements OnModuleDestroy {
     await this.transporter.sendMail(mail);
   }
 
-  onModuleDestroy(): void {
+  onApplicationShutdown(): void {
     this.transporter?.close();
   }
 }

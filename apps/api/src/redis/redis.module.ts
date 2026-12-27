@@ -1,4 +1,4 @@
-import { Inject, Module, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Module, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
@@ -19,10 +19,11 @@ import Redis from 'ioredis';
   ],
   exports: ['REDIS_CLIENT'],
 })
-export class RedisModule implements OnModuleDestroy {
+export class RedisModule implements OnApplicationShutdown {
   constructor(@Inject('REDIS_CLIENT') private readonly redis: Redis) {}
 
-  async onModuleDestroy() {
+  // Last: running jobs and open requests still use it (WorkerDrainService)
+  async onApplicationShutdown() {
     await this.redis.quit();
   }
 }
