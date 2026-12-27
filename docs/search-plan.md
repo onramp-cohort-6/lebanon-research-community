@@ -136,7 +136,7 @@ docker exec scraper-postgres-1 psql -U scraper_owner -d scraper -X -Atc "
 npm run db:papers -- add papers.jsonl
 ```
 
-Their vectors are made by the running API. The free tier of the Gemini API stopped after about 1,000 texts in a day.
+Their vectors are made by the running API. The free tier of the Gemini API stopped after about 1,000 texts in a day; with billing on, 1,868 papers took 43 seconds and 9 cents.
 
 To repeat the measurements: `npm run search:quality --workspace=api` on this database, and `npm run search:speed --workspace=api -- 100000 20000` on a copy of it whose name ends in `_speed`.
 

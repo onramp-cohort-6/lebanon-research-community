@@ -62,11 +62,12 @@ export const KEYWORD_RESULTS = 200;
 export const MEANING_RESULTS = 50;
 /**
  * Papers less close than this are not shown, so a search the catalog has
- * nothing for finds nothing. On 831 papers (Dec 27, 2026) the right one scored
- * 0.801 and up, the best of an off-topic search 0.782 and down
- * (`npm run search:quality` prints them). It belongs to EMBEDDING_MODEL.
+ * nothing for finds nothing. On 2,699 papers (Dec 27, 2026) the right one scored
+ * 0.813 and up in 223 searches, the best of 16 off-topic ones 0.797 and down
+ * (`npm run search:quality` prints them for its own searches). It belongs to
+ * EMBEDDING_MODEL and to the text that is embedded.
  */
-export const MIN_MEANING_SCORE = 0.79;
+export const MIN_MEANING_SCORE = 0.8;
 /** When Meilisearch began a list and cannot give its next page (503). */
 export const MORE_UNAVAILABLE =
   'More results are not available right now. Try again in a minute, or search again.';

@@ -108,8 +108,16 @@ export class PaperEmbeddingService {
   }
 }
 
+/**
+ * The model reads a document as "title: ... | text: ...". Naming the title found
+ * more papers by their idea than plain text did (ARCHITECTURE.md, "Measured:
+ * quality"). The API's own title field is one per request, not one per paper.
+ */
 function textOf({ title, abstract }: PendingPaper): string {
-  return `${title}\n\n${abstract}`.trim().slice(0, MAX_EMBED_CHARACTERS);
+  return `title: ${title} | text: ${abstract || title}`.slice(
+    0,
+    MAX_EMBED_CHARACTERS,
+  );
 }
 
 function hashOf({ title, abstract }: PendingPaper): string {

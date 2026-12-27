@@ -30,9 +30,26 @@ describe('PaperEmbeddingService', () => {
     expect(embed).toHaveBeenCalledTimes(1);
   });
 
+  it('names the title, and repeats it when there is no abstract', async () => {
+    $queryRaw.mockReset();
+    $queryRaw
+      .mockResolvedValueOnce([
+        { id: 'a', title: 'Cedars', abstract: 'Old trees.' },
+        { id: 'b', title: 'Rivers', abstract: '' },
+      ])
+      .mockResolvedValueOnce([]);
+    embed.mockResolvedValue([[1], [2]]);
+    await service().embedPending();
+    expect(embed).toHaveBeenCalledWith(
+      expect.anything(),
+      ['title: Cedars | text: Old trees.', 'title: Rivers | text: Rivers'],
+      'document',
+    );
+  });
+
   it('finds the one refused text, and embeds the others', async () => {
     embed.mockImplementation((_, texts: string[]) =>
-      texts.includes('b')
+      texts.some((text) => text.startsWith('title: b '))
         ? Promise.reject(new AiProviderError('REFUSED', 'no'))
         : Promise.resolve(texts.map(() => [1])),
     );

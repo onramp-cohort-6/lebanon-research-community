@@ -779,7 +779,7 @@ search -> API -> Meilisearch (ids) -> PostgreSQL (the cards, checked again) -> b
 | Institutions | name, short name                          | none; only `ACTIVE` ones are in the index  |
 
 - **Words.** Every word must match. One wrong letter is forgiven from 4 letters, two from 8, and common spellings of one name (Layla, Leila) are synonyms (`index-settings.ts`). A search with `OR`, or of common words only, goes to PostgreSQL. At most 1,000 results.
-- **Meaning, papers only.** The `search-embed` queue gives each found paper a vector, 100 per call, every minute; a trigger empties it when the title or abstract changes. With `meaning=true` the first 200 papers by keyword and the 50 closest in meaning become one list by reciprocal rank fusion (`fuse.ts`), so a paper both found comes first. Papers scoring under 0.79 are left out: a search for something we do not have finds nothing. The web app sends it on Enter only.
+- **Meaning, papers only.** The `search-embed` queue gives each found paper a vector, 100 per call, every minute; a trigger empties it when the title or abstract changes. With `meaning=true` the first 200 papers by keyword and the 50 closest in meaning become one list by reciprocal rank fusion (`fuse.ts`), so a paper both found comes first. The text embedded is `title: … | text: …`, the form the model reads documents in. Papers scoring under 0.8 are left out: a search for something we do not have finds nothing. The web app sends it on Enter only.
 - **Query cache.** The vector of a search is kept in `search_query_embedding` (PostgreSQL), keyed by a hash of the normalized text and the model, and deleted 30 days after its last use. A cached search makes no AI call. A new one counts against 20 a minute per user and gets 1.5 s; past either, the search is by keyword.
 - **As you type.** `GET /search/suggest` gives up to 4 papers and 3 of each other kind, by keyword, from the same services as the full lists.
 - **Meilisearch down.** Meilisearch stops ranking after 150 ms and answers with what it has. A search waits 300 ms; after 3 failures the API uses PostgreSQL for 30 s, then tries again. Then there is no typo tolerance and no search by meaning, and the next page of a list that Meilisearch began answers 503, since PostgreSQL has another order. `/ready` does not depend on it. Without `MEILI_URL` the API uses PostgreSQL only.
@@ -789,18 +789,22 @@ search -> API -> Meilisearch (ids) -> PostgreSQL (the cards, checked again) -> b
 
 ### Measured: quality
 
-160 searches for 40 real papers among 831 (`npm run search:quality`, 2026-12-27): how often the right paper is in the first 10, and in brackets first. The descriptions were written by the same AI assistant that built the search, from each abstract, before seeing results.
+160 searches for 40 real papers among 2,699 (`npm run search:quality`, 2026-12-27): how often the right paper is in the first 10, and in brackets first. The descriptions were written by the same AI assistant that built the search, from each abstract, before seeing results.
 
 | Search                          | Words of the title |     With a typo | Author with a typo | The idea in other words |
 | :------------------------------ | -----------------: | --------------: | -----------------: | ----------------------: |
-| PostgreSQL full-text (before)   |          98% (95%) |         0% (0%) |            0% (0%) |                 3% (0%) |
-| PostgreSQL `pg_trgm`            |        100% (100%) |     100% (100%) |          95% (83%) |                 3% (0%) |
-| Meilisearch, keyword            |          98% (98%) |       98% (98%) |          88% (88%) |                 0% (0%) |
-| Meilisearch, meaning            |          98% (98%) |       98% (98%) |            5% (3%) |               98% (70%) |
-| Meilisearch, its own mix        |          98% (98%) |       98% (98%) |            8% (5%) |               98% (70%) |
-| **Both merged (what we built)** |    **100% (100%)** | **100% (100%)** |      **88% (85%)** |           **98% (70%)** |
+| PostgreSQL full-text (before)   |          98% (95%) |         0% (0%) |            0% (0%) |                 0% (0%) |
+| PostgreSQL `pg_trgm`            |        100% (100%) |     100% (100%) |          90% (78%) |                 0% (0%) |
+| Meilisearch, keyword            |          98% (98%) |       98% (98%) |          90% (83%) |                 0% (0%) |
+| Meilisearch, meaning            |          95% (95%) |       93% (93%) |            3% (0%) |               90% (63%) |
+| Meilisearch, its own mix        |          98% (98%) |       95% (95%) |            8% (3%) |               90% (63%) |
+| **Both merged (what we built)** |    **100% (100%)** | **100% (100%)** |      **90% (83%)** |           **93% (65%)** |
 
-`pg_trgm` finds more misspelled authors: it has no limit on wrong letters, where Meilisearch forgives none in a name of three letters. The limit of 0.79 for weak matches was set on these same searches: 39 of the 40 right papers scored 0.801 or more and one was not in the first 50, eight off-topic searches at most 0.782. That gap is narrow, so measure again with more papers or another model.
+Finding a paper by its idea gets harder as the catalog grows, because more similar papers compete: expect less with many more.
+
+**Naming the title** in the embedded text took the last column from 88% (60%) to 93% (65%). To check it was not luck on 40 searches, Gemini wrote 183 more from other papers' abstracts. Half were used to choose between settings, the other half only to check, by meaning alone: 96% (75%) before, 98% (82%) after. The newer `gemini-embedding-2` was no better on that half (98%, 78%) and costs a third more. Those 183 are easier than our 40, since a model wrote them from the abstract.
+
+**The limit of 0.8 for weak matches:** over all 223 searches the right paper scored 0.813 or more whenever it was in the first 50, and 16 off-topic searches at most 0.797. That gap is narrow, so measure again with more papers or another model.
 
 ### Measured: speed
 
@@ -1070,5 +1074,7 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-27 — Triggers fill `search_outbox`, not calls in the services — about ten services and some raw SQL write this data, and a forgotten call would leave the index wrong without an error (task-111)
 - 2026-12-27 — Meilisearch returns ids only, and PostgreSQL loads the cards and checks that they are public — an index that is behind can miss a result but not show a deleted one (task-111)
 - 2026-12-27 — The vectors of searches are cached in PostgreSQL, not Redis — they survive a restart, take no memory from the queues, and one read by key costs far less than the AI call; results are not cached, since cards hold the viewer's own lists (task-111)
-- 2026-12-27 — Keyword and meaning are two searches merged by rank, not Meilisearch's own hybrid — its mix found 8% of misspelled authors in the first 10, ours 88% (task-111)
+- 2026-12-27 — Keyword and meaning are two searches merged by rank, not Meilisearch's own hybrid — its mix found 8% of misspelled authors in the first 10, ours 90% (task-111)
+- 2026-12-27 — Public paper vectors stay on Gemini, not Qwen3 Embedding 8B through OpenRouter, which the scraper project uses — for 40 ideas among 831 papers, by meaning alone, Gemini had the right paper in the first 10 for 39, Qwen for 34 with the scraper's stored vectors and at best 37 with new ones; Qwen costs a fifteenth as much, but all 2,695 imported papers cost about 13 cents with Gemini (task-111)
+- 2026-12-27 — A public paper is embedded as `title: … | text: …`, not as plain text — ideas found in the first 10 went from 88% to 93% at the same cost; an AI re-ranking of the results was not tried, it would add a model call to every new search (task-111)
 - 2026-12-27 — A small HTTP client of our own for Meilisearch — the official one is ESM only, and the API builds to CommonJS (task-111)
