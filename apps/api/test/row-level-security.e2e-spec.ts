@@ -838,6 +838,51 @@ describe('Row-level security (database)', () => {
       expect(await count(member, 'deleteMany')).toEqual({ count: 0 });
       expect(await count(admin, 'deleteMany')).toEqual({ count: 1 });
     });
+
+    it("lets a club's admin delete a member's club post, in the club's scope only", async () => {
+      const mine = (
+        await ownerPrisma().post.create({
+          data: row({
+            authorUserId: member,
+            visibility: 'WORKSPACE',
+            workspaceId: clubA,
+          }),
+        })
+      ).id;
+      const remove = (scope: string | null, userId: string) =>
+        scoped(scope, userId, (tx) =>
+          tx.post.deleteMany({ where: { id: mine } }),
+        );
+      expect(await remove(null, admin)).toEqual({ count: 0 }); // no club in scope
+      expect(await remove(clubB, admin)).toEqual({ count: 0 });
+      expect(await remove(clubA, outsider)).toEqual({ count: 0 });
+      expect(await remove(clubA, admin)).toEqual({ count: 1 });
+    });
+
+    it('lets an author who left the club still read their post', async () => {
+      const key = { workspaceId: clubA, userId: member };
+      const mine = (
+        await ownerPrisma().post.create({
+          data: row({
+            authorUserId: member,
+            visibility: 'WORKSPACE',
+            workspaceId: clubA,
+          }),
+        })
+      ).id;
+      await ownerPrisma().membership.delete({
+        where: { workspaceId_userId: key },
+      });
+      try {
+        expect(await visible(null, member)).toContain(mine);
+        expect(await visible(null, outsider)).not.toContain(mine);
+      } finally {
+        await ownerPrisma().membership.create({
+          data: { ...key, role: 'MEMBER' },
+        });
+        await ownerPrisma().post.delete({ where: { id: mine } });
+      }
+    });
   });
 
   describe('post_comment and post_reaction (task-59)', () => {
@@ -865,7 +910,7 @@ describe('Row-level security (database)', () => {
       ).id;
     });
 
-    it('are read by whoever reads the post', async () => {
+    it('are read by whoever has the post in their feed', async () => {
       expect(await seen(admin)).toEqual({
         comments: 1,
         reactions: 1,
@@ -878,6 +923,27 @@ describe('Row-level security (database)', () => {
         comments: 0,
         reactions: 0,
       });
+    });
+
+    it('are closed to an author who left the club, who still reads the post', async () => {
+      const key = { workspaceId: clubA, userId: admin };
+      await ownerPrisma().membership.delete({
+        where: { workspaceId_userId: key },
+      });
+      try {
+        expect(await seen(admin)).toEqual({ comments: 0, reactions: 0 });
+        await expect(
+          scoped(null, admin, (tx) =>
+            tx.postComment.createMany({
+              data: { postId: clubPost, userId: admin, body: 'y' },
+            }),
+          ),
+        ).rejects.toThrow(REFUSED);
+      } finally {
+        await ownerPrisma().membership.create({
+          data: { ...key, role: 'ADMIN' },
+        });
+      }
     });
 
     it("are written on a post you can read, in no one else's name", async () => {

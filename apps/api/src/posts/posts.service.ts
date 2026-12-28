@@ -17,7 +17,7 @@ import { FEED_PAGE_SIZE, feedQuery } from './feed-query';
 import {
   administeredBy,
   findVisible,
-  myWorkspaceIds,
+  myClubs,
   NOT_FOUND,
   postSelect,
   toResponse,
@@ -31,7 +31,9 @@ import {
  * for one club's members. Reads span the reader's clubs, so they run in
  * `forUser` and filter by the clubs the reader is in; row-level security
  * applies the same rule again. To anyone outside the club, its post does not
- * exist: 404, never 403.
+ * exist: 404, never 403. Its author is the exception: they can still open and
+ * delete what they wrote after leaving, though it is no longer in their feed.
+ * A club's moderators and admins can delete any member's post in it.
  */
 @Injectable()
 export class PostsService {
@@ -48,7 +50,8 @@ export class PostsService {
   ): Promise<PostFeedResponse> {
     const cursor = decodeCursor(query.cursor);
     return this.prisma.forUser(userId, async (tx) => {
-      const mine = await myWorkspaceIds(tx, userId);
+      const clubs = await myClubs(tx, userId);
+      const mine = [...clubs.keys()];
       const sql = feedQuery(query, mine, cursor, new Date());
       if (!sql) return { posts: [], nextCursor: null };
       const found = await tx.$queryRaw<{ id: string; createdAt: Date }[]>(sql);
@@ -64,7 +67,7 @@ export class PostsService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       return {
-        posts: await toResponses(tx, userId, rows),
+        posts: await toResponses(tx, userId, rows, clubs),
         nextCursor:
           found.length > FEED_PAGE_SIZE && last
             ? encodeCursor({ at: last.createdAt, id: last.id })
@@ -92,13 +95,19 @@ export class PostsService {
     return post;
   }
 
-  /** The author deletes their post; an institution's, any of its admins. */
+  /**
+   * The author deletes their post; an institution's, any of its admins; a
+   * member's club post, the club's moderators and admins too.
+   */
   async remove(userId: string, id: string): Promise<void> {
-    await this.prisma.forUser(userId, async (tx) => {
+    const moderated = await this.prisma.forUser(userId, async (tx) => {
       const post = await findVisible(tx, userId, id);
       if (!post.viewerCanDelete) {
-        throw new ForbiddenException('Only its author can delete a post.');
+        throw new ForbiddenException(
+          'Only its author or a moderator of its club can delete a post.',
+        );
       }
+      if (byOther(post, userId) && post.workspace) return post;
       const { count } = await tx.post.deleteMany({
         where: { id, workspaceId: post.workspace?.id ?? null },
       });
@@ -106,7 +115,27 @@ export class PostsService {
       if (post.author.kind === 'ORGANIZATION') {
         await audit(tx, userId, 'ORGANIZATION_POST_DELETED', post);
       }
+      return null;
     });
+    // A moderator acts in the club's scope, where row-level security checks
+    // their role again, and the club's log records it
+    if (moderated?.workspace) {
+      await this.prisma.forWorkspace(
+        moderated.workspace.id,
+        userId,
+        async (tx) => {
+          const { count } = await tx.post.deleteMany({ where: { id } });
+          if (count === 0) throw new NotFoundException(NOT_FOUND);
+          await tx.auditLog.create({
+            data: {
+              actorId: userId,
+              action: 'CLUB_POST_DELETED',
+              detail: { postId: id, authorId: moderated.author.id },
+            },
+          });
+        },
+      );
+    }
     this.logger.log(`post ${id} deleted by ${userId}`);
   }
 
@@ -156,6 +185,11 @@ export class PostsService {
       return post;
     });
   }
+}
+
+/** A post someone else wrote: deleting it is moderating it. */
+function byOther(post: PostResponse, userId: string): boolean {
+  return post.author.kind === 'USER' && post.author.id !== userId;
 }
 
 /** An institution's post shows no person, so who acted is kept here. */

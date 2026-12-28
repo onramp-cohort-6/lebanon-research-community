@@ -10,7 +10,9 @@ export const postFeedRequestSchema = z.object({
   category: postCategorySchema.optional(),
   visibility: postVisibilitySchema.optional(),
   workspaceId: z.uuid().optional(), // one club or lab
-  // Posts by the institution itself, or by anyone affiliated with it
+  // Posts by the institution itself, or by anyone who lists it as an
+  // affiliation on their profile. Affiliations are self-declared, not
+  // verified: this is a filter, not proof of membership.
   organizationId: z.uuid().optional(),
   authorId: z.uuid().optional(), // posts by one person
   since: z.enum(['day', 'week', 'month']).optional(), // the last 1, 7 or 30 days

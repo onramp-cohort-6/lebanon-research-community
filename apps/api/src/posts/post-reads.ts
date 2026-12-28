@@ -34,15 +34,20 @@ type PostRow = Prisma.PostGetPayload<{ select: typeof postSelect }>;
 
 export const NOT_FOUND = 'Post not found.';
 
-export async function myWorkspaceIds(
+const MODERATING: string[] = ['MODERATOR', 'ADMIN'];
+
+/** The reader's clubs, and whether they moderate each one. */
+export async function myClubs(
   tx: Tx,
   userId: string,
-): Promise<string[]> {
+): Promise<Map<string, boolean>> {
   const rows = await tx.membership.findMany({
     where: { userId },
-    select: { workspaceId: true },
+    select: { workspaceId: true, role: true },
   });
-  return rows.map((row) => row.workspaceId);
+  return new Map(
+    rows.map((row) => [row.workspaceId, MODERATING.includes(row.role)]),
+  );
 }
 
 /** The tenant filter of every read: public posts, and those of these clubs. */
@@ -57,12 +62,17 @@ export async function findVisible(
   userId: string,
   id: string,
 ): Promise<PostResponse> {
+  const clubs = await myClubs(tx, userId);
   const row = await tx.post.findFirst({
-    where: { id, ...visibleTo(await myWorkspaceIds(tx, userId)) },
+    where: {
+      id,
+      // Its author keeps their own post after leaving its club
+      OR: [visibleTo([...clubs.keys()]), { authorUserId: userId }],
+    },
     select: postSelect,
   });
   if (!row) throw new NotFoundException(NOT_FOUND);
-  const [post] = await toResponses(tx, userId, [row]);
+  const [post] = await toResponses(tx, userId, [row], clubs);
   return post!;
 }
 
@@ -89,6 +99,7 @@ export async function toResponses(
   tx: Tx,
   userId: string,
   rows: PostRow[],
+  clubs: Map<string, boolean>,
 ): Promise<PostResponse[]> {
   const organizationIds = rows.flatMap((row) =>
     row.authorOrganization ? [row.authorOrganization.id] : [],
@@ -106,7 +117,8 @@ export async function toResponses(
       row,
       row.authorOrganization
         ? administered.has(row.authorOrganization.id)
-        : row.authorUser?.id === userId,
+        : row.authorUser?.id === userId ||
+            (row.workspace !== null && clubs.get(row.workspace.id) === true),
     ),
     ...engagement(row.id),
   }));
