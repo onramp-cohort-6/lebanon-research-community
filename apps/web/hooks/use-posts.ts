@@ -69,25 +69,33 @@ function useRefreshLists() {
   );
 }
 
-/** Changes one post wherever it is on screen or cached, without reloading. */
+/**
+ * Changes one post wherever it is on screen or cached. A change makes SWR drop
+ * the answer of a request already on its way, so what was loading loads again.
+ */
 function usePatchPost() {
   const { mutate, cache } = useSWRConfig();
   return useCallback(
     (id: string, change: (post: PostResponse) => Partial<PostResponse>) => {
       const patch = (post: PostResponse) =>
         post.id === id ? { ...post, ...change(post) } : post;
+      const patchKey = <T>(key: string, patchData: (data: T) => T) => {
+        const { data, isValidating = false } = cache.get(key) ?? {};
+        if (data !== undefined) {
+          void mutate<T>(key, (current) => current && patchData(current), {
+            revalidate: isValidating,
+          });
+        } else if (isValidating) {
+          void mutate(key);
+        }
+      };
       for (const key of cache.keys()) {
         if (!FEED_KEY.test(key)) continue;
-        void mutate<PostFeedResponse[]>(
-          key,
-          (pages) =>
-            pages?.map((page) => ({ ...page, posts: page.posts.map(patch) })),
-          { revalidate: false },
+        patchKey<PostFeedResponse[]>(key, (pages) =>
+          pages.map((page) => ({ ...page, posts: page.posts.map(patch) })),
         );
       }
-      void mutate<PostResponse>(`/posts/${id}`, (post) => post && patch(post), {
-        revalidate: false,
-      });
+      patchKey<PostResponse>(`/posts/${id}`, patch);
     },
     [mutate, cache],
   );
