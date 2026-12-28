@@ -12,8 +12,8 @@ import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { ownerPrisma } from './owner-prisma';
 
-// Search by meaning in a club's library, through the real API and pgvector
-// (task-21). The AI is the fake provider, which gives a text the same vector
+// What a library search finds by meaning, through the real API and pgvector
+// (task-21), and after the papers found by words (task-105). The AI is the fake provider, which gives a text the same vector
 // every time and unrelated texts unrelated ones, so each fixture
 // passage is given the vector its closeness to the question calls for.
 describe('Library search (e2e)', () => {
@@ -26,7 +26,7 @@ describe('Library search (e2e)', () => {
 
   const search = (who: string, club: string, query: string = QUESTION) =>
     request(app.getHttpServer())
-      .post(`/workspaces/${ids[club]}/papers/semantic-search`)
+      .post(`/workspaces/${ids[club]}/papers/search`)
       .set('Cookie', cookies[who] ?? '')
       .send({ query });
   const found = async (who: string, club: string, query?: string) =>
@@ -97,11 +97,12 @@ describe('Library search (e2e)', () => {
       cookies[name] =
         `${SESSION_COOKIE_NAME}=${await app.get(SessionService).createSession(user.id)}`;
     }
-    // nada is a member of A, Empty and Capped; omar of B only
+    // nada is a member of all but B; omar of B only
     for (const [club, member, limit] of [
       ['A', 'nada', 1000],
       ['Empty', 'nada', 1000],
       ['Capped', 'nada', 0],
+      ['Mixed', 'nada', 1000],
       ['B', 'omar', 1000],
     ] as const) {
       const workspace = await prisma.workspace.create({
@@ -128,6 +129,11 @@ describe('Library search (e2e)', () => {
     ids.oldModel = await paper('A', 'Old model', [0.99], { model: 'older' });
     // The closest passage of all is club B's
     ids.other = await paper('B', 'Secret draft of B', [1]);
+    // Titles with every word of the question match by words too
+    ids.words = await paper('Mixed', `${QUESTION}: a survey`, [0.7]);
+    ids.meaning = await paper('Mixed', 'Forest age', [0.95]);
+    ids.cappedWords = await paper('Capped', `${QUESTION}: a survey`, [0.7]);
+    await paper('Capped', 'Forest age', [0.95]);
   }, 60_000);
 
   afterAll(async () => {
@@ -147,11 +153,11 @@ describe('Library search (e2e)', () => {
   it('shows each close paper once, closest first, with its best passage', async () => {
     const results = await found('nada', 'A');
 
-    expect(results.map((r) => [r.paper.title, r.passage])).toEqual([
+    expect(results.map((r) => [r.paper.title, r.snippet])).toEqual([
       [
         'Cedar growth',
         {
-          text: 'Cedar growth, passage 0',
+          parts: [{ text: 'Cedar growth, passage 0', isMatch: false }],
           sectionHeading: 'Section 0',
           paragraphId: 's0p0',
         },
@@ -159,7 +165,7 @@ describe('Library search (e2e)', () => {
       [
         'Cedar rings',
         {
-          text: 'Cedar rings, passage 1',
+          parts: [{ text: 'Cedar rings, passage 1', isMatch: false }],
           sectionHeading: 'Section 1',
           paragraphId: 's1p0',
         },
@@ -179,7 +185,7 @@ describe('Library search (e2e)', () => {
   it('answers a non-member 404, as if the club did not exist, and spends nothing', async () => {
     await search('omar', 'A').expect(404);
     await request(app.getHttpServer())
-      .post(`/workspaces/${ids.A}/papers/semantic-search`)
+      .post(`/workspaces/${ids.A}/papers/search`)
       .send({ query: QUESTION })
       .expect(401);
 
@@ -193,6 +199,38 @@ describe('Library search (e2e)', () => {
   it('is empty when nothing is close, and in a club with no papers', async () => {
     expect(await found('nada', 'A', `unrelated ${randomUUID()}`)).toEqual([]);
     expect(await found('nada', 'Empty')).toEqual([]);
+  });
+
+  describe('with papers found by words (task-105)', () => {
+    const runs = () => prisma.aiRun.count({ where: { userId: ids.nada } });
+
+    it('shows them first, then the ones close in meaning, none twice', async () => {
+      const results = await found('nada', 'Mixed');
+      expect(results.map((r) => r.paper.id)).toEqual([ids.words, ids.meaning]);
+    });
+
+    it('keeps quoted words exact, with no AI call', async () => {
+      const before = await runs();
+      const results = await found('nada', 'Mixed', `"${QUESTION}"`);
+      expect(results.map((r) => r.paper.id)).toEqual([ids.words]);
+      expect(await runs()).toBe(before);
+    });
+
+    it('still shows them when the club has no AI calls left', async () => {
+      const results = await found('nada', 'Capped');
+      expect(results.map((r) => r.paper.id)).toEqual([ids.cappedWords]);
+    });
+
+    it('makes no AI call when enough papers have the words', async () => {
+      for (const n of [2, 3]) {
+        await paper('Mixed', `${QUESTION}: part ${n}`, [0.7]);
+      }
+      const before = await runs();
+      const results = await found('nada', 'Mixed');
+      expect(results).toHaveLength(3);
+      expect(results.map((r) => r.paper.id)).not.toContain(ids.meaning);
+      expect(await runs()).toBe(before);
+    });
   });
 
   it('refuses a question that is too short or too long', async () => {
@@ -210,7 +248,11 @@ describe('Library search (e2e)', () => {
     await found('nada', 'A');
     expect(await prisma.aiRun.count({ where })).toBe(before + 1);
 
-    const refused = await search('nada', 'Capped').expect(429);
+    const refused = await search(
+      'nada',
+      'Capped',
+      `unrelated ${randomUUID()}`,
+    ).expect(429);
     expect((refused.body as ApiErrorResponse).message).toMatch(
       /used its 0 AI calls for this month/,
     );

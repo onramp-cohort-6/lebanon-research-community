@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { LibraryKeywordSearchResponse } from '@repo/contracts';
+import type { LibrarySearchResult } from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import { KEYWORD_SEARCH_RESULTS } from './papers.constants';
@@ -19,6 +19,13 @@ interface MatchRow {
   abstract: string | null;
 }
 
+/**
+ * A dash with spaces around it is punctuation, as in "Cedar - growth", but
+ * websearch_to_tsquery reads it as "without growth": the paper with exactly
+ * that title would not match.
+ */
+const SPACED_DASH = /(^|\s)-+(?=\s|$)/g;
+
 /** Search by keyword in a workspace's own papers (task-24). */
 @Injectable()
 export class KeywordSearchService {
@@ -27,12 +34,16 @@ export class KeywordSearchService {
   async search(
     scope: WorkspaceScope,
     q: string,
-  ): Promise<LibraryKeywordSearchResponse> {
+  ): Promise<LibrarySearchResult[]> {
     const { matches, papers } = await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
       async (tx) => {
-        const matches = await this.match(tx, scope.workspaceId, q);
+        const matches = await this.match(
+          tx,
+          scope.workspaceId,
+          q.replace(SPACED_DASH, '$1'),
+        );
         const papers = await tx.workspacePaper.findMany({
           where: { id: { in: matches.map((row) => row.workspacePaperId) } },
           include: paperInclude,
@@ -43,14 +54,12 @@ export class KeywordSearchService {
     );
 
     const byId = new Map(papers.map((paper) => [paper.id, paper]));
-    return {
-      results: matches.flatMap((row) => {
-        const paper = byId.get(row.workspacePaperId);
-        return paper
-          ? [{ paper: toResponse(paper), snippet: toSnippet(row) }]
-          : [];
-      }),
-    };
+    return matches.flatMap((row) => {
+      const paper = byId.get(row.workspacePaperId);
+      return paper
+        ? [{ paper: toResponse(paper), snippet: toSnippet(row) }]
+        : [];
+    });
   }
 
   /**
@@ -119,9 +128,7 @@ export class KeywordSearchService {
   }
 }
 
-function toSnippet(
-  row: MatchRow,
-): LibraryKeywordSearchResponse['results'][number]['snippet'] {
+function toSnippet(row: MatchRow): LibrarySearchResult['snippet'] {
   if (row.passage !== null) {
     return {
       parts: toSnippetParts(row.passage),

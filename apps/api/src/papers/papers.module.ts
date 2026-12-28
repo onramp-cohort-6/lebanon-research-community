@@ -2,6 +2,7 @@ import { Logger, Module, OnApplicationBootstrap } from '@nestjs/common';
 import { BullModule, InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
 import { FakePaperLookup, HttpPaperLookup } from './paper-lookup';
 import { PaperIndexService } from './indexing/paper-index.service';
@@ -11,6 +12,7 @@ import {
 } from './indexing/paper-pdf-source';
 import { KeywordSearchService } from './keyword-search.service';
 import { LibrarySearchService } from './library-search.service';
+import { MeaningSearchService } from './meaning-search.service';
 import { PaperReadsController } from './paper-reads.controller';
 import { PaperReadsService } from './paper-reads.service';
 import { PapersController } from './papers.controller';
@@ -38,6 +40,7 @@ import {
 
 @Module({
   imports: [
+    AuthModule,
     ConfigModule,
     FilesModule,
     BullModule.registerQueue(
@@ -90,6 +93,7 @@ import {
     AskService,
     PaperChatsService,
     LibrarySearchService,
+    MeaningSearchService,
     PaperDescribeService,
     PaperLookupProcessor,
     PaperDescribeProcessor,
