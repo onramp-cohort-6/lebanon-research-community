@@ -838,6 +838,51 @@ describe('Row-level security (database)', () => {
       expect(await count(member, 'deleteMany')).toEqual({ count: 0 });
       expect(await count(admin, 'deleteMany')).toEqual({ count: 1 });
     });
+
+    it("lets a club's admin delete a member's club post, in the club's scope only", async () => {
+      const mine = (
+        await ownerPrisma().post.create({
+          data: row({
+            authorUserId: member,
+            visibility: 'WORKSPACE',
+            workspaceId: clubA,
+          }),
+        })
+      ).id;
+      const remove = (scope: string | null, userId: string) =>
+        scoped(scope, userId, (tx) =>
+          tx.post.deleteMany({ where: { id: mine } }),
+        );
+      expect(await remove(null, admin)).toEqual({ count: 0 }); // no club in scope
+      expect(await remove(clubB, admin)).toEqual({ count: 0 });
+      expect(await remove(clubA, outsider)).toEqual({ count: 0 });
+      expect(await remove(clubA, admin)).toEqual({ count: 1 });
+    });
+
+    it('lets an author who left the club still read their post', async () => {
+      const key = { workspaceId: clubA, userId: member };
+      const mine = (
+        await ownerPrisma().post.create({
+          data: row({
+            authorUserId: member,
+            visibility: 'WORKSPACE',
+            workspaceId: clubA,
+          }),
+        })
+      ).id;
+      await ownerPrisma().membership.delete({
+        where: { workspaceId_userId: key },
+      });
+      try {
+        expect(await visible(null, member)).toContain(mine);
+        expect(await visible(null, outsider)).not.toContain(mine);
+      } finally {
+        await ownerPrisma().membership.create({
+          data: { ...key, role: 'MEMBER' },
+        });
+        await ownerPrisma().post.delete({ where: { id: mine } });
+      }
+    });
   });
 
   it('has forced RLS and a policy on every table with a workspace_id column', async () => {

@@ -131,12 +131,19 @@ describe('Posts and the feed (e2e)', () => {
       'deanery',
       'pager',
       'filtered',
+      'moderator',
     ]) {
       await person(label, new Date());
     }
     await person('newcomer', null);
-    await club('clubA', ['author', 'member', 'pager', 'filtered']);
+    await club('clubA', ['author', 'member', 'pager', 'filtered', 'moderator']);
     await club('clubB', ['outsider']);
+    await prisma.membership.update({
+      where: {
+        workspaceId_userId: { workspaceId: ids.clubA!, userId: ids.moderator! },
+      },
+      data: { role: 'MODERATOR' },
+    });
 
     const organization = async (label: string, status: 'ACTIVE' | 'PENDING') =>
       (
@@ -182,6 +189,7 @@ describe('Posts and the feed (e2e)', () => {
     });
     await prisma.auditLog.deleteMany({ where: { actorId: ids.admin } });
     await prisma.auditLog.deleteMany({ where: { actorId: ids.coadmin } });
+    await prisma.auditLog.deleteMany({ where: { actorId: ids.moderator } });
     await prisma.workspace.deleteMany({
       where: { slug: { startsWith: `posts-${run}-` } },
     });
@@ -303,12 +311,60 @@ describe('Posts and the feed (e2e)', () => {
       }
     });
 
-    it('disappears for a member who leaves the club, its author included', async () => {
+    it('disappears for a member who leaves the club', async () => {
+      const key = { workspaceId: ids.clubA!, userId: ids.member! };
+      await prisma.membership.delete({ where: { workspaceId_userId: key } });
+      await as('member', 'get', `/posts/${post.id}`).expect(404);
+      await as('member', 'delete', `/posts/${post.id}`).expect(404);
+      await prisma.membership.create({ data: { ...key, role: 'MEMBER' } });
+      await as('member', 'get', `/posts/${post.id}`).expect(200);
+    });
+
+    it('stays its author’s after they leave: out of their feed, but they can open and delete it', async () => {
+      const own = await publish('author', clubPost('clubA', `mine ${run}`));
       const key = { workspaceId: ids.clubA!, userId: ids.author! };
       await prisma.membership.delete({ where: { workspaceId_userId: key } });
-      await as('author', 'get', `/posts/${post.id}`).expect(404);
-      await prisma.membership.create({ data: { ...key, role: 'MEMBER' } });
-      await as('author', 'get', `/posts/${post.id}`).expect(200);
+      try {
+        expect(
+          idsOf(await feed('author', { authorId: ids.author! })),
+        ).not.toContain(own.id);
+        const res = await as('author', 'get', `/posts/${own.id}`).expect(200);
+        expect((res.body as PostResponse).viewerCanDelete).toBe(true);
+        await as('author', 'delete', `/posts/${own.id}`).expect(204);
+        expect(await prisma.post.count({ where: { id: own.id } })).toBe(0);
+      } finally {
+        await prisma.membership.create({ data: { ...key, role: 'MEMBER' } });
+      }
+    });
+
+    it('can be deleted by the club’s moderators, who are logged, and by no other member', async () => {
+      const other = await publish(
+        'author',
+        clubPost('clubA', `moderated ${run}`),
+      );
+      const open = async (who: string) =>
+        (await as(who, 'get', `/posts/${other.id}`).expect(200))
+          .body as PostResponse;
+      expect((await open('member')).viewerCanDelete).toBe(false);
+      await as('member', 'delete', `/posts/${other.id}`).expect(403);
+      expect((await open('moderator')).viewerCanDelete).toBe(true);
+      await as('moderator', 'delete', `/posts/${other.id}`).expect(204);
+      await as('author', 'get', `/posts/${other.id}`).expect(404);
+      const entry = await prisma.auditLog.findFirst({
+        where: { actorId: ids.moderator, action: 'CLUB_POST_DELETED' },
+      });
+      expect(entry).toMatchObject({
+        workspaceId: ids.clubA,
+        detail: { postId: other.id, authorId: ids.author },
+      });
+    });
+
+    it('gives a moderator no power over public posts or other clubs', async () => {
+      const open = await publish('author', publicPost(`public ${run}`));
+      await as('moderator', 'delete', `/posts/${open.id}`).expect(403);
+      const elsewhere = await stored('outsider', { workspace: 'clubB' });
+      await as('moderator', 'delete', `/posts/${elsewhere}`).expect(404);
+      expect(await prisma.post.count({ where: { id: elsewhere } })).toBe(1);
     });
   });
 

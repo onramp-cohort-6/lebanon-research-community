@@ -247,11 +247,15 @@ D14. **`post`** (task-41), the first table that mixes public and club rows.
   reader's clubs, so it runs in `forUser`. The policy reads the person's clubs
   once per query instead of calling `app.is_member_of()` on each row, because a
   filtered feed can scan thousands.
+  Its author too, after leaving the club, so they can still open and delete
+  what they wrote (it is no longer in their feed).
 - **Written** in your own name, publicly or in the club in scope; or as an
   institution you administer (`app.is_organization_admin()`, whole institution,
   not a unit), publicly only.
-- **Deleted** by its author, or an admin of the institution it is from. No
-  UPDATE policy: a post is not edited.
+- **Deleted** by its author, an admin of the institution it is from, or, for a
+  club post, a moderator or admin of that club in its scope (`app.is_moderator()`;
+  the club's `audit_log` records it as `CLUB_POST_DELETED`). No UPDATE policy: a
+  post is not edited.
 
 ## Production
 
