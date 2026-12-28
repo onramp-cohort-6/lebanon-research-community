@@ -13,6 +13,7 @@ import {
   seedRatings,
 } from './seedCommunity';
 import { seedPapers } from './seedPapers';
+import { seedPosts } from './seedPosts';
 
 async function main() {
   // The platform admin approves the seeded institutions, so create it first
@@ -41,6 +42,7 @@ async function main() {
   await seedConnections(prisma);
   await seedRatings(prisma);
   await seedPapers(prisma);
+  await seedPosts(prisma, institutions);
 }
 
 main()

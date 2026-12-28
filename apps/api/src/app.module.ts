@@ -28,6 +28,7 @@ import { RankingModule } from './ranking/ranking.module';
 import { ClubUpdatesModule } from './club-updates/club-updates.module';
 import { WorkerDrainService } from './queue/worker-drain.service';
 import { TopicsModule } from './topics/topics.module';
+import { PostsModule } from './posts/posts.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -62,6 +63,7 @@ import { validateEnv } from './config/env';
     RankingModule,
     ClubUpdatesModule,
     TopicsModule,
+    PostsModule,
   ],
   controllers: [AppController],
   providers: [AppService, WorkerDrainService],
