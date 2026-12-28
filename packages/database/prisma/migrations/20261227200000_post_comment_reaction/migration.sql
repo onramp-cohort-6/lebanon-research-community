@@ -60,33 +60,52 @@ ALTER TABLE "post_comment" ADD CONSTRAINT "post_comment_body_check"
 ALTER TABLE "post_reaction" ADD CONSTRAINT "post_reaction_type_check"
   CHECK ("type" IN ('LIKE', 'CONGRATULATE'));
 
--- Whoever can read the post reads its comments and reactions: the inner read of
--- post goes through post's own policy, so the rule is written once. You write
--- in your own name, on a post you can read, and change only what is yours.
+-- Comments and reactions are for whoever finds the post in their feed: everyone
+-- for a public post, the members of today for a club's. An author who left the
+-- club still reads their post (post_select), but not its discussion. You write
+-- in your own name, and change only what is yours.
 -- post_comment has no DELETE policy: the app blanks a comment and keeps the
 -- row. A deleted post, club or account still cascades.
 ALTER TABLE post_comment ENABLE ROW LEVEL SECURITY;
 ALTER TABLE post_comment FORCE ROW LEVEL SECURITY;
 CREATE POLICY post_comment_read ON post_comment FOR SELECT TO cedar_app
-  USING (EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id));
+  USING (EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id
+    AND (p.visibility = 'PUBLIC' OR p.workspace_id IN (
+      SELECT m.workspace_id FROM public.membership m
+       WHERE m.user_id = (SELECT app.user_id())))));
 CREATE POLICY post_comment_write ON post_comment FOR INSERT TO cedar_app
   WITH CHECK (user_id = (SELECT app.user_id())
-    AND EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id));
+    AND EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id
+    AND (p.visibility = 'PUBLIC' OR p.workspace_id IN (
+      SELECT m.workspace_id FROM public.membership m
+       WHERE m.user_id = (SELECT app.user_id())))));
 CREATE POLICY post_comment_change ON post_comment FOR UPDATE TO cedar_app
   USING (user_id = (SELECT app.user_id()))
   WITH CHECK (user_id = (SELECT app.user_id())
-    AND EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id));
+    AND EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id
+    AND (p.visibility = 'PUBLIC' OR p.workspace_id IN (
+      SELECT m.workspace_id FROM public.membership m
+       WHERE m.user_id = (SELECT app.user_id())))));
 
 ALTER TABLE post_reaction ENABLE ROW LEVEL SECURITY;
 ALTER TABLE post_reaction FORCE ROW LEVEL SECURITY;
 CREATE POLICY post_reaction_read ON post_reaction FOR SELECT TO cedar_app
-  USING (EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id));
+  USING (EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id
+    AND (p.visibility = 'PUBLIC' OR p.workspace_id IN (
+      SELECT m.workspace_id FROM public.membership m
+       WHERE m.user_id = (SELECT app.user_id())))));
 CREATE POLICY post_reaction_write ON post_reaction FOR INSERT TO cedar_app
   WITH CHECK (user_id = (SELECT app.user_id())
-    AND EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id));
+    AND EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id
+    AND (p.visibility = 'PUBLIC' OR p.workspace_id IN (
+      SELECT m.workspace_id FROM public.membership m
+       WHERE m.user_id = (SELECT app.user_id())))));
 CREATE POLICY post_reaction_change ON post_reaction FOR UPDATE TO cedar_app
   USING (user_id = (SELECT app.user_id()))
   WITH CHECK (user_id = (SELECT app.user_id())
-    AND EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id));
+    AND EXISTS (SELECT 1 FROM public.post p WHERE p.id = post_id
+    AND (p.visibility = 'PUBLIC' OR p.workspace_id IN (
+      SELECT m.workspace_id FROM public.membership m
+       WHERE m.user_id = (SELECT app.user_id())))));
 CREATE POLICY post_reaction_delete ON post_reaction FOR DELETE TO cedar_app
   USING (user_id = (SELECT app.user_id()));

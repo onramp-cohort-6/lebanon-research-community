@@ -255,6 +255,9 @@ export function Discussion({ postId }: { postId: string }) {
     if (window.location.hash === '#comments') section.current?.scrollIntoView();
   }, []);
 
+  // The post is readable but its discussion is not: its author left the club
+  if (api.error?.status === 404) return null;
+
   return (
     <section
       ref={section}

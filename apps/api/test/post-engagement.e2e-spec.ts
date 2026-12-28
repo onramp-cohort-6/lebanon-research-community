@@ -328,6 +328,30 @@ describe('Comments, reactions and saved posts (e2e)', () => {
     });
   });
 
+  it('closes the discussion to an author who left the club, but not their post', async () => {
+    const post = await newPost(true);
+    const { id } = await comment('member', post, { body: 'Members only' });
+    const key = { workspaceId: ids.club!, userId: ids.author! };
+    await prisma.membership.delete({ where: { workspaceId_userId: key } });
+    try {
+      expect(await open('author', post)).toMatchObject({
+        viewerCanDelete: true,
+        commentCount: 0,
+      });
+      await as('author', 'get', `/posts/${post}/comments`).expect(404);
+      await as('author', 'post', `/posts/${post}/comments`)
+        .send({ body: 'Still here', parentId: id })
+        .expect(404);
+      await as('author', 'put', `/posts/${post}/reaction`)
+        .send({ type: 'LIKE' })
+        .expect(404);
+      await as('author', 'put', `/posts/${post}/save`).expect(404);
+      await as('author', 'delete', `/posts/${post}`).expect(204);
+    } finally {
+      await prisma.membership.create({ data: { ...key, role: 'MEMBER' } });
+    }
+  });
+
   it('answers 404 to a non-member on every route of a club post, as for no post at all', async () => {
     const post = await newPost(true);
     const { id } = await comment('member', post, { body: 'Members only' });

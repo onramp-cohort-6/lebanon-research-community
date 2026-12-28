@@ -20,8 +20,8 @@ import { decodeCursor, encodeCursor } from '../connections/connections.service';
 import { PrismaService } from '../database/prisma.service';
 import { ResearchersService } from '../researchers/researchers.service';
 import {
-  findVisible,
-  myWorkspaceIds,
+  myClubs,
+  NOT_FOUND,
   postSelect,
   reactionsOf,
   toResponses,
@@ -207,10 +207,11 @@ export class PostEngagementService {
   saved(userId: string, cursorValue?: string): Promise<PostFeedResponse> {
     const cursor = decodeCursor(cursorValue);
     return this.prisma.forUser(userId, async (tx) => {
+      const clubs = await myClubs(tx, userId);
       const rows = await tx.savedPost.findMany({
         where: {
           userId,
-          post: visibleTo(await myWorkspaceIds(tx, userId)),
+          post: visibleTo([...clubs.keys()]),
           ...(cursor && {
             OR: [
               { savedAt: { lt: cursor.at } },
@@ -229,6 +230,7 @@ export class PostEngagementService {
           tx,
           userId,
           page.map((row) => row.post),
+          clubs,
         ),
         nextCursor:
           rows.length > SAVED_PAGE_SIZE && last
@@ -246,18 +248,36 @@ export class PostEngagementService {
   ): Promise<T> {
     try {
       return await this.prisma.forUser(userId, async (tx) => {
-        await findVisible(tx, userId, postId);
+        await requireShared(tx, userId, postId);
         return work(tx);
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;
       // The post may have been deleted meanwhile: then this is a 404 as well
       await this.prisma.forUser(userId, (tx) =>
-        findVisible(tx, userId, postId),
+        requireShared(tx, userId, postId),
       );
       throw error;
     }
   }
+}
+
+/**
+ * A public post, or one of a club the user is in now. Narrower than opening a
+ * post: an author who left the club can still open and delete theirs, but its
+ * discussion belongs to the club.
+ */
+async function requireShared(
+  tx: Tx,
+  userId: string,
+  postId: string,
+): Promise<void> {
+  const clubs = await myClubs(tx, userId);
+  const post = await tx.post.findFirst({
+    where: { id: postId, ...visibleTo([...clubs.keys()]) },
+    select: { id: true },
+  });
+  if (!post) throw new NotFoundException(NOT_FOUND);
 }
 
 async function requireTopLevel(
