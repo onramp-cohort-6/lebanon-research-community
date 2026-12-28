@@ -23,7 +23,8 @@ and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
 `paper_chat`, `chat_message`, `chat_citation` (migration `chat`, task-27, D11),
 `paper_note` (migration `paper_note`, task-31),
 `paper_read` (migration `paper_read`, task-18, D11), and
-`workspace_subtopic` (migration `topics`, task-25).
+`workspace_subtopic` (migration `topics`, task-25), and
+`post` (migration `post`, task-41, D14).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
@@ -240,6 +241,22 @@ directory information, like membership: **read** by anyone (the club cards and
 the directory filter run outside any scope), **added and removed** only by an
 ADMIN of the club in scope. No UPDATE policy: the set is replaced.
 
+D14. **`post`** (task-41), the first table that mixes public and club rows.
+
+- **Read:** a public post by anyone, a club's by its members. The feed spans the
+  reader's clubs, so it runs in `forUser`. The policy reads the person's clubs
+  once per query instead of calling `app.is_member_of()` on each row, because a
+  filtered feed can scan thousands.
+  Its author too, after leaving the club, so they can still open and delete
+  what they wrote (it is no longer in their feed).
+- **Written** in your own name, publicly or in the club in scope; or as an
+  institution you administer (`app.is_organization_admin()`, whole institution,
+  not a unit), publicly only.
+- **Deleted** by its author, an admin of the institution it is from, or, for a
+  club post, a moderator or admin of that club in its scope (`app.is_moderator()`;
+  the club's `audit_log` records it as `CLUB_POST_DELETED`). No UPDATE policy: a
+  post is not edited.
+
 ## Production
 
 - The owner (`postgres`, or the managed database's admin user) runs the
@@ -268,8 +285,8 @@ ADMIN of the club in scope. No UPDATE policy: the set is replaced.
   only send mail. Later rule: a job acts for the user who started it, in
   `forWorkspace`. A scheduled job that spans clubs is decided when the first
   one exists (Decision Log trigger).
-- **Mixed-visibility tables** (public papers, posts, PROJECT_CONTEXT §5.6).
-  They don't exist yet, and their policies come with them.
+- **Mixed-visibility tables** (PROJECT_CONTEXT §5.6): their policies come with
+  them. `post` is D14.
 
 ## Order and size
 

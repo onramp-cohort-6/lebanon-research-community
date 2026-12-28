@@ -375,13 +375,13 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `CollaboratorSuggestion` | Stretch | task-46         |
 | `SessionAttendee`        | Stretch | task-44         |
 | `SessionPrep`            | Stretch | task-46         |
-| `Post`                   | Stretch | task-41         |
-| `PostAttachment`         | Stretch | task-59         |
+| `Post`                   | Stretch | built (task-41) |
+| `PostAttachment`         | Stretch | task-109        |
 | `PostComment`            | Stretch | task-59         |
 | `PostReaction`           | Stretch | task-59         |
-| `SavedPost`              | Stretch | task-59         |
+| `SavedPost`              | Stretch | task-108        |
 | `PostTopic`              | Stretch | task-46         |
-| `PublicPaperSummary`     | Stretch | task-53         |
+| `PublicPaperSummary`     | Stretch | task-107        |
 | `FeedDigest`             | Stretch | task-46         |
 | `Recommendation`         | Stretch | task-42         |
 | `RecommendationFeedback` | Stretch | task-42         |
@@ -1427,7 +1427,7 @@ Fix in this order and stop at the first step that is enough: the query itself (o
 
 ### The feed query
 
-The feed pages with a `(created_at, id)` cursor, never `OFFSET`. Public posts and club posts are read separately, so each half uses its own partial index, then merged:
+The feed pages with a `(created_at, id)` cursor, never `OFFSET`. Public posts and club posts are read separately, so each half uses its own partial index, then merged. The club half reads each club's newest posts on its own: one scan with `workspace_id = ANY (...)` is not in time order, so it read every post of every club (83 ms against 0.5 ms on 60,000 posts, task-41):
 
 ```sql
 (SELECT id, created_at FROM post
@@ -1436,17 +1436,22 @@ The feed pages with a `(created_at, id)` cursor, never `OFFSET`. Public posts an
  ORDER BY created_at DESC, id DESC
  LIMIT 20)
 UNION ALL
-(SELECT id, created_at FROM post
- WHERE visibility = 'WORKSPACE'
-   AND workspace_id = ANY ($my_workspace_ids)
-   AND (created_at, id) < ($cursor_at, $cursor_id)
- ORDER BY created_at DESC, id DESC
- LIMIT 20)
+(SELECT found.id, found.created_at
+ FROM unnest($my_workspace_ids) AS club(id)
+ CROSS JOIN LATERAL (
+   SELECT id, created_at FROM post
+   WHERE visibility = 'WORKSPACE'
+     AND workspace_id = club.id
+     AND (created_at, id) < ($cursor_at, $cursor_id)
+   ORDER BY created_at DESC, id DESC
+   LIMIT 20) AS found)
 ORDER BY created_at DESC, id DESC
 LIMIT 20;
 ```
 
 The page's posts, authors, attachments and counts are then loaded in batches with `WHERE id = ANY ($ids)`, never one query per post.
+
+> **Built (2026-12-27, task-41):** `post` with a person or an organization as author. Columns arrive with the feature that writes them, each with its checks and indexes: `author_unit_id` with unit posting (task-45), `attachment_type` and the `attached_*_id` columns with attachments (task-109), `ai_assisted` with AI writing help. `post_body_check` (1 to 3,000 characters) was added.
 
 ### Counts on posts
 

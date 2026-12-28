@@ -556,6 +556,15 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 | DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                                | — (204)                          | —           |
 | PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`         | `paperSaveResponseSchema`        | —           |
 
+### Posts
+
+| Method | Path         | Who                                                          | Request                         | Response                 | Extra limit |
+| :----- | :----------- | :----------------------------------------------------------- | :------------------------------ | :----------------------- | :---------- |
+| GET    | `/posts`     | signed in; club posts for members only                       | `postFeedRequestSchema` (query) | `postFeedResponseSchema` | —           |
+| POST   | `/posts`     | signed in (finished profile); club member; institution admin | `postCreateRequestSchema`       | `postResponseSchema`     | 30 per hour |
+| GET    | `/posts/:id` | signed in; a club's post is a 404 outside the club           | —                               | `postResponseSchema`     | —           |
+| DELETE | `/posts/:id` | its author, or an admin of the institution it is from        | —                               | — (204)                  | —           |
+
 ## AI integration
 
 Members read papers with AI help inside their workspace, so a club's text stays in the club. Every call goes through `AiService` (`apps/api/src/ai/ai.service.ts`) to one provider, Google Gemini. The reasons and the choice of models are in [AI provider](#ai-provider) and the Decision Log (2026-12-14).
@@ -753,6 +762,18 @@ The papers every signed-in user can browse (task-50, `apps/api/src/catalog/`): e
 **Topics and takeaway.** When a lookup finds a paper, the `paper-describe` queue makes one AI call with its public title and abstract and saves 0 to 3 subtopics of the fixed list and one plain-English sentence (`apps/api/src/papers/describe/`). The call belongs to no club and no person, so it counts against no club's quota. Subtopics outside the list are dropped, a paper with no abstract, or one the model cannot put in plain words, gets no sentence, and a paper that already has a sentence or a tag is not asked about again. A sentence that is blank, too long or holds a link is asked for again; on the last try the subtopics are saved without it. The 3 tries are spread over 1.5 to 3 minutes, to outlast the provider's limit per minute; if all fail, the paper stays without them until the next club adds it. Without `GEMINI_API_KEY` nothing is written: the fake provider's text would stay in the catalog.
 
 The words are kept in `paper.search_text`, a column Postgres generates, with a GIN index (the table has no row-level security, so the index is usable). `citation_count` comes from Crossref when a paper's details are looked up; arXiv has none.
+
+## Posts and the feed
+
+A post (task-41, `apps/api/src/posts/`) has one of six categories, plain text of up to 3,000 characters, and one author: a person, or an institution when an admin of the whole institution posts as it. It is `PUBLIC`, or `WORKSPACE` and then only for the members of one club or lab.
+
+- **Outside the club, its post does not exist.** Reading or deleting it answers the 404 of an unknown id, and posting in a club you are not in answers "Club not found." A `PUBLIC` post that names a club is refused with a 400, so a mistake never publishes to everyone what was meant for a club. Someone who leaves a club stops seeing its posts, their own included.
+- **Who deletes a post:** its author (also after leaving its club: they can still open it, though it is no longer in their feed), an admin of the institution it is from, or, for a member's club post, that club's moderators and admins. A moderator deletes in the club's scope, and the club's `audit_log` records it (`CLUB_POST_DELETED`).
+- **An institution posts publicly only**: it is not a member of any club. Its post names no person, so who posted or deleted it is in `audit_log` (`ORGANIZATION_POST_CREATED`, `ORGANIZATION_POST_DELETED`).
+- **`GET /posts`** returns 20 posts a page, newest first, with a `(created_at, id)` cursor. Filters combine with AND: `category`, `visibility`, `workspaceId`, `organizationId` (the institution's own posts and those of anyone who lists it as an affiliation, which is self-declared, not verified), `authorId` (a person) and `since` (`day`, `week`, `month`). A club you are not in gives an empty page.
+- **The query** is in `feed-query.ts`: the public half and each club's newest posts are read from their own partial index, then merged (`docs/DATABASE_DESIGN.md` §10).
+
+Comments and reactions are task-59, saved posts task-108, attachments task-109.
 
 ## Reading lists
 
@@ -1004,3 +1025,7 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-26 — `organizationId: null` on `PATCH /me` removes the primary affiliation; past ones stay as secondary — old achievements were done there (task-94)
 - 2026-12-26 — Ask passages label every paragraph (or the first and last, when a passage cannot be split), rebuilt from the reader's text when the prompt is made, not stored on the chunk — it needs no migration and no new embeddings, so papers already indexed are fixed too (task-97)
 - 2026-12-27 — A library search picks between words and meaning itself, words first and meaning only under 3 matches, not both every time — people should not need to know the difference, and an AI call per search would spend the club's monthly calls on searches a title answers. The 3 is a starting guess: a better match by meaning stays hidden behind 3 loose word matches (task-105)
+- 2026-12-27 — The feed is one route, `/posts`, not one under each club, and the service checks membership — it mixes public posts with those of all the reader's clubs, as "my sessions" does (task-41)
+- 2026-12-27 — An institution posts publicly only, and `audit_log` keeps which admin did it — an institution is in no club, and its post shows no person (task-41)
+- 2026-12-27 — `post` has only the columns something writes today; unit authors, attachments and the AI mark come with their features — a column nobody fills cannot be tested, and attachments first need a rule for when the attached item is deleted (task-41)
+- 2026-12-27 — The feed reads each club's newest posts with a lateral join, and the read policy lists the reader's clubs once per query — one scan over several clubs checked every club post one by one: 83 ms against 0.5 ms on 60,000 posts (task-41)
