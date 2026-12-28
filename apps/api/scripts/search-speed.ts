@@ -19,6 +19,7 @@ import { PrismaService } from '../src/database/prisma.service';
 import { MeiliClient } from '../src/search/meili.client';
 import type { QueryEmbeddingService } from '../src/search/query-embedding.service';
 import { SearchDocumentsService } from '../src/search/search-documents.service';
+import { engineCanAnswer } from '../src/search/search-text';
 import { SearchEngine, type SearchRequest } from '../src/search/search-engine';
 
 const BATCH = 2_000;
@@ -110,8 +111,15 @@ async function fill(papers: number, vectors: number): Promise<void> {
        AND base.n = mine.n % (SELECT count(*) FROM base)
        AND noise.n = (mine.n / (SELECT count(*) FROM base)) % 500`;
   } finally {
-    await owner.$executeRaw`ALTER TABLE paper ENABLE TRIGGER USER`;
-    await owner.$executeRaw`ALTER TABLE paper_author ENABLE TRIGGER USER`;
+    // Each on its own, and without hiding an error of the filling above
+    for (const table of ['paper', 'paper_author']) {
+      await owner
+        .$executeRawUnsafe(`ALTER TABLE ${table} ENABLE TRIGGER USER`)
+        .catch((error: unknown) => {
+          console.error(`The triggers of ${table} are still disabled:`, error);
+          process.exitCode = 1;
+        });
+    }
   }
   await owner.$executeRawUnsafe('VACUUM ANALYZE paper, paper_author');
 }
@@ -185,14 +193,17 @@ async function main() {
       select: { id: true, title: true },
       take: 100,
     });
-    const three = real.map((p) =>
-      p.title
-        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-        .split(/\s+/)
-        .filter((w) => w.length > 3)
-        .slice(0, 3)
-        .join(' '),
-    );
+    const three = real
+      .map((p) =>
+        p.title
+          .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length > 3)
+          .slice(0, 3)
+          .join(' '),
+      )
+      // PostgreSQL would answer the others
+      .filter(engineCanAnswer);
     const common = ['language', 'models', 'learning', 'data', 'training'];
     const broad = Array.from({ length: 20 }, (_, n) => common[n % 5]!);
     const [{ v: vector } = { v: '[]' }] = await owner.$queryRaw<

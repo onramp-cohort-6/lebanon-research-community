@@ -21,7 +21,11 @@ import {
   SEARCH_ENGINE,
 } from '../search/search.constants';
 import { QueryEmbeddingService } from '../search/query-embedding.service';
-import { asksForExactWords, engineCanAnswer } from '../search/search-text';
+import {
+  asksForExactWords,
+  engineCanAnswer,
+  withoutLooseDashes,
+} from '../search/search-text';
 import {
   decodeCatalogCursor,
   encodeCatalogCursor,
@@ -128,7 +132,7 @@ export class CatalogService {
     const found = await this.prisma.$queryRaw<{ id: string; key: number }[]>`
       SELECT p.id::text AS id, ${key} AS key
         FROM paper p
-       CROSS JOIN websearch_to_tsquery('english', ${query.q ?? ''}) AS s(query)
+       CROSS JOIN websearch_to_tsquery('english', ${withoutLooseDashes(query.q ?? '')}) AS s(query)
        WHERE ${Prisma.join(filters, ' AND ')}
        ORDER BY key DESC, p.id DESC
        LIMIT ${PAGE_SIZE + 1}`;

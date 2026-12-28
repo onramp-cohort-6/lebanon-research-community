@@ -152,11 +152,19 @@ function Results() {
         ) : !clubs.clubs ? (
           loading
         ) : clubs.clubs.length ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {clubs.clubs.map((club) => (
-              <ClubCard key={club.id} club={club} />
-            ))}
-          </div>
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {clubs.clubs.map((club) => (
+                <ClubCard key={club.id} club={club} />
+              ))}
+            </div>
+            {clubs.total !== undefined && clubs.total > clubs.clubs.length && (
+              <p className="text-center text-sm text-muted-foreground">
+                Showing the first {clubs.clubs.length} of {clubs.total} clubs.
+                Add a word to narrow the search.
+              </p>
+            )}
+          </>
         ) : (
           empty('clubs')
         ))}

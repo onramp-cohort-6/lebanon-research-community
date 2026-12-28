@@ -12,6 +12,7 @@ import {
 import { fuse } from './fuse';
 import { EMBEDDER, INDEX_SETTINGS, INDEX_VERSION } from './index-settings';
 import { MeiliError, type MeiliClient } from './meili.client';
+import { findsEverything } from './search-text';
 
 interface Results {
   hits: { id: string }[];
@@ -77,6 +78,8 @@ export function equals(field: string, value: string | boolean): string {
 export class SearchEngine {
   private readonly logger = new Logger(SearchEngine.name);
   private failures = 0;
+  /** Goes up with each failure that counts. */
+  private round = 0;
   private skipUntil = 0;
   private loggedAt = 0;
 
@@ -99,10 +102,12 @@ export class SearchEngine {
   /**
    * Null when Meilisearch cannot answer: the caller searches PostgreSQL. Never
    * throws, and stops asking for a while after several failures, so a server
-   * that hangs does not slow every search down.
+   * that hangs does not slow every search down. Null too for a text that would
+   * return everything.
    */
   async search(request: SearchRequest): Promise<SearchHits | null> {
-    if (!this.available) return null;
+    if (!this.available || findsEverything(request.q)) return null;
+    const { round } = this;
     try {
       const hits = request.vector
         ? await this.byBoth(request, request.vector)
@@ -110,7 +115,7 @@ export class SearchEngine {
       this.failures = 0;
       return hits;
     } catch (error) {
-      this.failed(request.kind, error);
+      this.failed(request.kind, error, round);
       return null;
     }
   }
@@ -166,13 +171,18 @@ export class SearchEngine {
     };
   }
 
-  private failed(kind: SearchKind, error: unknown) {
+  private failed(kind: SearchKind, error: unknown, round: number) {
     const missing =
       error instanceof MeiliError && error.code === 'index_not_found';
-    // A missing index answers at once: only slow or broken ones are skipped
-    if (!missing && ++this.failures >= BREAKER_FAILURES) {
-      this.failures = 0;
-      this.skipUntil = Date.now() + BREAKER_OPEN_MS;
+    // A missing index answers at once: only slow or broken ones are skipped.
+    // Searches that ran at the same time as one that already counted met the
+    // same slow moment: one pause in typing sends four
+    if (!missing && round === this.round) {
+      this.round++;
+      if (++this.failures >= BREAKER_FAILURES) {
+        this.failures = 0;
+        this.skipUntil = Date.now() + BREAKER_OPEN_MS;
+      }
     }
     if (Date.now() - this.loggedAt < LOG_AGAIN_MS) return;
     this.loggedAt = Date.now();

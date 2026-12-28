@@ -220,6 +220,16 @@ describe('Public search (e2e)', () => {
     it('needs every word, and understands phrases and excluded words', async () => {
       expect(await find(`cedar ${word}`)).toEqual(['forests']);
       expect(await find(`cedar floods ${word}`)).toEqual([]);
+      // A dash between words, as in a pasted title, excludes nothing
+      expect(await find(`${word} - mediterranean rivers`)).toEqual(
+        await find(`${word} mediterranean rivers`),
+      );
+      const away = jest.spyOn(search.engine, 'search').mockResolvedValue(null);
+      try {
+        expect(await find(`${word} - cedar`)).toEqual(['forests']);
+      } finally {
+        away.mockRestore();
+      }
       expect(await find(`"mediterranean rivers" ${word}`)).toEqual([
         'rivers',
         'forests',
@@ -345,6 +355,9 @@ describe('Public search (e2e)', () => {
       await find(`forests ${word} -pine`, { meaning: 'true' });
       await find(`forests ${word}`, { meaning: 'true', sort: 'new' });
       expect(embed).not.toHaveBeenCalled();
+      // A dash between words is not an excluded word
+      await find(`cedar - forests ${word}`, { meaning: 'true' });
+      expect(embed).toHaveBeenCalledTimes(1);
     });
 
     it('answers by keyword when the AI fails', async () => {
@@ -604,6 +617,16 @@ describe('Public search (e2e)', () => {
         'astro',
         'ocean',
       ]);
+    });
+
+    it('does not list every club for only an excluded word', async () => {
+      const { body } = (await get('/clubs?q=-pine&sort=newest').expect(
+        200,
+      )) as {
+        body: unknown;
+      };
+      const found = (body as ClubListResponse).clubs.map((c) => c.id);
+      expect(found).not.toContain(clubs.astro);
     });
 
     it('applies the filters, also the one that depends on who asks', async () => {

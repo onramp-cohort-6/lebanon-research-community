@@ -29,7 +29,10 @@ export const LOG_AGAIN_MS = 5 * 60_000;
 
 /** A search waits this long for Meilisearch, then PostgreSQL answers. */
 export const SEARCH_TIMEOUT_MS = 300;
-/** After this many failures in a row, searches skip Meilisearch for a while. */
+/**
+ * After this many failures in a row, searches skip Meilisearch for a while.
+ * Searches that fail at the same time count as one.
+ */
 export const BREAKER_FAILURES = 3;
 export const BREAKER_OPEN_MS = 30_000;
 

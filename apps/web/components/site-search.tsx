@@ -69,7 +69,8 @@ function groupsOf(
 
 /**
  * The search box of the header: a few matches while typing, everything on
- * Enter. The focus stays in the box; the arrow keys move through the matches.
+ * Enter. The focus stays in the box; the arrow keys choose a match for Enter to
+ * open. The mouse only opens one by a click: it may rest over the list by chance.
  */
 export function SiteSearch() {
   const router = useRouter();
@@ -196,10 +197,12 @@ export function SiteSearch() {
                 id={`site-search-${option.key}`}
                 role="option"
                 aria-selected={option.key === activeKey}
-                onClick={() => go(option.href)}
-                onMouseEnter={() => setActiveKey(option.key)}
+                aria-disabled={!isCurrent}
+                onClick={() => isCurrent && go(option.href)}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5',
+                  'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5',
+                  // Still the matches of the text before
+                  isCurrent ? 'cursor-pointer hover:bg-muted' : 'opacity-60',
                   option.key === activeKey && 'bg-muted',
                 )}
               >

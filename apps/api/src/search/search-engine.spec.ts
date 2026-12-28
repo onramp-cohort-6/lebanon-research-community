@@ -36,6 +36,26 @@ describe('SearchEngine.search', () => {
     await expect(ask(e)).resolves.toEqual({ ids: ['a'], total: 1 });
   });
 
+  it('counts searches that failed at the same time as one', async () => {
+    const e = engine();
+    const together = () =>
+      Promise.all(Array.from({ length: BREAKER_FAILURES + 1 }, () => ask(e)));
+    request.mockRejectedValue(new Error('timeout'));
+    for (let n = 1; n < BREAKER_FAILURES; n++) await together();
+    expect(e.available).toBe(true);
+    await together();
+    expect(e.available).toBe(false);
+  });
+
+  it('does not ask for a text that would return everything', async () => {
+    const e = engine();
+    const clubs = (q: string) => e.search({ kind: 'CLUB', q, limit: 5 });
+    await expect(clubs('-cedar')).resolves.toBeNull();
+    expect(request).not.toHaveBeenCalled();
+    request.mockResolvedValue(answer);
+    await expect(clubs('an')).resolves.not.toBeNull(); // the start of Anna
+  });
+
   it('counts only failures in a row', async () => {
     const e = engine();
     for (let n = 0; n < BREAKER_FAILURES * 2; n++) {
