@@ -13,6 +13,7 @@ import {
   LIBRARY_SEARCH_PROMPT_VERSION,
   MEANING_SEARCH_MIN_SIMILARITY,
   MEANING_SEARCH_RESULTS,
+  SEARCH_UNAVAILABLE,
 } from './papers.constants';
 import { paperInclude, paperOmit, toResponse } from './papers.service';
 
@@ -124,9 +125,7 @@ export class MeaningSearchService {
       this.logger.warn(
         `search by meaning in workspace ${scope.workspaceId}: ${error.message}`,
       );
-      throw new ServiceUnavailableException(
-        'Search is not available right now. Try again in a moment.',
-      );
+      throw new ServiceUnavailableException(SEARCH_UNAVAILABLE);
     }
   }
 }

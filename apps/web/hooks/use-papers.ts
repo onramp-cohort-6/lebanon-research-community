@@ -78,7 +78,11 @@ export function useLibrarySearch(workspaceId: string) {
         );
         if (run === latest.current) setResults(found.results);
       } catch (error) {
-        if (run === latest.current) throw error;
+        if (run === latest.current) {
+          // The results of an earlier search must not pass for this one's
+          setResults(null);
+          throw error;
+        }
       } finally {
         if (run === latest.current) setSearching(false);
       }

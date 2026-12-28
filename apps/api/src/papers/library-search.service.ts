@@ -1,4 +1,9 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type {
   LibrarySearchResponse,
   LibrarySearchResult,
@@ -10,7 +15,9 @@ import { KeywordSearchService } from './keyword-search.service';
 import { MeaningSearchService } from './meaning-search.service';
 import {
   ENOUGH_KEYWORD_RESULTS,
+  MEANING_SEARCH_ONLY_WAIT_MS,
   MEANING_SEARCH_WAIT_MS,
+  SEARCH_UNAVAILABLE,
 } from './papers.constants';
 
 /**
@@ -40,9 +47,10 @@ export class LibrarySearchService {
     if (byWords.length >= ENOUGH_KEYWORD_RESULTS || EXACT_SEARCH.test(query)) {
       return { results: byWords };
     }
+    const search = this.searchByMeaning(scope, query);
     const byMeaning = byWords.length
-      ? await noneIfUnavailable(this.searchByMeaning(scope, query))
-      : await this.searchByMeaning(scope, query);
+      ? await noneIfUnavailable(withTimeLimit(search, MEANING_SEARCH_WAIT_MS))
+      : await withTimeLimit(search, MEANING_SEARCH_ONLY_WAIT_MS);
     const found = new Set(byWords.map(({ paper }) => paper.id));
     return {
       results: [
@@ -67,6 +75,22 @@ export class LibrarySearchService {
   }
 }
 
+/** A search still running after this long counts as unavailable. */
+async function withTimeLimit<T>(search: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const tooSlow = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new ServiceUnavailableException(SEARCH_UNAVAILABLE)),
+      ms,
+    );
+  });
+  try {
+    return await Promise.race([search, tooSlow]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * The papers found by words are worth showing without the others: when the AI
  * is slow, down or past a limit, the search by meaning adds nothing.
@@ -74,17 +98,11 @@ export class LibrarySearchService {
 async function noneIfUnavailable(
   search: Promise<LibrarySearchResult[]>,
 ): Promise<LibrarySearchResult[]> {
-  let timer: NodeJS.Timeout | undefined;
-  const tooSlow = new Promise<LibrarySearchResult[]>((resolve) => {
-    timer = setTimeout(() => resolve([]), MEANING_SEARCH_WAIT_MS);
-  });
   try {
-    return await Promise.race([search, tooSlow]);
+    return await search;
   } catch (error) {
     if (isUnavailable(error)) return [];
     throw error;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

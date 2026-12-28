@@ -8,7 +8,10 @@ import { TooManyRequestsException } from '../common/exceptions';
 import { KeywordSearchService } from './keyword-search.service';
 import { LibrarySearchService } from './library-search.service';
 import { MeaningSearchService } from './meaning-search.service';
-import { MEANING_SEARCH_WAIT_MS } from './papers.constants';
+import {
+  MEANING_SEARCH_ONLY_WAIT_MS,
+  MEANING_SEARCH_WAIT_MS,
+} from './papers.constants';
 
 const scope = {
   workspaceId: 'workspace-1',
@@ -128,6 +131,22 @@ describe('LibrarySearchService', () => {
       const results = found();
       await jest.advanceTimersByTimeAsync(MEANING_SEARCH_WAIT_MS);
       await expect(results).resolves.toEqual(['a']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('answers 503 for a slow AI when no paper has the words', async () => {
+    jest.useFakeTimers();
+    try {
+      byWords.mockResolvedValue([]);
+      byMeaning.mockReturnValue(new Promise(() => {}));
+
+      const refused = expect(found()).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      await jest.advanceTimersByTimeAsync(MEANING_SEARCH_ONLY_WAIT_MS);
+      await refused;
     } finally {
       jest.useRealTimers();
     }

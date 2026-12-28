@@ -131,6 +131,9 @@ describe('Library keyword search (e2e)', () => {
       [],
       'QUEUED',
     );
+    ids.dashed = await paper('A', {
+      title: 'Quince orchards - frost in Akkar',
+    });
     ids.reindexing = await paper(
       'A',
       { title: 'Half read' },
@@ -175,6 +178,20 @@ describe('Library keyword search (e2e)', () => {
     });
     // "ring" finds "rings": words match by their stem
     expect(matched(result!)).toEqual(['growth', 'rings']);
+  });
+
+  it.each([
+    'Quince orchards - frost in Akkar',
+    'frost - quince',
+    '- frost quince',
+    'quince --- frost',
+  ])('takes a dash with spaces around it for punctuation: %s', async (q) => {
+    const results = await found('nada', 'A', q);
+    expect(results.map((r) => r.paper.id)).toEqual([ids.dashed]);
+  });
+
+  it('still leaves out papers with a -word', async () => {
+    expect(await found('nada', 'A', 'quince -frost')).toEqual([]);
   });
 
   it('finds a paper by its authors, with no snippet', async () => {

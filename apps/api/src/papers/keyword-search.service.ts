@@ -19,6 +19,13 @@ interface MatchRow {
   abstract: string | null;
 }
 
+/**
+ * A dash with spaces around it is punctuation, as in "Cedar - growth", but
+ * websearch_to_tsquery reads it as "without growth": the paper with exactly
+ * that title would not match.
+ */
+const SPACED_DASH = /(^|\s)-+(?=\s|$)/g;
+
 /** Search by keyword in a workspace's own papers (task-24). */
 @Injectable()
 export class KeywordSearchService {
@@ -32,7 +39,11 @@ export class KeywordSearchService {
       scope.workspaceId,
       scope.userId,
       async (tx) => {
-        const matches = await this.match(tx, scope.workspaceId, q);
+        const matches = await this.match(
+          tx,
+          scope.workspaceId,
+          q.replace(SPACED_DASH, '$1'),
+        );
         const papers = await tx.workspacePaper.findMany({
           where: { id: { in: matches.map((row) => row.workspacePaperId) } },
           include: paperInclude,

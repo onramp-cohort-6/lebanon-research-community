@@ -68,8 +68,17 @@ export const MEANING_SEARCH_RESULTS = 10; // papers
  */
 export const MEANING_SEARCH_MIN_SIMILARITY = 0.64;
 
+export const SEARCH_UNAVAILABLE =
+  'Search is not available right now. Try again in a moment.';
+
 // One library search over both (task-105)
 /** With this many papers found by words, the AI call by meaning is saved. */
 export const ENOUGH_KEYWORD_RESULTS = 3;
 /** How long papers already found by words wait for the search by meaning. */
 export const MEANING_SEARCH_WAIT_MS = 5_000;
+/**
+ * How long a search with no paper found by words waits for it. Under the 15 s
+ * after which the web app gives up (apps/web/lib/api.ts), so the person gets
+ * our answer, not a timeout.
+ */
+export const MEANING_SEARCH_ONLY_WAIT_MS = 10_000;
