@@ -14,3 +14,4 @@ export * from './notifications';
 export * from './library';
 export * from './email';
 export * from './search';
+export * from './posts';

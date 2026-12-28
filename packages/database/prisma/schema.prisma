@@ -80,6 +80,7 @@ model User {
   paperRatings           PaperRating[]
   collections            Collection[]
   interests              ResearcherInterest[]
+  posts                  Post[]
 
   @@map("user_account")
   @@schema("public")
@@ -246,6 +247,7 @@ model Organization {
   workspaces   Workspace[]
   achievements Achievement[]
   ranking      InstitutionRanking?
+  posts        Post[]
 
   @@index([status], map: "organization_status_idx")
   @@index([parentId], map: "organization_parent_id_idx")
@@ -409,6 +411,7 @@ model Workspace {
   files         StoredFile[]
   paperRatings  PaperRating[]
   subtopics     WorkspaceSubtopic[]
+  posts         Post[]
 
   @@index([kind, rankScore(sort: Desc)], map: "workspace_kind_rank_score_idx") // the club directory
   @@index([founderId], map: "workspace_founder_id_idx")
@@ -1131,5 +1134,33 @@ model SearchQueryEmbedding {
   @@id([queryHash, model], map: "search_query_embedding_pkey")
   @@index([lastUsedAt], map: "search_query_embedding_last_used_at_idx")
   @@map("search_query_embedding")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------- posts
+
+// A post in the feed (task-41), public or for the members of one club or lab.
+// Its author is one person or one organization, never both. No counter
+// columns: comments and reactions are counted per page (task-59). Who may read
+// and write a row is row-level security in the migration.
+model Post {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  authorUserId         String?  @map("author_user_id") @db.Uuid // CHECK post_one_author_check
+  authorOrganizationId String?  @map("author_organization_id") @db.Uuid
+  category             String // CHECK post_category_check
+  visibility           String // CHECK post_visibility_check: PUBLIC, WORKSPACE
+  workspaceId          String?  @map("workspace_id") @db.Uuid // set exactly when WORKSPACE: CHECK post_workspace_visibility_check
+  body                 String // CHECK post_body_check: 1 to 3000 characters
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  authorUser         User?         @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  authorOrganization Organization? @relation(fields: [authorOrganizationId], references: [id], onDelete: Restrict)
+  workspace          Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // The feed's two partial indexes, post_public_feed_idx and
+  // post_workspace_feed_idx, are in the migration
+  @@index([authorUserId, createdAt(sort: Desc)], map: "post_author_user_id_created_at_idx")
+  @@index([authorOrganizationId, createdAt(sort: Desc)], map: "post_author_organization_id_created_at_idx")
+  @@map("post")
   @@schema("public")
 }

@@ -30,6 +30,7 @@ import { WorkerDrainService } from './queue/worker-drain.service';
 import { TopicsModule } from './topics/topics.module';
 import { SuggestModule } from './suggest/suggest.module';
 import { SearchModule } from './search/search.module';
+import { PostsModule } from './posts/posts.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -66,6 +67,7 @@ import { validateEnv } from './config/env';
     TopicsModule,
     SearchModule,
     SuggestModule,
+    PostsModule,
   ],
   controllers: [AppController],
   providers: [AppService, WorkerDrainService],

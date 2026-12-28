@@ -559,6 +559,15 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 | DELETE | `/me/collections/:id/papers/:paperId` | signed in (owner)     | —                                    | — (204)                          | —           |
 | PUT    | `/papers/:id/collections`             | signed in (own lists) | `paperSaveRequestSchema`             | `paperSaveResponseSchema`        | —           |
 
+### Posts
+
+| Method | Path         | Who                                                          | Request                         | Response                 | Extra limit |
+| :----- | :----------- | :----------------------------------------------------------- | :------------------------------ | :----------------------- | :---------- |
+| GET    | `/posts`     | signed in; club posts for members only                       | `postFeedRequestSchema` (query) | `postFeedResponseSchema` | —           |
+| POST   | `/posts`     | signed in (finished profile); club member; institution admin | `postCreateRequestSchema`       | `postResponseSchema`     | 30 per hour |
+| GET    | `/posts/:id` | signed in; a club's post is a 404 outside the club           | —                               | `postResponseSchema`     | —           |
+| DELETE | `/posts/:id` | its author, or an admin of the institution it is from        | —                               | — (204)                  | —           |
+
 ## AI integration
 
 Members read papers with AI help inside their workspace, so a club's text stays in the club. Every call goes through `AiService` (`apps/api/src/ai/ai.service.ts`) to one provider, Google Gemini. The reasons and the choice of models are in [AI provider](#ai-provider) and the Decision Log (2026-12-14).
@@ -782,7 +791,7 @@ search -> API -> Meilisearch (ids) -> PostgreSQL (the cards, checked again) -> b
 - **Meaning, papers only.** The `search-embed` queue gives each found paper a vector, 100 per call, every minute; a trigger empties it when the title or abstract changes. With `meaning=true` the first 200 papers by keyword and the 50 closest in meaning become one list by reciprocal rank fusion (`fuse.ts`), so a paper both found comes first. The text embedded is `title: … | text: …`, the form the model reads documents in. Papers scoring under 0.8 are left out: a search for something we do not have finds nothing. The web app sends it on Enter only.
 - **Query cache.** The vector of a search is kept in `search_query_embedding` (PostgreSQL), keyed by a hash of the normalized text and the model, and deleted 30 days after its last use. A cached search makes no AI call. A new one counts against 20 a minute per user and gets 1.5 s; past either, the search is by keyword.
 - **As you type.** `GET /search/suggest` gives up to 4 papers and 3 of each other kind, by keyword, from the same services as the full lists.
-- **Meilisearch down.** Meilisearch stops ranking after 150 ms and answers with what it has. A search waits 300 ms; after 3 failures the API uses PostgreSQL for 30 s, then tries again. Then there is no typo tolerance and no search by meaning, and the next page of a list that Meilisearch began answers 503, since PostgreSQL has another order. `/ready` does not depend on it. Without `MEILI_URL` the API uses PostgreSQL only.
+- **Meilisearch down.** Meilisearch stops ranking after 150 ms and answers with what it has. A search waits 300 ms; after 3 failures in a row the API uses PostgreSQL for 30 s, then tries again. Searches that fail at the same time count as one, because one pause in typing sends four. Then there is no typo tolerance and no search by meaning, and the next page of a list that Meilisearch began answers 503, since PostgreSQL has another order. `/ready` does not depend on it. Without `MEILI_URL` the API uses PostgreSQL only.
 - **Nothing is lost.** An outbox row is deleted only after Meilisearch confirms it, and the job sends the row as it is at that moment, so a repeat or a late run does no harm. After 10 minutes of failures it logs an error, "search index is behind": put the alert there.
 - **Rebuild and repair.** A missing index is built at startup. Every night at 03:30 Asia/Beirut a job compares both sides and repairs differences. `npm run search:rebuild` fills a new index and swaps it in while the old one answers. After a change to `index-settings.ts` or to the documents, raise `INDEX_VERSION`.
 - **Production.** The API needs a key with `search`, `documents.*`, `indexes.*`, `settings.*` and `tasks.get` on `cedarscholar_*`, not the master key, and the port must not be public. The free edition runs on one server; past what one holds, the choice is its paid edition or OpenSearch.
@@ -820,6 +829,18 @@ Finding a paper by its idea gets harder as the catalog grows, because more simil
 - **Not measured:** more than 103,000 papers, a server of its own (everything ran on one busy laptop), and the time of the AI call that the query cache saves.
 - **Memory.** The index was 0.9 GB with Meilisearch limited to 1 GB, and a full rebuild took 5 minutes. A first version with a bigger index did not fit, and its last batches took up to two minutes each: give Meilisearch more memory than its index.
 - **What the measurement changed.** `proximityPrecision: byAttribute` cut a three-word search inside Meilisearch from 20 to 3 ms and the rebuild from 17 to 5 minutes, with the same quality. Reading 200 instead of 1,000 matches by keyword made the combined search fit its 300 ms.
+
+## Posts and the feed
+
+A post (task-41, `apps/api/src/posts/`) has one of six categories, plain text of up to 3,000 characters, and one author: a person, or an institution when an admin of the whole institution posts as it. It is `PUBLIC`, or `WORKSPACE` and then only for the members of one club or lab.
+
+- **Outside the club, its post does not exist.** Reading or deleting it answers the 404 of an unknown id, and posting in a club you are not in answers "Club not found." A `PUBLIC` post that names a club is refused with a 400, so a mistake never publishes to everyone what was meant for a club. Someone who leaves a club stops seeing its posts, their own included.
+- **Who deletes a post:** its author (also after leaving its club: they can still open it, though it is no longer in their feed), an admin of the institution it is from, or, for a member's club post, that club's moderators and admins. A moderator deletes in the club's scope, and the club's `audit_log` records it (`CLUB_POST_DELETED`).
+- **An institution posts publicly only**: it is not a member of any club. Its post names no person, so who posted or deleted it is in `audit_log` (`ORGANIZATION_POST_CREATED`, `ORGANIZATION_POST_DELETED`).
+- **`GET /posts`** returns 20 posts a page, newest first, with a `(created_at, id)` cursor. Filters combine with AND: `category`, `visibility`, `workspaceId`, `organizationId` (the institution's own posts and those of anyone who lists it as an affiliation, which is self-declared, not verified), `authorId` (a person) and `since` (`day`, `week`, `month`). A club you are not in gives an empty page.
+- **The query** is in `feed-query.ts`: the public half and each club's newest posts are read from their own partial index, then merged (`docs/DATABASE_DESIGN.md` §10).
+
+Comments and reactions are task-59, saved posts task-108, attachments task-109.
 
 ## Reading lists
 
@@ -1078,3 +1099,7 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-27 — Public paper vectors stay on Gemini, not Qwen3 Embedding 8B through OpenRouter, which the scraper project uses — for 40 ideas among 831 papers, by meaning alone, Gemini had the right paper in the first 10 for 39, Qwen for 34 with the scraper's stored vectors and at best 37 with new ones; Qwen costs a fifteenth as much, but all 2,695 imported papers cost about 13 cents with Gemini (task-111)
 - 2026-12-27 — A public paper is embedded as `title: … | text: …`, not as plain text — ideas found in the first 10 went from 88% to 93% at the same cost; an AI re-ranking of the results was not tried, it would add a model call to every new search (task-111)
 - 2026-12-27 — A small HTTP client of our own for Meilisearch — the official one is ESM only, and the API builds to CommonJS (task-111)
+- 2026-12-27 — The feed is one route, `/posts`, not one under each club, and the service checks membership — it mixes public posts with those of all the reader's clubs, as "my sessions" does (task-41)
+- 2026-12-27 — An institution posts publicly only, and `audit_log` keeps which admin did it — an institution is in no club, and its post shows no person (task-41)
+- 2026-12-27 — `post` has only the columns something writes today; unit authors, attachments and the AI mark come with their features — a column nobody fills cannot be tested, and attachments first need a rule for when the attached item is deleted (task-41)
+- 2026-12-27 — The feed reads each club's newest posts with a lateral join, and the read policy lists the reader's clubs once per query — one scan over several clubs checked every club post one by one: 83 ms against 0.5 ms on 60,000 posts (task-41)

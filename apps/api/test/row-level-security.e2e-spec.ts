@@ -751,6 +751,140 @@ describe('Row-level security (database)', () => {
     });
   });
 
+  describe('post (task-41)', () => {
+    const body = label('post');
+    let publicPost: string;
+    let clubPost: string;
+    const row = (extra: Record<string, unknown>) => ({
+      category: 'DISCUSSION',
+      visibility: 'PUBLIC',
+      body,
+      ...extra,
+    });
+    const visible = (workspaceId: string | null, userId: string | null) =>
+      scoped(workspaceId, userId, async (tx) =>
+        (await tx.post.findMany({ where: { body }, select: { id: true } })).map(
+          (p) => p.id,
+        ),
+      );
+
+    beforeAll(async () => {
+      publicPost = (
+        await ownerPrisma().post.create({ data: row({ authorUserId: admin }) })
+      ).id;
+      clubPost = (
+        await ownerPrisma().post.create({
+          data: row({
+            authorUserId: admin,
+            visibility: 'WORKSPACE',
+            workspaceId: clubA,
+          }),
+        })
+      ).id;
+    });
+
+    it('shows a club post to the club’s members only, and a public one to anyone', async () => {
+      expect((await visible(null, member)).sort()).toEqual(
+        [publicPost, clubPost].sort(),
+      );
+      expect(await visible(null, outsider)).toEqual([publicPost]);
+      expect(await visible(clubA, outsider)).toEqual([publicPost]);
+      expect(await visible(null, null)).toEqual([publicPost]);
+    });
+
+    it("refuses a post in someone else's name, in another club, or as an institution", async () => {
+      const organization = await ownerPrisma().organization.create({
+        data: {
+          name: label('org'),
+          shortName: label('org'),
+          kind: 'UNIVERSITY',
+          status: 'ACTIVE',
+        },
+      });
+      const attempts: [string | null, Record<string, unknown>][] = [
+        [null, { authorUserId: admin }],
+        [null, { authorOrganizationId: organization.id }],
+        [
+          clubB,
+          { authorUserId: member, visibility: 'WORKSPACE', workspaceId: clubB },
+        ],
+        // A member, but with no club in scope
+        [
+          null,
+          { authorUserId: member, visibility: 'WORKSPACE', workspaceId: clubA },
+        ],
+      ];
+      for (const [scope, extra] of attempts) {
+        await expect(
+          scoped(scope, member, (tx) => tx.post.create({ data: row(extra) })),
+        ).rejects.toThrow(REFUSED);
+      }
+      await ownerPrisma().organization.delete({
+        where: { id: organization.id },
+      });
+    });
+
+    it('is changed by nobody and deleted by its author only', async () => {
+      const count = (userId: string, work: 'updateMany' | 'deleteMany') =>
+        scoped(null, userId, async (tx) =>
+          work === 'updateMany'
+            ? tx.post.updateMany({
+                where: { id: publicPost },
+                data: { category: 'EVENT' },
+              })
+            : tx.post.deleteMany({ where: { id: publicPost } }),
+        );
+      expect(await count(admin, 'updateMany')).toEqual({ count: 0 });
+      expect(await count(member, 'deleteMany')).toEqual({ count: 0 });
+      expect(await count(admin, 'deleteMany')).toEqual({ count: 1 });
+    });
+
+    it("lets a club's admin delete a member's club post, in the club's scope only", async () => {
+      const mine = (
+        await ownerPrisma().post.create({
+          data: row({
+            authorUserId: member,
+            visibility: 'WORKSPACE',
+            workspaceId: clubA,
+          }),
+        })
+      ).id;
+      const remove = (scope: string | null, userId: string) =>
+        scoped(scope, userId, (tx) =>
+          tx.post.deleteMany({ where: { id: mine } }),
+        );
+      expect(await remove(null, admin)).toEqual({ count: 0 }); // no club in scope
+      expect(await remove(clubB, admin)).toEqual({ count: 0 });
+      expect(await remove(clubA, outsider)).toEqual({ count: 0 });
+      expect(await remove(clubA, admin)).toEqual({ count: 1 });
+    });
+
+    it('lets an author who left the club still read their post', async () => {
+      const key = { workspaceId: clubA, userId: member };
+      const mine = (
+        await ownerPrisma().post.create({
+          data: row({
+            authorUserId: member,
+            visibility: 'WORKSPACE',
+            workspaceId: clubA,
+          }),
+        })
+      ).id;
+      await ownerPrisma().membership.delete({
+        where: { workspaceId_userId: key },
+      });
+      try {
+        expect(await visible(null, member)).toContain(mine);
+        expect(await visible(null, outsider)).not.toContain(mine);
+      } finally {
+        await ownerPrisma().membership.create({
+          data: { ...key, role: 'MEMBER' },
+        });
+        await ownerPrisma().post.delete({ where: { id: mine } });
+      }
+    });
+  });
+
   it('has forced RLS and a policy on every table with a workspace_id column', async () => {
     const tables = await prisma.$queryRaw<
       {
