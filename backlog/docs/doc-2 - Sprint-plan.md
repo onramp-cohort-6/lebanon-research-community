@@ -95,7 +95,7 @@ Before the first sprint we checked that the board covers the whole product, in t
 | `/me/recommendations` | Stretch: task-42 |
 | `/ai/post-assist`, `/ai/post-tags`, `/me/digest`, `/me/collaborators`, `/me/achievements/extract`, `/papers/:id/ai/terms`, `/workspaces/:wid/ask`, `/workspaces/:wid/sessions/:sid/prep` | Stretch: task-46 |
 | `/me/notifications`, `/me/notifications/read` | task-52 |
-| `/papers/:id/ai/:mode`, `/papers/semantic-search` | Stretch: task-53 |
+| `/papers/:id/ai/:mode`, `/papers/semantic-search` | Stretch: task-107, task-53 |
 
 What the screens lack, so a task builds it: a create-club form (task-6), an invite form and an accept page (task-14), club settings (task-49), a keyword search box and a search by meaning box in a club's library (task-24, task-21; the only search by meaning box today is on the public Papers page), the institution leaderboard (task-35). From the guide, not the screens: an API-wide rate limit and a safe error handler (task-51).
 
@@ -112,7 +112,7 @@ What the screens lack, so a task builds it: a create-club form (task-6), an invi
 | Database design §8 | Unit endpoints and the unit admin rule; links between organizations | task-45, task-60 |
 | Database design §9 | The MCP plan, split by its build order: sign-in and settings page, workspace grants and the admin block, the other tools, `manage_library` | cut 2026-12-13 (task-63): task-43, task-56, task-57, task-58 archived |
 | Database design §10 | Keyset pagination and EXPLAIN plans for new indexes (How we work); feed query and CHECK constraints; retention jobs | doc-1, task-41, task-61 |
-| Database design §11 | A paper's PDF is readable only by its workspace's members; post attachments | task-17, task-59 |
+| Database design §11 | A paper's PDF is readable only by its workspace's members; post attachments | task-17, task-109 |
 | Decision Log | Reading lists are personal with one default; the verification queue's history | task-33, task-12 |
 | The code | The console approves institution requests, but nothing sends one and approval names no admin | task-55 |
 | The code (TODO) | A real email provider in production | task-47 |

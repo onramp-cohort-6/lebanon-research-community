@@ -376,12 +376,12 @@ Every table is in the phase of the task that builds it (`backlog/`): **Core** is
 | `SessionAttendee`        | Stretch | task-44         |
 | `SessionPrep`            | Stretch | task-46         |
 | `Post`                   | Stretch | task-41         |
-| `PostAttachment`         | Stretch | task-59         |
+| `PostAttachment`         | Stretch | task-109        |
 | `PostComment`            | Stretch | task-59         |
 | `PostReaction`           | Stretch | task-59         |
-| `SavedPost`              | Stretch | task-59         |
+| `SavedPost`              | Stretch | task-108        |
 | `PostTopic`              | Stretch | task-46         |
-| `PublicPaperSummary`     | Stretch | task-53         |
+| `PublicPaperSummary`     | Stretch | task-107        |
 | `FeedDigest`             | Stretch | task-46         |
 | `Recommendation`         | Stretch | task-42         |
 | `RecommendationFeedback` | Stretch | task-42         |
