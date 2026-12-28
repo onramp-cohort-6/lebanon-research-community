@@ -67,15 +67,17 @@ describe('LibrarySearchService', () => {
     expect(byMeaning).not.toHaveBeenCalled();
   });
 
-  it.each(['self-attention', 'why do trees grow - and when', 'a 5" pipe'])(
-    'does not take %s for an exact search',
-    async (query) => {
-      byWords.mockResolvedValue([]);
-      byMeaning.mockResolvedValue(papers('a'));
+  it.each([
+    'self-attention',
+    'why do trees grow - and when',
+    'a 5" pipe',
+    'how do cedars survive at -5 degrees',
+  ])('does not take %s for an exact search', async (query) => {
+    byWords.mockResolvedValue([]);
+    byMeaning.mockResolvedValue(papers('a'));
 
-      await expect(found(query)).resolves.toEqual(['a']);
-    },
-  );
+    await expect(found(query)).resolves.toEqual(['a']);
+  });
 
   const unavailable = [
     new ServiceUnavailableException('Search is not available right now.'),

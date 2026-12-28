@@ -13,8 +13,11 @@ import {
   MEANING_SEARCH_WAIT_MS,
 } from './papers.constants';
 
-/** "Quoted words" or a -word: the person wants exactly these words. */
-const EXACT_SEARCH = /"[^"]+"|(^|\s)-[\p{L}\p{N}"]/u;
+/**
+ * "Quoted words" or a -word: the person wants exactly these words. Not -5: in
+ * a question it is a number, though the search by words reads it as "without 5".
+ */
+const EXACT_SEARCH = /"[^"]+"|(^|\s)-[\p{L}"]/u;
 
 /**
  * The one search of a workspace's library (task-105). The person never picks
