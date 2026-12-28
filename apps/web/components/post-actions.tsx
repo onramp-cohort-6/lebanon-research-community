@@ -25,6 +25,22 @@ const REACTIONS = {
   },
 } as const;
 
+/** Runs a change unless the last one is still being sent, so they land in order. */
+function useOneAtATime() {
+  const busy = useRef(false);
+  return async (work: () => Promise<void>, fallback: string) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await work();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : fallback);
+    } finally {
+      busy.current = false;
+    }
+  };
+}
+
 /**
  * Reactions, comments, save and share. An achievement leads with
  * "Congratulate"; everything else offers "Like" only. A club's post has no
@@ -39,26 +55,17 @@ export function PostActions({
 }) {
   const setReaction = useReact();
   const setSaved = useSavePost();
-  const busy = useRef(false); // one change at a time, so they land in order
+  // Each on its own: a save must not be lost while a reaction is being sent
+  const runReaction = useOneAtATime();
+  const runSave = useOneAtATime();
 
-  const run = async (work: () => Promise<void>, fallback: string) => {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      await work();
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : fallback);
-    } finally {
-      busy.current = false;
-    }
-  };
   const react = (type: PostReactionType) =>
-    run(
+    runReaction(
       () => setReaction(post, post.viewerReaction === type ? null : type),
       'Your reaction was not saved.',
     );
   const toggleSave = () =>
-    run(async () => {
+    runSave(async () => {
       const next = !post.viewerHasSaved;
       await setSaved(post.id, next);
       toast.success(next ? 'Post saved' : 'Removed from saved posts');
