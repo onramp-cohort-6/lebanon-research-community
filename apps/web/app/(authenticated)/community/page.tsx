@@ -35,9 +35,7 @@ function Directory() {
   const params = useSearchParams();
   const [q, setQ] = useState(params.get('q') ?? '');
   const [city, setCity] = useState('');
-  const [organizationId, setOrganizationId] = useState(
-    params.get('organizationId') ?? undefined,
-  );
+  const [organizationId, setOrganizationId] = useState<string | undefined>();
   const [location, setLocation] = useState<ResearcherListRequest['location']>();
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [subtopic, setSubtopic] = useState<string | undefined>();
@@ -243,15 +241,10 @@ function Directory() {
   );
 }
 
-/** A link to another search or institution starts the directory again. */
-function DirectoryOfLink() {
-  return <Directory key={useSearchParams().toString()} />;
-}
-
 export default function CommunityPage() {
   return (
     <Suspense>
-      <DirectoryOfLink />
+      <Directory />
     </Suspense>
   );
 }

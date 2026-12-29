@@ -22,7 +22,6 @@ This project is derived from the bootcamp starter Chris Shaddad gave us, [chriss
 | Web         | Next.js 16 (App Router), React 19, Tailwind v4, shadcn/ui, SWR     |
 | Database    | PostgreSQL 18 via Prisma                                           |
 | Queue       | Redis + BullMQ                                                     |
-| Search      | Meilisearch, with PostgreSQL as the fallback                       |
 | Email (dev) | Mailpit                                                            |
 | Files       | S3-compatible bucket: RustFS locally, Cloudflare R2 in production  |
 | Build       | Turborepo                                                          |
@@ -49,7 +48,7 @@ npm run dev
 - Mailpit (catches every email the app sends): <http://localhost:8025>
 - Storage console (uploaded photos and PDFs): <http://localhost:9001>, user `cedarscholar`, password `cedarscholar-dev-secret`
 
-`npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Meilisearch + Mailpit + storage, applies the migrations and seeds sample data. It is safe to re-run: it never overwrites a value in your `.env` files, and it adds any key that `.env.example` gained since (after pulling task-77, for example, `SMTP_URL` and `MAILPIT_API_URL`), printing only the key names.
+`npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Mailpit + storage, applies the migrations and seeds sample data. It is safe to re-run: it never overwrites a value in your `.env` files, and it adds any key that `.env.example` gained since (after pulling task-77, for example, `SMTP_URL` and `MAILPIT_API_URL`), printing only the key names.
 
 ### Run everything in Docker
 
@@ -80,15 +79,15 @@ The seed also fills the community for a demo: two clubs and a lab with members a
 
 ## Everyday commands
 
-| Command                         | What it does                                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `npm run dev`                   | Run web + api with hot reload (`Ctrl+C` to stop)                                                             |
-| `npm run services:init`         | Start Postgres, Redis, Meilisearch, Mailpit and storage. They then restart with Docker until `services:stop` |
-| `npm run services:stop`         | Stop them, keeping your data                                                                                 |
-| `npm run setup`                 | Re-run after pulling changes that touch deps or database                                                     |
-| `npm run format`                | Format code                                                                                                  |
-| `npm run lint:fix`              | Auto-fix API lint issues                                                                                     |
-| `npm test` / `npm run test:e2e` | Unit tests / API e2e tests (e2e needs the services)                                                          |
+| Command                         | What it does                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `npm run dev`                   | Run web + api with hot reload (`Ctrl+C` to stop)                                                |
+| `npm run services:init`         | Start Postgres, Redis, Mailpit and storage. They then restart with Docker until `services:stop` |
+| `npm run services:stop`         | Stop them, keeping your data                                                                    |
+| `npm run setup`                 | Re-run after pulling changes that touch deps or database                                        |
+| `npm run format`                | Format code                                                                                     |
+| `npm run lint:fix`              | Auto-fix API lint issues                                                                        |
+| `npm test` / `npm run test:e2e` | Unit tests / API e2e tests (e2e needs the services)                                             |
 
 With `make` installed (Linux, macOS, WSL), the same commands have short names: run `make` to list them, for example `make dev`, `make services` or `make check` to run what CI runs. The `Makefile` only calls the npm scripts above, so both always do the same thing.
 
@@ -150,18 +149,16 @@ The schema lives at [packages/database/prisma/schema.prisma](packages/database/p
 npm run db:migrate -- --name add_projects
 ```
 
-| Command                  | What it does                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `npm run db:migrate`     | Create + apply a migration from your schema changes, update the client                                             |
-| `npm run db:deploy`      | Apply existing migrations, for example after pulling                                                               |
-| `npm run db:app-role`    | Give the `cedar_app` role the API connects as its password (re-runnable)                                           |
-| `npm run db:seed`        | Insert the sample data (safe to re-run)                                                                            |
-| `npm run db:demo -- add` | Add demo people with connections; `-- remove` deletes them only                                                    |
-| `npm run db:papers`      | Real papers for search: `-- add <file.jsonl>`, `-- remove` ([export](docs/search-plan.md#papers-from-the-scraper)) |
-| `npm run search:rebuild` | Refill the search indexes from the database, with the API running                                                  |
-| `npm run demo:papers`    | Rebuild the demo papers: `-- extract` (text) or `-- embed` (vectors)                                               |
-| `npm run db:reset`       | Delete **all** local data, re-apply migrations and seed                                                            |
-| `npm run db:generate`    | Regenerate the Prisma client                                                                                       |
+| Command                  | What it does                                                             |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `npm run db:migrate`     | Create + apply a migration from your schema changes, update the client   |
+| `npm run db:deploy`      | Apply existing migrations, for example after pulling                     |
+| `npm run db:app-role`    | Give the `cedar_app` role the API connects as its password (re-runnable) |
+| `npm run db:seed`        | Insert the sample data (safe to re-run)                                  |
+| `npm run db:demo -- add` | Add demo people with connections; `-- remove` deletes them only          |
+| `npm run demo:papers`    | Rebuild the demo papers: `-- extract` (text) or `-- embed` (vectors)     |
+| `npm run db:reset`       | Delete **all** local data, re-apply migrations and seed                  |
+| `npm run db:generate`    | Regenerate the Prisma client                                             |
 
 Slow queries are found with `pg_stat_statements`, ranked by total time: see [docs/DATABASE_DESIGN.md §10](docs/DATABASE_DESIGN.md#finding-slow-queries).
 
@@ -178,7 +175,7 @@ Every image is pinned by tag **and** digest (`redis:8.12.1@sha256:…`), so a bu
 When something looks off, run `npm run setup` again first. It fixes most of these.
 
 - **Docker is not running** — start Docker Desktop and wait until it says it is ready.
-- **Port already in use** — postgres uses :5433, redis :6380, meilisearch :7700, mailpit :8025/:1025, storage :9000/:9001, web :3000, api :3001. Postgres, Redis, Meilisearch and storage can be moved with `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT`, `MEILI_HOST_PORT` and `STORAGE_HOST_PORT`; put the same port in the `.env` files. Otherwise, stop the conflicting process.
+- **Port already in use** — postgres uses :5433, redis :6380, mailpit :8025/:1025, storage :9000/:9001, web :3000, api :3001. Postgres, Redis and storage can be moved with `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT` and `STORAGE_HOST_PORT`; put the same port in the `.env` files. Otherwise, stop the conflicting process.
 - **`Can't reach database server`** — the services are not running. `npm run services:init`.
 - **`@repo/contracts` types not found** — run `npx tsc -p packages/contracts` once.
 - **Prisma client out of date** — `npm run db:generate`.

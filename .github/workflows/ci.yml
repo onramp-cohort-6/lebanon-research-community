@@ -53,7 +53,7 @@ jobs:
 
       - uses: ./.github/actions/install
 
-      - name: Start Postgres, Redis, Meilisearch, Mailpit and storage
+      - name: Start Postgres, Redis, Mailpit and storage
         run: npm run services:init
 
       - name: Prepare the database

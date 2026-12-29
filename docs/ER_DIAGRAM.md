@@ -288,7 +288,7 @@ erDiagram
     text arxivId UK
     int year
     int citationCount "NEW column"
-    vector embedding "public search by meaning (task-111)"
+    vector embedding "NEW column: semantic search"
   }
   PaperAuthor {
     uuid paperId PK "FK Paper"

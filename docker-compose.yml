@@ -3,7 +3,7 @@ name: cedarscholar
 # Ports are bound to 127.0.0.1 so these dev-only, weakly-authenticated services
 # are not reachable from other machines on the network.
 #
-# Default (`npm run services:init`): postgres, redis, meilisearch, mailpit and storage for
+# Default (`npm run services:init`): postgres, redis, mailpit and storage for
 # `npm run dev`. All but the one-shot migrate restart with Docker, unless
 # stopped with `npm run services:stop`.
 # Full stack in containers (`npm run docker:up`): adds migrate, api and web
@@ -47,28 +47,6 @@ services:
       - redis_data:/data
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
-      interval: 2s
-      timeout: 5s
-      retries: 30
-    restart: unless-stopped
-
-  # Public search: papers, people, clubs and institutions (task-111,
-  # docs/search-plan.md). A copy of what is in PostgreSQL, rebuilt from it by
-  # `npm run search:rebuild`. The key is for this machine only.
-  meilisearch:
-    image: getmeili/meilisearch:v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
-    mem_limit: 1g
-    environment:
-      MEILI_MASTER_KEY: cedarscholar-dev-search-key
-      MEILI_NO_ANALYTICS: 'true'
-      MEILI_MAX_INDEXING_MEMORY: 512Mb
-      MEILI_MAX_INDEXING_THREADS: 2
-    ports:
-      - '127.0.0.1:${MEILI_HOST_PORT:-7700}:7700'
-    volumes:
-      - meili_data:/meili_data
-    healthcheck:
-      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:7700/health']
       interval: 2s
       timeout: 5s
       retries: 30
@@ -167,8 +145,6 @@ services:
       S3_ACCESS_KEY_ID: cedarscholar
       S3_SECRET_ACCESS_KEY: cedarscholar-dev-secret
       S3_FORCE_PATH_STYLE: 'true'
-      MEILI_URL: http://meilisearch:7700
-      MEILI_API_KEY: cedarscholar-dev-search-key
     # Up to 20 s for running jobs, the rest for open requests (task-96); a
     # longer job is cut off and retried. Docker's default is 10 s
     stop_grace_period: 30s
@@ -183,9 +159,6 @@ services:
         condition: service_started
       storage:
         condition: service_healthy
-      # Not needed to start: search falls back to PostgreSQL
-      meilisearch:
-        condition: service_started
     healthcheck:
       test:
         ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3001/ >/dev/null || exit 1']
@@ -225,5 +198,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  meili_data:
   storage_data:

@@ -14,6 +14,5 @@ import { RankingModule } from '../ranking/ranking.module';
     OrganizationAdminsController,
   ],
   providers: [OrganizationsService, OrganizationAdminsService],
-  exports: [OrganizationsService],
 })
 export class OrganizationsModule {}

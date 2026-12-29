@@ -4,7 +4,7 @@ import { joinPolicySchema } from './join-policy.schema';
 
 // Query for GET /clubs
 export const clubListRequestSchema = z.object({
-  q: z.string().trim().max(200).optional(),
+  q: z.string().trim().max(100).optional(),
   subtopic: subtopicSlugSchema.optional(),
   joinPolicy: joinPolicySchema.optional(),
   // "true" for only the clubs the caller is not in and can join or ask to join

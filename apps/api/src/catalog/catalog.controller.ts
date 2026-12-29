@@ -2,7 +2,7 @@ import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import {
   paperFeedRequestSchema,
   type PaperDetailResponse,
-  type PaperFeedQuery,
+  type PaperFeedRequest,
   type PaperFeedResponse,
 } from '@repo/contracts';
 import type { User } from '@repo/db';
@@ -18,7 +18,7 @@ export class CatalogController {
   list(
     @CurrentUser() user: User,
     @Query(new ZodValidationPipe(paperFeedRequestSchema))
-    query: PaperFeedQuery,
+    query: PaperFeedRequest,
   ): Promise<PaperFeedResponse> {
     return this.catalog.list(user.id, query);
   }

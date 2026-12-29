@@ -1,21 +1,16 @@
 import {
   BadRequestException,
   ConflictException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import type { Prisma } from '@repo/db';
-import { literal } from '../common/like-pattern';
-import { SEARCH_ENGINE } from '../search/search.constants';
-import { inOrder, type SearchEngine } from '../search/search-engine';
 import type {
   InstitutionListResponse,
   InstitutionRequestCreateRequest,
   InstitutionRequestResponse,
-  InstitutionSummary,
   OrganizationDetailResponse,
   OrganizationKind,
   OrganizationListItem,
@@ -25,7 +20,6 @@ import type {
 } from '@repo/contracts';
 
 const MAX_PENDING_REQUESTS = 3;
-const MAX_SEARCH_RESULTS = 20;
 
 const userSummarySelect = {
   id: true,
@@ -108,10 +102,7 @@ function toDetail(row: DetailRow): OrganizationDetailResponse {
 export class OrganizationsService {
   private readonly logger = new Logger(OrganizationsService.name);
 
-  constructor(
-    private readonly prisma: PrismaService,
-    @Inject(SEARCH_ENGINE) private readonly engine: SearchEngine | null,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /**
    * Ask for an institution to be listed: a PENDING row for the platform admin.
@@ -183,46 +174,14 @@ export class OrganizationsService {
     return { organizations: rows.map(toListItem), total };
   }
 
-  /**
-   * Active institutions: all of them by name, for pickers, or the best matches
-   * of a search, from Meilisearch or else from PostgreSQL (task-111).
-   */
-  async findActive(q?: string): Promise<InstitutionListResponse> {
-    if (q) return { institutions: await this.searchActive(q) };
+  /** Active institutions, for pickers and the directory. */
+  async findActive(): Promise<InstitutionListResponse> {
     const institutions = await this.prisma.organization.findMany({
       where: { status: 'ACTIVE' },
       orderBy: { name: 'asc' },
       select: refSelect,
     });
     return { institutions };
-  }
-
-  private async searchActive(q: string): Promise<InstitutionSummary[]> {
-    const found = await this.engine?.search({
-      kind: 'INSTITUTION',
-      q,
-      limit: MAX_SEARCH_RESULTS,
-    });
-    if (found) {
-      const rows = await this.prisma.organization.findMany({
-        where: { id: { in: found.ids }, status: 'ACTIVE' },
-        select: refSelect,
-      });
-      return inOrder(found.ids, rows);
-    }
-    const contains = (word: string) =>
-      ({ contains: literal(word), mode: 'insensitive' }) as const;
-    return this.prisma.organization.findMany({
-      where: {
-        status: 'ACTIVE',
-        AND: q.split(/\s+/).map((word) => ({
-          OR: [{ name: contains(word) }, { shortName: contains(word) }],
-        })),
-      },
-      orderBy: { name: 'asc' },
-      select: refSelect,
-      take: MAX_SEARCH_RESULTS,
-    });
   }
 
   async findOne(id: string): Promise<OrganizationDetailResponse> {

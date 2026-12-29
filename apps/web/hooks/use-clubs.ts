@@ -14,10 +14,9 @@ import type {
 import { apiDelete, apiPatch, apiPost, apiPut, type ApiError } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
-/** Pass `enabled: false` to wait (the search page before anything is typed). */
-export function useClubs(filters: ClubListRequest = {}, enabled = true) {
+export function useClubs(filters: ClubListRequest = {}) {
   const { data, error, isLoading } = useSWR<ClubListResponse, ApiError>(
-    enabled ? `/clubs${toQuery(filters)}` : null,
+    `/clubs${toQuery(filters)}`,
     { keepPreviousData: true },
   );
   return {

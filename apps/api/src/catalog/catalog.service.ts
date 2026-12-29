@@ -1,36 +1,21 @@
 import {
   BadRequestException,
-  Inject,
   Injectable,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
   PaperCardResponse,
   PaperDetailResponse,
-  PaperFeedQuery,
+  PaperFeedRequest,
   PaperFeedResponse,
 } from '@repo/contracts';
 import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { workspaceCopies } from '../papers/workspace-copies';
-import { equals, type SearchEngine } from '../search/search-engine';
-import {
-  MAX_RESULTS,
-  MORE_UNAVAILABLE,
-  SEARCH_ENGINE,
-} from '../search/search.constants';
-import { QueryEmbeddingService } from '../search/query-embedding.service';
-import {
-  asksForExactWords,
-  engineCanAnswer,
-  withoutLooseDashes,
-} from '../search/search-text';
 import {
   decodeCatalogCursor,
   encodeCatalogCursor,
   type CatalogOrder,
-  type OffsetCursor,
 } from './catalog-cursor';
 
 const PAGE_SIZE = 20;
@@ -63,13 +48,6 @@ const SORT_KEY: Record<CatalogOrder, Prisma.Sql> = {
   cited: Prisma.sql`coalesce(p.citation_count, -1)::float8`,
 };
 
-/** The same orders in Meilisearch; it puts an unknown value last by itself. */
-const ENGINE_SORT: Record<CatalogOrder, string[] | undefined> = {
-  match: undefined,
-  new: ['year:desc', 'id:desc'],
-  cited: ['citationCount:desc', 'id:desc'],
-};
-
 /**
  * The public paper catalog (task-50): public metadata, for any signed-in
  * user. `paper` belongs to no workspace, and a club's private draft has no
@@ -78,32 +56,15 @@ const ENGINE_SORT: Record<CatalogOrder, string[] | undefined> = {
  */
 @Injectable()
 export class CatalogService {
-  constructor(
-    private readonly prisma: PrismaService,
-    @Inject(SEARCH_ENGINE) private readonly engine: SearchEngine | null,
-    private readonly queryEmbedding: QueryEmbeddingService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  /** One page of the catalog. Without a user the cards hold no viewer data. */
   async list(
-    userId: string | null,
-    query: PaperFeedQuery,
+    userId: string,
+    query: PaperFeedRequest,
   ): Promise<PaperFeedResponse> {
     const order = orderOf(query);
     const cursor = decodeCatalogCursor(query.cursor, order);
     if (query.topic) await this.assertTopic(query.topic);
-    // A keyset cursor was made by PostgreSQL, which then finishes the list
-    if (query.q && !(cursor && 'id' in cursor)) {
-      const page = await this.searchEngine(
-        userId,
-        { ...query, q: query.q },
-        order,
-        cursor,
-      );
-      if (page) return page;
-      // PostgreSQL has another order: its page two could repeat page one
-      if (cursor) throw new ServiceUnavailableException(MORE_UNAVAILABLE);
-    }
 
     const filters = [
       // Until its lookup finds it, a paper is only an identifier someone
@@ -124,7 +85,7 @@ export class CatalogService {
         AND querytree(s.query) NOT IN ('', 'T')`);
     }
     const key = SORT_KEY[order];
-    if (cursor && 'id' in cursor) {
+    if (cursor) {
       filters.push(
         Prisma.sql`(${key}, p.id) < (${cursor.key}::float8, ${cursor.id}::uuid)`,
       );
@@ -132,7 +93,7 @@ export class CatalogService {
     const found = await this.prisma.$queryRaw<{ id: string; key: number }[]>`
       SELECT p.id::text AS id, ${key} AS key
         FROM paper p
-       CROSS JOIN websearch_to_tsquery('english', ${withoutLooseDashes(query.q ?? '')}) AS s(query)
+       CROSS JOIN websearch_to_tsquery('english', ${query.q ?? ''}) AS s(query)
        WHERE ${Prisma.join(filters, ' AND ')}
        ORDER BY key DESC, p.id DESC
        LIMIT ${PAGE_SIZE + 1}`;
@@ -147,51 +108,6 @@ export class CatalogService {
       nextCursor:
         found.length > PAGE_SIZE && last
           ? encodeCatalogCursor({ order, ...last })
-          : null,
-    };
-  }
-
-  /**
-   * One page from Meilisearch (task-111), or null when PostgreSQL must answer.
-   * It gives ids only: `cards` reads them from PostgreSQL and leaves out one
-   * that is gone or no longer public since the index last heard of it.
-   */
-  private async searchEngine(
-    userId: string | null,
-    query: { q: string; topic?: string; meaning?: boolean },
-    order: CatalogOrder,
-    cursor: OffsetCursor | null,
-  ): Promise<PaperFeedResponse | null> {
-    if (!this.engine?.available || !engineCanAnswer(query.q)) return null;
-    const offset = cursor?.offset ?? 0;
-    // Only the best-match order: by date or citations, a paper that is only
-    // close in meaning would come before one that has the words
-    const byMeaning =
-      query.meaning && order === 'match' && !asksForExactWords(query.q);
-    // Every page comes from the kind of list the first one did
-    const vector =
-      userId && byMeaning && (cursor?.meaning ?? true)
-        ? await this.queryEmbedding.vectorOf(userId, query.q)
-        : null;
-    if (cursor?.meaning && !vector) return null;
-    const found = await this.engine.search({
-      kind: 'PAPER',
-      q: query.q,
-      offset,
-      limit: PAGE_SIZE + 1,
-      filter: query.topic ? [equals('topics', query.topic)] : [],
-      sort: ENGINE_SORT[order],
-      vector,
-    });
-    if (!found) return null;
-    const next = offset + PAGE_SIZE;
-    return {
-      papers: await this.cards(userId, found.ids.slice(0, PAGE_SIZE), {
-        topic: query.topic,
-      }),
-      nextCursor:
-        found.ids.length > PAGE_SIZE && next < MAX_RESULTS
-          ? encodeCatalogCursor({ order, offset: next, meaning: !!vector })
           : null,
     };
   }
@@ -225,39 +141,23 @@ export class CatalogService {
     return rows.map((row) => row.id);
   }
 
-  /**
-   * The cards of these papers, in the order given. With `searched`, ids from
-   * Meilisearch, one that is no longer public or in the topic is left out.
-   */
+  /** The cards of these papers, in the order given. */
   private async cards(
-    userId: string | null,
+    userId: string,
     ids: string[],
-    searched?: { topic?: string },
   ): Promise<PaperCardResponse[]> {
     if (ids.length === 0) return [];
     const papers = await this.prisma.paper.findMany({
-      where: {
-        id: { in: ids },
-        ...(searched && { lookupStatus: 'FOUND' }),
-        ...(searched?.topic && {
-          subtopics: {
-            some: { subtopic: { topic: { slug: searched.topic } } },
-          },
-        }),
-      },
+      where: { id: { in: ids } },
       select: cardSelect,
     });
-    const saved = userId
-      ? await this.prisma.forUser(userId, (tx) =>
-          tx.collectionPaper.findMany({
-            where: { userId, paperId: { in: ids } },
-            select: { paperId: true, collectionId: true },
-          }),
-        )
-      : [];
-    const copies = userId
-      ? await workspaceCopies(this.prisma, userId, ids)
-      : new Map<string, PaperCardResponse['workspaceCopies']>();
+    const saved = await this.prisma.forUser(userId, (tx) =>
+      tx.collectionPaper.findMany({
+        where: { userId, paperId: { in: ids } },
+        select: { paperId: true, collectionId: true },
+      }),
+    );
+    const copies = await workspaceCopies(this.prisma, userId, ids);
     const byId = new Map(papers.map((paper) => [paper.id, paper]));
     return ids.flatMap((id) => {
       const paper = byId.get(id);
@@ -288,6 +188,6 @@ export class CatalogService {
   }
 }
 
-function orderOf({ sort, q }: PaperFeedQuery): CatalogOrder {
+function orderOf({ sort, q }: PaperFeedRequest): CatalogOrder {
   return sort ?? (q ? 'match' : 'new');
 }

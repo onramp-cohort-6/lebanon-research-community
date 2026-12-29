@@ -78,12 +78,7 @@ function Papers() {
   const sorts = q ? SEARCH_SORTS : BROWSE_SORTS;
   const sort: Sort = sorts.find((s) => s.value === params.get('sort'))?.value;
   const [draft, setDraft] = useState(q ?? '');
-  const feed = usePaperSearch({
-    sort,
-    topic,
-    q,
-    meaning: q && !sort ? 'true' : undefined,
-  });
+  const feed = usePaperSearch({ sort, topic, q });
   const { topics } = useTopics();
 
   const setParam = (key: string, value: string | undefined) => {
@@ -107,7 +102,7 @@ function Papers() {
           id="paper-q"
           label="Search papers"
           maxLength={200}
-          placeholder="Title, author or idea"
+          placeholder="Words from a title or an abstract"
           value={draft}
           onChange={setDraft}
           onSubmit={() => setParam('q', draft.trim() || undefined)}

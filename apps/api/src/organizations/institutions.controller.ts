@@ -1,13 +1,11 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import {
   institutionLeaderboardRequestSchema,
-  institutionListRequestSchema,
   institutionRequestCreateRequestSchema,
   type InstitutionRequestCreateRequest,
   type InstitutionRequestResponse,
   type InstitutionLeaderboardRequest,
   type InstitutionLeaderboardResponse,
-  type InstitutionListRequest,
   type InstitutionListResponse,
 } from '@repo/contracts';
 import { ZodValidationPipe } from '../common/pipes';
@@ -26,11 +24,8 @@ export class InstitutionsController {
   ) {}
 
   @Get()
-  findActive(
-    @Query(new ZodValidationPipe(institutionListRequestSchema))
-    query: InstitutionListRequest,
-  ): Promise<InstitutionListResponse> {
-    return this.organizationsService.findActive(query.q);
+  findActive(): Promise<InstitutionListResponse> {
+    return this.organizationsService.findActive();
   }
 
   @Post('requests')

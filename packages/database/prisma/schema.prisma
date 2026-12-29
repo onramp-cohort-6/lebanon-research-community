@@ -625,24 +625,19 @@ model InstitutionRanking {
 // Added by identifier, it starts with the identifier as its title and a
 // background job looks up the rest (lookupStatus).
 model Paper {
-  id             String                       @id @default(uuid(7)) @db.Uuid
-  title          String // CHECK paper_title_check: 1 to 500 characters
-  abstract       String                       @default("")
-  venue          String?
-  year           Int?
-  doi            String?                      @unique(map: "paper_doi_key") // lower-cased (CHECK paper_doi_check)
-  arxivId        String?                      @unique(map: "paper_arxiv_id_key") @map("arxiv_id") // no version suffix (CHECK paper_arxiv_id_check)
-  takeaway       String? // one plain-English sentence; null until written. CHECK paper_takeaway_check: 1 to 300 characters
-  citationCount  Int?                         @map("citation_count") // from Crossref when the details are looked up; null = unknown. CHECK paper_citation_count_check: 0 or more
-  searchText     Unsupported("tsvector")?     @default(dbgenerated()) @map("search_text") // GENERATED from title and abstract (raw SQL): the words catalog search matches (task-50)
-  // The meaning of the title and abstract, for public search (task-111). Text
-  // that changes empties both (trigger paper_embedding_reset), and a job fills
-  // them again; partial index paper_embedding_pending_idx finds the empty ones
-  embedding      Unsupported("vector(1536)")? // EMBEDDING_DIMENSIONS in apps/api/src/ai/ai.constants.ts
-  embeddingModel String?                      @map("embedding_model") // set without an embedding: the model refused the text
-  lookupStatus   String                       @default("PENDING") @map("lookup_status") // CHECK paper_lookup_status_check: PENDING, FOUND, NOT_FOUND, FAILED. Partial index paper_lookup_pending_idx for the sweep (task-74)
-  createdAt      DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id            String                   @id @default(uuid(7)) @db.Uuid
+  title         String // CHECK paper_title_check: 1 to 500 characters
+  abstract      String                   @default("")
+  venue         String?
+  year          Int?
+  doi           String?                  @unique(map: "paper_doi_key") // lower-cased (CHECK paper_doi_check)
+  arxivId       String?                  @unique(map: "paper_arxiv_id_key") @map("arxiv_id") // no version suffix (CHECK paper_arxiv_id_check)
+  takeaway      String? // one plain-English sentence; null until written. CHECK paper_takeaway_check: 1 to 300 characters
+  citationCount Int?                     @map("citation_count") // from Crossref when the details are looked up; null = unknown. CHECK paper_citation_count_check: 0 or more
+  searchText    Unsupported("tsvector")? @default(dbgenerated()) @map("search_text") // GENERATED from title and abstract (raw SQL): the words catalog search matches (task-50)
+  lookupStatus  String                   @default("PENDING") @map("lookup_status") // CHECK paper_lookup_status_check: PENDING, FOUND, NOT_FOUND, FAILED. Partial index paper_lookup_pending_idx for the sweep (task-74)
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   authors          PaperAuthor[]
   workspacePapers  WorkspacePaper[]
@@ -1102,38 +1097,6 @@ model PaperSubtopic {
   @@id([paperId, subtopicId], map: "paper_subtopic_pkey")
   @@index([subtopicId], map: "paper_subtopic_subtopic_id_idx")
   @@map("paper_subtopic")
-  @@schema("public")
-}
-
-// ---------------------------------------------------------------- public search
-
-/// What changed in the public data Meilisearch holds a copy of (task-111,
-/// docs/search-plan.md). Triggers write a row in the transaction that changes a
-/// paper, person, club or institution; a job reads the row as it is by then,
-/// sends it to Meilisearch and deletes these. Ids only, no text.
-model SearchOutbox {
-  id        BigInt   @id @default(autoincrement())
-  kind      String // CHECK search_outbox_kind_check: PAPER, PERSON, CLUB, INSTITUTION
-  entityId  String   @map("entity_id") @db.Uuid // no foreign key: the row may be deleted
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  @@map("search_outbox")
-  @@schema("public")
-}
-
-/// The query cache of search by meaning (task-111): the vector of a search text,
-/// so searching it again needs no AI call. Never goes stale: the key holds the
-/// model. Holds no user and no readable text. Rows unused for 30 days are deleted.
-model SearchQueryEmbedding {
-  queryHash  Bytes                       @map("query_hash") // SHA-256 of the trimmed, lower-cased text
-  model      String
-  embedding  Unsupported("vector(1536)")
-  createdAt  DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastUsedAt DateTime                    @default(now()) @map("last_used_at") @db.Timestamptz(3) // written at most once a day
-
-  @@id([queryHash, model], map: "search_query_embedding_pkey")
-  @@index([lastUsedAt], map: "search_query_embedding_last_used_at_idx")
-  @@map("search_query_embedding")
   @@schema("public")
 }
 

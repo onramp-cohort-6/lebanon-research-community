@@ -1,4 +1,3 @@
-import { literal } from '../common/like-pattern';
 import { BadRequestException } from '@nestjs/common';
 import { researcherListRequestSchema } from '@repo/contracts';
 import {
@@ -6,6 +5,7 @@ import {
   decodeDirectoryCursor,
   directoryWhere,
   encodeDirectoryCursor,
+  literal,
 } from './directory-query';
 
 const ORG = '0193b3c4-0000-7000-8000-000000000001';

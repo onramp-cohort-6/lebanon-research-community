@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Award,
   LogOut,
+  Search,
   Settings,
   Shield,
   ShieldCheck,
@@ -15,7 +17,6 @@ import { useVerificationQueue } from '@/hooks/use-achievements';
 import { useConnectionRequestCounts } from '@/hooks/use-connections';
 import { cn } from '@/lib/utils';
 import { Wordmark, CedarMark } from '@/components/brand';
-import { SiteSearch } from '@/components/site-search';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { NotificationsMenu } from '@/components/notifications-menu';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
@@ -32,12 +33,32 @@ import {
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const { user } = useUser({ redirectOnUnauthenticated: false });
   const { isOrgAdmin, counts } = useVerificationQueue();
   // Requests waiting for me: the badge on the avatar and the menu item
   const waiting = useConnectionRequestCounts(!!user)?.received ?? 0;
   const { logout } = useAuth();
+  const searchRef = useRef<HTMLInputElement>(null);
   const displayName = user?.name || user?.email.split('@')[0] || 'Account';
+
+  // ⌘K / Ctrl+K focuses search
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const onSearch = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = new FormData(e.currentTarget).get('q')?.toString().trim();
+    if (q) router.push(`/search?q=${encodeURIComponent(q)}`);
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
@@ -71,7 +92,26 @@ export function SiteHeader() {
           </ul>
         </nav>
 
-        <SiteSearch />
+        <form
+          onSubmit={onSearch}
+          role="search"
+          className="relative ml-auto w-full max-w-xs"
+        >
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <label htmlFor="site-search" className="sr-only">
+            Search papers and people
+          </label>
+          <input
+            ref={searchRef}
+            id="site-search"
+            name="q"
+            placeholder="Search papers and people"
+            className="h-9 w-full rounded-full border border-border bg-card pr-12 pl-10 text-sm outline-none placeholder:text-muted-foreground focus:border-cedar-500 focus:ring-4 focus:ring-cedar-500/15"
+          />
+          <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border border-border px-1.5 font-mono text-[10px] text-muted-foreground sm:block">
+            ⌘K
+          </kbd>
+        </form>
 
         <div className="flex shrink-0 items-center gap-1">
           <ThemeToggle />

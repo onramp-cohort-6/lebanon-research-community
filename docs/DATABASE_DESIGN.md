@@ -124,7 +124,7 @@ Retrieval for a question is exact search over the paper's `paper_chunk` rows (`O
 
 | Table                         | Change                                                                                                                                                                                                                                         | Why                                                                                                                                                                                                                                                                                         |
 | :---------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Paper` (public catalog)      | Add `takeaway` text, `citationCount` int (nullable), and `embedding vector(1536)` with `embeddingModel` (task-111; no vector index: Meilisearch searches them)                                                                                 | Plain-words search, similar papers and recommendations run on the public catalog. They use one abstract-level vector per paper, never the private `PaperChunk` rows.                                                                                                                        |
+| `Paper` (public catalog)      | Add `takeaway` text, `citationCount` int (nullable), and `embedding vector(1024)` with an HNSW cosine index                                                                                                                                    | Plain-words search, similar papers and recommendations run on the public catalog. They use one abstract-level vector per paper, never the private `PaperChunk` rows.                                                                                                                        |
 | `ResearcherProfile`           | Add `embedding vector(1024)` with an HNSW index                                                                                                                                                                                                | Collaborator matching. Built from interests and verified achievements only.                                                                                                                                                                                                                 |
 | `Workspace`                   | Add `aiMonthlyLimit` int, default 1000; `unitId` (nullable, same organization as `organizationId`). (`externalAiBlocked` was dropped with MCP, task-63.)                                                                                       | The club quota shown in the usage meter (hourly per-member limits stay in Redis). A lab can sit in a faculty or department (§8).                                                                                                                                                            |
 | `PaperChat`                   | Add `scope` (`PAPER`, `LIBRARY`); `workspacePaperId` becomes nullable; `CHECK (scope = 'PAPER') = (workspacePaperId IS NOT NULL)`                                                                                                              | "Ask the library" is a chat across all of a club's papers, not just one.                                                                                                                                                                                                                    |
@@ -758,7 +758,7 @@ erDiagram
     text arxivId UK
     int year
     int citationCount "NEW column"
-    vector embedding "public search by meaning (task-111)"
+    vector embedding "NEW column: semantic search"
   }
   PaperAuthor {
     uuid paperId PK "FK Paper"
@@ -1567,15 +1567,6 @@ Locally the same variables point at the `storage` container (see `apps/api/.env.
 | Malware scanning of PDFs                     | Files shared beyond their owner (club posts, workspace PDFs)         |
 | CDN caching of avatars                       | Avatar redirects showing up as a top API route                       |
 | Per-user storage quota                       | Any user above about 1 GB, or storage cost growing faster than users |
-
-### Public search as built (task-111)
-
-| Table                    | Columns                                                                           | Notes                                                                                                                              |
-| :----------------------- | :-------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| `search_outbox`          | `id` bigint, `kind` (PAPER, PERSON, CLUB, INSTITUTION), `entity_id`, `created_at` | Written by triggers on the 11 tables behind the indexes, in the transaction of the change. Deleted once Meilisearch has the change |
-| `search_query_embedding` | `query_hash` and `model` (key), `embedding`, `created_at`, `last_used_at`         | The cache of search vectors. No text and no user. Deleted 30 days after the last use                                               |
-
-Neither is a tenant table: both hold public ids or hashes only. How they are used: [ARCHITECTURE.md, Public search](../ARCHITECTURE.md#public-search).
 
 ### Notification as built (task-52)
 

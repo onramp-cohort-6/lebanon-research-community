@@ -26,8 +26,7 @@ export function PaperResults({
       </div>
     );
   }
-  // A page can be empty while more follow: papers that just left the catalog
-  if (!papers.length && !hasMore) return empty;
+  if (!papers.length) return empty;
   return (
     <div className="space-y-3">
       <div className="divide-y divide-border">

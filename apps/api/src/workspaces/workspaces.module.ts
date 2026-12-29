@@ -17,6 +17,5 @@ import { WorkspacesService } from './workspaces.service';
     JoinRequestsService,
     WorkspacesService,
   ],
-  exports: [ClubsService],
 })
 export class WorkspacesModule {}

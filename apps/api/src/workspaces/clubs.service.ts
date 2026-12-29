@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
   ForbiddenException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -21,9 +20,6 @@ import type { Prisma } from '@repo/db';
 import type { z } from 'zod';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
-import { literal } from '../common/like-pattern';
-import { inOrder, type SearchEngine } from '../search/search-engine';
-import { MAX_RESULTS, SEARCH_ENGINE } from '../search/search.constants';
 import { ResearchersService } from '../researchers/researchers.service';
 import { SUBTOPIC_ORDER, subtopicIds } from '../topics/subtopic-slugs';
 import { JoinRequestsService } from './join-requests.service';
@@ -73,7 +69,6 @@ export class ClubsService {
     private readonly prisma: PrismaService,
     private readonly researchers: ResearchersService,
     private readonly joinRequests: JoinRequestsService,
-    @Inject(SEARCH_ENGINE) private readonly engine: SearchEngine | null,
   ) {}
 
   /** The club directory: public cards, filtered and sorted. */
@@ -82,33 +77,13 @@ export class ClubsService {
     // An unknown slug is a 400, not an empty directory
     if (query.subtopic) await subtopicIds(this.prisma, [query.subtopic]);
 
-    // Meilisearch finds the clubs with these words (task-111), and PostgreSQL
-    // applies the filters: one of them depends on who asks, and a search
-    // matches few enough clubs. Null: PostgreSQL looks for the words too
-    const matches = query.q
-      ? ((
-          await this.engine?.search({
-            kind: 'CLUB',
-            q: query.q,
-            limit: MAX_RESULTS,
-          })
-        )?.ids ?? null)
-      : null;
-
     const where: Prisma.WorkspaceWhereInput = {
-      ...(matches
-        ? { id: { in: matches } }
-        : query.q && {
-            OR: [
-              { name: { contains: literal(query.q), mode: 'insensitive' } },
-              {
-                description: {
-                  contains: literal(query.q),
-                  mode: 'insensitive',
-                },
-              },
-            ],
-          }),
+      ...(query.q && {
+        OR: [
+          { name: { contains: query.q, mode: 'insensitive' } },
+          { description: { contains: query.q, mode: 'insensitive' } },
+        ],
+      }),
       ...(query.joinPolicy && { joinPolicy: query.joinPolicy }),
       ...(query.subtopic && {
         subtopics: { some: { subtopic: { slug: query.subtopic } } },
@@ -118,25 +93,6 @@ export class ClubsService {
         NOT: { joinPolicy: 'INVITE_ONLY' },
       }),
     };
-    // The best matches first, unless another order was chosen
-    if (matches && query.sort === 'score') {
-      const passing = await this.prisma.workspace.findMany({
-        where,
-        select: { id: true },
-      });
-      const ids = inOrder(matches, passing)
-        .slice(0, query.limit)
-        .map((row) => row.id);
-      const rows = await this.prisma.workspace.findMany({
-        where: { id: { in: ids } },
-        select: cardSelect,
-      });
-      return {
-        clubs: inOrder(ids, rows).map(toCard),
-        total: passing.length,
-        platformAverage,
-      };
-    }
     const [rows, total] = await Promise.all([
       this.prisma.workspace.findMany({
         where,
