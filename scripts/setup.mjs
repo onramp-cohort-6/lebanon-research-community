@@ -96,7 +96,7 @@ for (const dir of ['apps/api', 'apps/web', 'packages/database']) {
 step('Installing dependencies (the first time takes a few minutes)');
 run('npm install --no-audit --no-fund');
 
-step('Starting Postgres, Redis and Mailpit');
+step('Starting Postgres, Redis, Meilisearch, Mailpit and storage');
 run(
   'npm run services:init',
   'If a port is already allocated, stop whatever is using it (5433, 6380, 8025 or 1025) and run this again.',

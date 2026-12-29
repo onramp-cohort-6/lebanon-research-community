@@ -1,6 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '@repo/db';
 import type { ResearcherListQuery } from '@repo/contracts';
+import { literal } from '../common/like-pattern';
+import { equals } from '../search/search-engine';
+import { MAX_RESULTS } from '../search/search.constants';
 
 /** Researchers per page of the directory. */
 export const DIRECTORY_PAGE_SIZE = 20;
@@ -16,23 +19,14 @@ export interface DirectoryCursor {
 type Filters = Omit<ResearcherListQuery, 'cursor'>;
 
 /**
- * Typed text as literal text: Prisma passes a case-insensitive `contains` or
- * `equals` to ILIKE without escaping, so `%` and `_` would match anything and
- * a trailing `\` would be an error.
- */
-export function literal(text: string): string {
-  return text.replace(/[\\%_]/g, '\\$&');
-}
-
-/**
  * The directory's filters as a Prisma condition (PROJECT_CONTEXT.md 4.1).
  * Each filter that is set must hold. A search matches when every word appears
  * in the name or in the primary institution's short name, in any case, so
  * "haddad layla" and "layla aub" both find Layla Haddad of AUB.
  *
- * Plain ILIKE, without an index: at a few thousand researchers a scan costs a
- * millisecond. pg_trgm comes when it gets slow or when spelling-tolerant
- * search is wanted (Decision Log, 2026-12-18).
+ * This answers a list without words, and a search while Meilisearch, which
+ * forgives typos, is away (task-111). Plain ILIKE, without an index: at a few
+ * thousand researchers a scan costs a millisecond.
  */
 export function directoryWhere(filters: Filters): Prisma.UserWhereInput {
   const and: Prisma.UserWhereInput[] = [];
@@ -86,6 +80,21 @@ export function directoryWhere(filters: Filters): Prisma.UserWhereInput {
   return { AND: and };
 }
 
+/** The same filters for Meilisearch, which matches the words itself. */
+export function directoryFilter(filters: Filters): string[] {
+  const filter: string[] = [];
+  if (filters.city) filter.push(equals('city', filters.city.toLowerCase()));
+  if (filters.location) {
+    filter.push(equals('abroad', filters.location === 'ABROAD'));
+  }
+  if (filters.organizationId) {
+    filter.push(equals('organizationIds', filters.organizationId));
+  }
+  if (filters.subtopic) filter.push(equals('subtopics', filters.subtopic));
+  if (filters.verifiedOnly) filter.push(equals('verified', true));
+  return filter;
+}
+
 /** Researchers after the cursor, in (name, id) order. */
 export function afterCursor(
   cursor: DirectoryCursor | null,
@@ -99,21 +108,36 @@ export function afterCursor(
   };
 }
 
-export function encodeDirectoryCursor(cursor: DirectoryCursor): string {
-  return Buffer.from(JSON.stringify([cursor.name, cursor.id])).toString(
-    'base64url',
-  );
+/** Where a page of Meilisearch's results ends: how many came before. */
+export interface OffsetCursor {
+  offset: number;
+}
+
+export function encodeDirectoryCursor(
+  cursor: DirectoryCursor | OffsetCursor,
+): string {
+  const parts = 'offset' in cursor ? [cursor.offset] : [cursor.name, cursor.id];
+  return Buffer.from(JSON.stringify(parts)).toString('base64url');
 }
 
 export function decodeDirectoryCursor(
   value: string | undefined,
-): DirectoryCursor | null {
+): DirectoryCursor | OffsetCursor | null {
   if (!value) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(value, 'base64url').toString());
   } catch {
     throw new BadRequestException('Invalid cursor');
+  }
+  if (
+    Array.isArray(parsed) &&
+    parsed.length === 1 &&
+    Number.isInteger(parsed[0]) &&
+    parsed[0] > 0 &&
+    parsed[0] < MAX_RESULTS
+  ) {
+    return { offset: parsed[0] as number };
   }
   if (
     !Array.isArray(parsed) ||

@@ -28,6 +28,8 @@ import { RankingModule } from './ranking/ranking.module';
 import { ClubUpdatesModule } from './club-updates/club-updates.module';
 import { WorkerDrainService } from './queue/worker-drain.service';
 import { TopicsModule } from './topics/topics.module';
+import { SuggestModule } from './suggest/suggest.module';
+import { SearchModule } from './search/search.module';
 import { PostsModule } from './posts/posts.module';
 import { validateEnv } from './config/env';
 
@@ -63,6 +65,8 @@ import { validateEnv } from './config/env';
     RankingModule,
     ClubUpdatesModule,
     TopicsModule,
+    SearchModule,
+    SuggestModule,
     PostsModule,
   ],
   controllers: [AppController],
