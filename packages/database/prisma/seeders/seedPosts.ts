@@ -66,7 +66,50 @@ const POSTS: PostSeed[] = [
   },
 ];
 
-/** A few public and club posts for the feed; safe to re-run. */
+type CommentSeed = {
+  id: string;
+  post: string;
+  parent?: string;
+  email: string;
+  hoursAgo: number;
+  body: string;
+};
+
+const COMMENTS: CommentSeed[] = [
+  {
+    id: id(651),
+    post: id(602),
+    email: 'omar.itani@example.com',
+    hoursAgo: 7,
+    body: 'A short replication study. They see the method, the doubt and the result in six pages.',
+  },
+  {
+    id: id(652),
+    post: id(602),
+    parent: id(651),
+    email: 'layla.haddad@aub.example',
+    hoursAgo: 6,
+    body: 'Good idea. I had not thought of starting with a replication.',
+  },
+  {
+    id: id(653),
+    post: id(605),
+    email: 'rana.khoury@lau.example',
+    hoursAgo: 40,
+    body: 'Yes, and 90% is what most of the radiology papers use.',
+  },
+];
+
+const REACTIONS: { post: string; email: string; type: string }[] = [
+  { post: id(601), email: 'layla.haddad@aub.example', type: 'LIKE' },
+  { post: id(601), email: 'rana.khoury@lau.example', type: 'LIKE' },
+  { post: id(602), email: 'omar.itani@example.com', type: 'LIKE' },
+  { post: id(607), email: 'layla.haddad@aub.example', type: 'CONGRATULATE' },
+  { post: id(607), email: 'karim.nassar@cnrs.example', type: 'CONGRATULATE' },
+  { post: id(607), email: 'maya.fares@lu.example', type: 'LIKE' },
+];
+
+/** A few public and club posts for the feed, with comments and reactions; safe to re-run. */
 export async function seedPosts(
   prisma: PrismaClient,
   institutions: Map<string, string>,
@@ -93,7 +136,37 @@ export async function seedPosts(
     });
   }
 
-  console.log(`Seeded ${POSTS.length} posts`);
+  const userId = async (email: string) =>
+    (
+      await prisma.user.findUniqueOrThrow({
+        where: { email },
+        select: { id: true },
+      })
+    ).id;
+  for (const seed of COMMENTS) {
+    await prisma.postComment.upsert({
+      where: { id: seed.id },
+      create: {
+        id: seed.id,
+        postId: seed.post,
+        parentId: seed.parent,
+        userId: await userId(seed.email),
+        body: seed.body,
+        createdAt: new Date(Date.now() - seed.hoursAgo * 60 * 60 * 1000),
+      },
+      update: {},
+    });
+  }
+  for (const { post, email, type } of REACTIONS) {
+    await prisma.postReaction.createMany({
+      data: { postId: post, userId: await userId(email), type },
+      skipDuplicates: true,
+    });
+  }
+
+  console.log(
+    `Seeded ${POSTS.length} posts, ${COMMENTS.length} comments and ${REACTIONS.length} reactions`,
+  );
 }
 
 async function authorOf(

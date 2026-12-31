@@ -1,10 +1,11 @@
 ---
 id: TASK-59
 title: Comments and reactions on posts
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-07T12:53:51Z'
-updated_date: '2026-12-27T15:48:27Z'
+updated_date: '2026-12-27T19:18:23Z'
 labels:
   - backend
   - frontend
@@ -24,11 +25,11 @@ PROJECT_CONTEXT.md 4.7; DATABASE_DESIGN.md sections 3 and 10. Saved posts moved 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Comment on a post and reply to a comment, one level deep
-- [ ] #2 React with like or congratulate, and undo it; counts are computed per page, not stored on post
-- [ ] #3 Reacting twice counts once, also when two requests arrive together (test)
-- [ ] #4 An author can delete their own comment, and nobody else's outside the roles we allow (test)
-- [ ] #5 Only people who can read a post can read or add its comments and reactions; a non-member gets 404 on a club post (test)
+- [x] #1 Comment on a post and reply to a comment, one level deep
+- [x] #2 React with like or congratulate, and undo it; counts are computed per page, not stored on post
+- [x] #3 Reacting twice counts once, also when two requests arrive together (test)
+- [x] #4 An author can delete their own comment, and nobody else's outside the roles we allow (test)
+- [x] #5 Only people who can read a post can read or add its comments and reactions; a non-member gets 404 on a club post (test)
 <!-- AC:END -->
 
 ## Definition of Done

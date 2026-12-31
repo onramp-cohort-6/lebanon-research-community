@@ -81,6 +81,8 @@ model User {
   collections            Collection[]
   interests              ResearcherInterest[]
   posts                  Post[]
+  postComments           PostComment[]
+  postReactions          PostReaction[]
 
   @@map("user_account")
   @@schema("public")
@@ -1153,14 +1155,58 @@ model Post {
   body                 String // CHECK post_body_check: 1 to 3000 characters
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  authorUser         User?         @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
-  authorOrganization Organization? @relation(fields: [authorOrganizationId], references: [id], onDelete: Restrict)
-  workspace          Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  authorUser         User?          @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  authorOrganization Organization?  @relation(fields: [authorOrganizationId], references: [id], onDelete: Restrict)
+  workspace          Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  comments           PostComment[]
+  reactions          PostReaction[]
 
   // The feed's two partial indexes, post_public_feed_idx and
   // post_workspace_feed_idx, are in the migration
   @@index([authorUserId, createdAt(sort: Desc)], map: "post_author_user_id_created_at_idx")
   @@index([authorOrganizationId, createdAt(sort: Desc)], map: "post_author_organization_id_created_at_idx")
   @@map("post")
+  @@schema("public")
+}
+
+// A comment on a post (task-59), read by whoever can read the post. Deleting
+// blanks the body and keeps the row, so its replies keep their place.
+model PostComment {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  postId    String    @map("post_id") @db.Uuid
+  parentId  String?   @map("parent_id") @db.Uuid // null = a top-level comment; replies are one level deep
+  userId    String    @map("user_id") @db.Uuid // the author
+  body      String // CHECK post_comment_body_check: 1 to 2000 characters, empty once deleted
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Composite, so a reply is on the same post as the comment it answers
+  parent  PostComment?  @relation("CommentReplies", fields: [postId, parentId], references: [postId, id], onDelete: Cascade, map: "post_comment_parent_fkey")
+  replies PostComment[] @relation("CommentReplies")
+
+  @@unique([postId, id], map: "post_comment_post_id_id_key") // target of the replies' composite FK
+  @@index([postId, createdAt(sort: Desc), id(sort: Desc)], map: "post_comment_post_created_at_idx") // a post's thread, newest first
+  @@index([postId, parentId], map: "post_comment_parent_idx") // a comment's replies
+  @@index([userId], map: "post_comment_user_id_idx")
+  @@map("post_comment")
+  @@schema("public")
+}
+
+// One reaction per person and post (task-59). Counts are computed, not stored
+// on the post (DATABASE_DESIGN.md section 10).
+model PostReaction {
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  type      String // CHECK post_reaction_type_check: LIKE, CONGRATULATE
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId], map: "post_reaction_user_id_idx")
+  @@map("post_reaction")
   @@schema("public")
 }

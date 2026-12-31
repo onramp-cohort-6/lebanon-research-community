@@ -24,7 +24,8 @@ and `join_request`, `workspace_paper`, `stored_file`, `club_session`,
 `paper_note` (migration `paper_note`, task-31),
 `paper_read` (migration `paper_read`, task-18, D11), and
 `workspace_subtopic` (migration `topics`, task-25), and
-`post` (migration `post`, task-41, D14).
+`post` (migration `post`, task-41, D14), and
+`post_comment` and `post_reaction` (task-59, D15).
 `workspace` itself stays public:
 the directory card reads it (PROJECT_CONTEXT §5.5), and it holds nothing
 private.
@@ -256,6 +257,16 @@ D14. **`post`** (task-41), the first table that mixes public and club rows.
   club post, a moderator or admin of that club in its scope (`app.is_moderator()`;
   the club's `audit_log` records it as `CLUB_POST_DELETED`). No UPDATE policy: a
   post is not edited.
+
+D15. **`post_comment` and `post_reaction`** (task-59)
+have no `workspace_id`: they belong to a post, and follow it.
+
+- **Read:** by everyone on a public post, and by the club's members of today on
+  a club's. Narrower than D14: an author who left the club still reads their
+  post, but not its discussion.
+- **Written** in your own name, on a post whose comments you can read.
+- **Changed or removed** by their owner. `post_comment` has no DELETE policy:
+  the app blanks a comment and keeps the row for its replies.
 
 ## Production
 

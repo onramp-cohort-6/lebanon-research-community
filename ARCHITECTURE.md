@@ -561,12 +561,17 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
 ### Posts
 
-| Method | Path         | Who                                                          | Request                         | Response                 | Extra limit |
-| :----- | :----------- | :----------------------------------------------------------- | :------------------------------ | :----------------------- | :---------- |
-| GET    | `/posts`     | signed in; club posts for members only                       | `postFeedRequestSchema` (query) | `postFeedResponseSchema` | —           |
-| POST   | `/posts`     | signed in (finished profile); club member; institution admin | `postCreateRequestSchema`       | `postResponseSchema`     | 30 per hour |
-| GET    | `/posts/:id` | signed in; a club's post is a 404 outside the club           | —                               | `postResponseSchema`     | —           |
-| DELETE | `/posts/:id` | its author, or an admin of the institution it is from        | —                               | — (204)                  | —           |
+| Method | Path                             | Who                                                          | Request                          | Response                        | Extra limit |
+| :----- | :------------------------------- | :----------------------------------------------------------- | :------------------------------- | :------------------------------ | :---------- |
+| GET    | `/posts`                         | signed in; club posts for members only                       | `postFeedRequestSchema` (query)  | `postFeedResponseSchema`        | —           |
+| POST   | `/posts`                         | signed in (finished profile); club member; institution admin | `postCreateRequestSchema`        | `postResponseSchema`            | 30 per hour |
+| GET    | `/posts/:id`                     | signed in; a club's post is a 404 outside the club           | —                                | `postResponseSchema`            | —           |
+| DELETE | `/posts/:id`                     | its author, its club's moderators, its institution's admins  | —                                | — (204)                         | —           |
+| GET    | `/posts/:id/comments`            | whoever has it in their feed                                 | `postPageRequestSchema` (query)  | `postCommentListResponseSchema` | —           |
+| POST   | `/posts/:id/comments`            | whoever has it in their feed (finished profile)              | `postCommentCreateRequestSchema` | `postCommentResponseSchema`     | 60 per hour |
+| DELETE | `/posts/:id/comments/:commentId` | its author                                                   | —                                | — (204)                         | —           |
+| PUT    | `/posts/:id/reaction`            | whoever has it in their feed                                 | `postReactionRequestSchema`      | `postReactionResponseSchema`    | —           |
+| DELETE | `/posts/:id/reaction`            | whoever has it in their feed                                 | —                                | `postReactionResponseSchema`    | —           |
 
 ## AI integration
 
@@ -840,7 +845,12 @@ A post (task-41, `apps/api/src/posts/`) has one of six categories, plain text of
 - **`GET /posts`** returns 20 posts a page, newest first, with a `(created_at, id)` cursor. Filters combine with AND: `category`, `visibility`, `workspaceId`, `organizationId` (the institution's own posts and those of anyone who lists it as an affiliation, which is self-declared, not verified), `authorId` (a person) and `since` (`day`, `week`, `month`). A club you are not in gives an empty page.
 - **The query** is in `feed-query.ts`: the public half and each club's newest posts are read from their own partial index, then merged (`docs/DATABASE_DESIGN.md` §10).
 
-Comments and reactions are task-59, saved posts task-108, attachments task-109.
+**Comments and reactions** (task-59, `post-engagement.service.ts`) follow the post: whoever has it in their feed can use them, and to anyone else every route answers the post's 404. That includes an author who left the club: they can still open and delete their post, but its discussion belongs to the club.
+
+- **Comments** have replies one level deep and come 20 threads a page, newest first, replies oldest first. Only its author deletes a comment: the words are blanked and the row stays, so replies keep their place under "Comment deleted".
+- **Reactions:** one per person and post, `LIKE` or `CONGRATULATE`, set with one `ON CONFLICT` statement so two requests at once count once. Counts are computed for the posts on the page, never stored on `post`.
+
+Saved posts are task-108, attachments task-109.
 
 ## Reading lists
 
@@ -1103,3 +1113,4 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-27 — An institution posts publicly only, and `audit_log` keeps which admin did it — an institution is in no club, and its post shows no person (task-41)
 - 2026-12-27 — `post` has only the columns something writes today; unit authors, attachments and the AI mark come with their features — a column nobody fills cannot be tested, and attachments first need a rule for when the attached item is deleted (task-41)
 - 2026-12-27 — The feed reads each club's newest posts with a lateral join, and the read policy lists the reader's clubs once per query — one scan over several clubs checked every club post one by one: 83 ms against 0.5 ms on 60,000 posts (task-41)
+- 2026-12-27 — A comment is deleted by its author only, not by a club's moderators or the post's author — a moderator can delete a member's whole post (task-41), its comments with it; moderating single comments is not built (task-59)

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { usePost } from '@/hooks/use-posts';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Discussion } from '@/components/discussion';
 import { PostCard } from '@/components/post-card';
 import { ErrorPanel } from '@/components/state-panel';
 
@@ -34,7 +35,10 @@ export default function PostPage({
       ) : !post ? (
         <Skeleton className="h-48 rounded-2xl" />
       ) : (
-        <PostCard post={post} full onDeleted={() => router.push('/feed')} />
+        <>
+          <PostCard post={post} full onDeleted={() => router.push('/feed')} />
+          <Discussion postId={post.id} />
+        </>
       )}
     </div>
   );
