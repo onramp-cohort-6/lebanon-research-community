@@ -47,5 +47,10 @@ export function normalizeArxivId(input: string): string | null {
   const modern = NEW_ARXIV.exec(id);
   if (modern) return modern[1]!;
   const old = OLD_ARXIV.exec(id);
-  return old ? old[1]! : null; // case kept: math.GT/0309136
+  // One spelling, as arXiv writes it: math.GT/0309136
+  return old
+    ? old[1]!
+        .toLowerCase()
+        .replace(/\.[a-z]{2}\//, (subject) => subject.toUpperCase())
+    : null;
 }

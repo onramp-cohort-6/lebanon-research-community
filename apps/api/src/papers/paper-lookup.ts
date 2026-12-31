@@ -132,6 +132,7 @@ export class HttpPaperLookup implements PaperLookup {
     // A comma separates Crossref's filters, so it cannot be in a DOI asked for
     // here; Crossref then does not answer for it, and it keeps no label
     const filter = dois.filter((doi) => !doi.includes(','));
+    if (filter.length === 0) return new Map(); // an empty filter is a 400
     const url = `${CROSSREF_TYPES_URL}${encodeURIComponent(filter.map((doi) => `doi:${doi}`).join(','))}`;
     const started = Date.now();
     const res = await fetch(url, {

@@ -1,4 +1,4 @@
-import { parseArxiv, parseCrossref } from './paper-lookup';
+import { HttpPaperLookup, parseArxiv, parseCrossref } from './paper-lookup';
 
 describe('paper lookup parsers', () => {
   it('reads a Crossref work', () => {
@@ -68,5 +68,16 @@ describe('paper lookup parsers', () => {
     expect(
       parseArxiv('<feed><entry><title>Error</title></entry></feed>'),
     ).toBeNull();
+  });
+});
+
+describe('HttpPaperLookup.types', () => {
+  it('asks nothing when no DOI can be put in a filter', async () => {
+    const fetch = jest.spyOn(globalThis, 'fetch').mockRejectedValue('asked');
+    await expect(new HttpPaperLookup().types(['10.1/a,b'])).resolves.toEqual(
+      new Map(),
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    fetch.mockRestore();
   });
 });

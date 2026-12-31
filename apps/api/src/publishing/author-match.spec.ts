@@ -13,6 +13,8 @@ describe('matchAuthor', () => {
     ['Jean Pierre El Zoghbi', 'Jean-Pierre El-Zoghbi'],
     ['Mohamad A. Krayem', 'Mohamad A Krayem'],
     ['رنا حداد', 'رنا حداد'],
+    ['رَنا حدّاد', 'رنا حداد'], // with and without vowel marks
+    ['राम कुमार', 'राम कुमार'],
   ])('accepts %s as the author %s', (person, author) => {
     expect(matchAuthor(person, paper('Karim Saad', author))).toEqual({
       kind: 'SAME',
@@ -27,6 +29,8 @@ describe('matchAuthor', () => {
     ['a missing middle name', 'Hampig Raphael Kourie', 'Hampig Kourie'],
     ['another spelling', 'Mohamad Mroueh', 'Mohammad Mroueh'],
     ['a particle spelled another way', 'Rita El Zoghbi', 'Rita El Zoghby'],
+    ['a similar word beside the same one', 'Hana Hani', 'Hani Rana'],
+    ['initials outside the basic plane', '𐐀. 𐐁.', '𐐀. 𐐁.'],
     ['only initials and a family name on both', 'R. Haddad', 'R. Haddad'],
   ])('sends %s to a person', (_, person, author) => {
     expect(matchAuthor(person, paper('Karim Saad', author))).toEqual({
@@ -47,6 +51,10 @@ describe('matchAuthor', () => {
       kind: 'UNCLEAR',
       position: null,
     });
+  });
+
+  it('tells names apart by vowel signs that are not accents', () => {
+    expect(matchAuthor('रीमा कुमारी', paper('राम कुमार')).kind).toBe('UNCLEAR');
   });
 
   it('sends a name the paper has twice to a person', () => {

@@ -54,6 +54,12 @@ describe('paper identifiers', () => {
       'https://doi.org/10.48550/arXiv.2401.01234',
       { kind: 'ARXIV', value: '2401.01234' },
     ],
+    [
+      '10.48550/arXiv.math.GT/0309136',
+      { kind: 'ARXIV', value: 'math.GT/0309136' },
+    ],
+    ['math.gt/0309136', { kind: 'ARXIV', value: 'math.GT/0309136' }],
+    ['HEP-TH/9901001', { kind: 'ARXIV', value: 'hep-th/9901001' }],
     ['my best paper', null],
     ['https://example.com/2401.01234', null],
   ])('tells what %s is', (input, parsed) => {

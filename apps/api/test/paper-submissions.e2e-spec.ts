@@ -388,6 +388,57 @@ describe('Add my paper (e2e)', () => {
     ).toMatch(/did not answer/);
   });
 
+  it('does not accept a paper it could not check for being a dataset', async () => {
+    const paper = await prisma.paper.create({
+      data: {
+        title: 'Type unknown',
+        doi: doi('dataset'),
+        lookupStatus: 'FOUND',
+        authors: { create: { position: 0, name: 'Rana Haddad' } },
+      },
+    });
+    const { id } = await prisma.paperSubmission.create({
+      data: { submitterId: ids.rana!, paperId: paper.id, kind: 'IDENTIFIER' },
+    });
+    const down = jest
+      .spyOn(app.get(PapersService), 'fillType')
+      .mockRejectedValue(new Error('Crossref is down'));
+    const service = app.get(PaperSubmissionsService);
+    const job = { submissionId: id, submitterId: ids.rana! };
+    await expect(service.check(job, false)).rejects.toThrow(/down/);
+    expect(await service.check(job, true)).toBe('REFUSED');
+    down.mockRestore();
+    expect(await onProfile('rana', paper.id)).toBe(false);
+  });
+
+  it('tells search when a paper turns out not to be one', async () => {
+    const paper = await prisma.paper.create({
+      data: { title: 'Old dataset', doi: doi(), lookupStatus: 'FOUND' },
+    });
+    // The app under test may take the row at once, so look inside a transaction
+    const [before, after] = await prisma.$transaction(async (tx) => {
+      const count = async () =>
+        (
+          await tx.$queryRaw<
+            { n: bigint }[]
+          >`SELECT count(*) AS n FROM search_outbox WHERE entity_id = ${paper.id}::uuid`
+        )[0]!.n;
+      await tx.$executeRaw`DELETE FROM search_outbox WHERE entity_id = ${paper.id}::uuid`;
+      await tx.paper.update({
+        where: { id: paper.id },
+        data: { type: 'PREPRINT' },
+      });
+      const labelled = await count();
+      await tx.paper.update({
+        where: { id: paper.id },
+        data: { type: 'OTHER' },
+      });
+      return [labelled, await count()];
+    });
+    expect(before).toBe(0n);
+    expect(after).toBe(1n);
+  });
+
   it('gives papers saved before types their type, once', async () => {
     const make = (kind: string) =>
       prisma.paper.create({

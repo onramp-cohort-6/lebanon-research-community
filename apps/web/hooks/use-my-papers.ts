@@ -54,7 +54,17 @@ export function useAddMyPaper() {
         '/paper-submissions',
         { identifier },
       );
-      await mutate('/paper-submissions/mine');
+      // Shown as being checked at once: when the next answer no longer has it,
+      // the profile knows to reload, however fast the check was
+      await mutate<PaperSubmissionListResponse>(
+        '/paper-submissions/mine',
+        (current) => ({
+          submissions: [
+            sent,
+            ...(current?.submissions.filter((s) => s.id !== sent.id) ?? []),
+          ],
+        }),
+      );
       return sent;
     },
     [mutate],
@@ -92,5 +102,10 @@ export function useMySubmissions(enabled: boolean, onChecked: () => void) {
     [mutate],
   );
 
-  return { submissions: data?.submissions, error, remove };
+  return {
+    submissions: data?.submissions,
+    error,
+    retry: () => void mutate(),
+    remove,
+  };
 }

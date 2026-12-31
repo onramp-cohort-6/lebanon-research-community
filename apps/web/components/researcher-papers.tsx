@@ -49,6 +49,19 @@ export function ResearcherPapers({ id, isMe }: { id: string; isMe: boolean }) {
         {isMe && <AddMyPaperDialog />}
       </div>
 
+      {isMe && mine.error && !mine.submissions && (
+        <p role="alert" className="flex items-center gap-2 text-sm">
+          The papers you sent could not be loaded.
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            onClick={mine.retry}
+          >
+            Try again
+          </Button>
+        </p>
+      )}
       {isMe && !!mine.submissions?.length && (
         <ul className="space-y-2" aria-label="Papers not on your profile yet">
           {mine.submissions.map((s) => (

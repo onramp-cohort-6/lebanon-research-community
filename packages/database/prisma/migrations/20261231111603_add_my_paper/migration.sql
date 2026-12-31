@@ -73,3 +73,12 @@ CREATE FUNCTION app.stuck_paper_submissions(p_before timestamptz, p_max int)
          ORDER BY s.created_at LIMIT p_max $$;
 REVOKE ALL ON FUNCTION app.stuck_paper_submissions(timestamptz, int) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.stuck_paper_submissions(timestamptz, int) TO cedar_app;
+
+-- A paper found to be a dataset (type OTHER) leaves the search index, and one
+-- that stops being OTHER comes back. Other type changes are not in the index.
+DROP TRIGGER paper_search_outbox_update ON "paper";
+CREATE TRIGGER paper_search_outbox_update
+  AFTER UPDATE ON "paper"
+  FOR EACH ROW
+  WHEN ((OLD.title, OLD.abstract, OLD.year, OLD.citation_count, OLD.lookup_status, OLD.embedding_model, OLD.type IS NOT DISTINCT FROM 'OTHER')
+    IS DISTINCT FROM (NEW.title, NEW.abstract, NEW.year, NEW.citation_count, NEW.lookup_status, NEW.embedding_model, NEW.type IS NOT DISTINCT FROM 'OTHER')) EXECUTE FUNCTION app.search_outbox_add('PAPER', 'id');

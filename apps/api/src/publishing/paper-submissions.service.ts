@@ -199,10 +199,12 @@ export class PaperSubmissionsService {
     if (!waiting) return 'SKIPPED'; // taken back, or already checked
     const { paperId } = waiting;
     await this.papers.lookup(paperId, lastAttempt);
+    let typeKnown = true;
     try {
       await this.papers.fillType(paperId);
     } catch (error) {
       if (!lastAttempt) throw error;
+      typeKnown = false; // it may be a dataset: do not accept it
       this.logger.warn(`no type for paper ${paperId}: ${String(error)}`);
     }
     const paper = await this.prisma.paper.findUniqueOrThrow({
@@ -217,7 +219,15 @@ export class PaperSubmissionsService {
         },
       },
     });
-    const finding = findingFor(paper, waiting.submitter.name);
+    const finding = findingFor(
+      typeKnown ? paper : { ...paper, lookupStatus: 'FAILED' },
+      waiting.submitter.name,
+    );
+    // Its topics and takeaway, as for a paper a club adds. Before the result is
+    // written: a job that fails here is retried, one already finished is not
+    if (paper.lookupStatus === 'FOUND' && paper.type !== 'OTHER') {
+      await this.describing.request(paperId);
+    }
     const [{ status }] = await this.prisma.forUser(
       job.submitterId,
       (tx) => tx.$queryRaw<[{ status: string | null }]>`
@@ -226,10 +236,6 @@ export class PaperSubmissionsService {
           ${'position' in finding ? finding.position : null}::int,
           ${'reason' in finding ? finding.reason : null}::text) AS status`,
     );
-    // Its topics and takeaway, as for a paper a club adds
-    if (paper.lookupStatus === 'FOUND' && paper.type !== 'OTHER') {
-      await this.describing.request(paperId);
-    }
     return status ?? 'SKIPPED';
   }
 
