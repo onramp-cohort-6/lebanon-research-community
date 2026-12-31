@@ -6,6 +6,7 @@ import type {
   OrganizationKind,
   OrganizationStatus,
   OrganizationUnitKind,
+  PostCategory,
   WorkspaceKind,
 } from '@repo/contracts';
 
@@ -16,6 +17,15 @@ export const achievementTypeLabel: Record<AchievementType, string> = {
   PATENT: 'Patent',
   CONFERENCE: 'Conference talk',
   DATASET: 'Dataset',
+};
+
+export const postCategoryLabel: Record<PostCategory, string> = {
+  ANNOUNCEMENT: 'Announcement',
+  CALL_FOR_PAPERS: 'Call for papers',
+  EVENT: 'Event',
+  OPENING: 'Opening',
+  ACHIEVEMENT: 'Achievement',
+  DISCUSSION: 'Discussion',
 };
 
 export const joinPolicyLabel: Record<JoinPolicy, string> = {

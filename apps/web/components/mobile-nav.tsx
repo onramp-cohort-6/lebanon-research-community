@@ -14,7 +14,7 @@ export function MobileNav() {
       className="fixed inset-x-3 bottom-3 z-40 md:hidden"
       style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
     >
-      <ul className="grid grid-cols-5 rounded-2xl border border-border bg-card/90 p-1 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)] backdrop-blur-xl">
+      <ul className="grid grid-cols-6 rounded-2xl border border-border bg-card/90 p-1 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)] backdrop-blur-xl">
         {primaryNav.map((item) => {
           const active = isActivePath(pathname, item.url);
           return (

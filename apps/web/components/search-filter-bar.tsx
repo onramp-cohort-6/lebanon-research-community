@@ -90,51 +90,70 @@ export function SearchFilterBar({
       </form>
 
       {children && (
-        <Popover>
-          <PopoverTrigger
-            aria-label={
-              activeFilters ? `Filters, ${activeFilters} active` : 'Filters'
-            }
-            title="Filters"
-            className={cn(
-              'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-card transition-colors outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-cedar-500/15',
-              activeFilters
-                ? 'border-cedar-700 text-cedar-700'
-                : 'border-border text-muted-foreground',
-            )}
-          >
-            <ListFilter className="h-4 w-4" />
-            {activeFilters > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-cedar-700 px-1 text-[11px] font-semibold text-white tabular-nums">
-                {activeFilters}
-              </span>
-            )}
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            collisionPadding={16}
-            aria-label="Filters"
-            className="max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto rounded-2xl"
-          >
-            <div className="flex h-8 items-center justify-between">
-              <p className="text-sm font-semibold">Filters</p>
-              {onClearFilters && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={!activeFilters}
-                  onClick={onClearFilters}
-                >
-                  Clear all
-                </Button>
-              )}
-            </div>
-            {children}
-          </PopoverContent>
-        </Popover>
+        <FilterMenu
+          activeFilters={activeFilters}
+          onClearFilters={onClearFilters}
+        >
+          {children}
+        </FilterMenu>
       )}
     </div>
+  );
+}
+
+/** The filter button and its popover, alone on a page with no search box. */
+export function FilterMenu({
+  activeFilters = 0,
+  onClearFilters,
+  children,
+}: Pick<
+  SearchFilterBarProps,
+  'activeFilters' | 'onClearFilters' | 'children'
+>) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={
+          activeFilters ? `Filters, ${activeFilters} active` : 'Filters'
+        }
+        title="Filters"
+        className={cn(
+          'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-card transition-colors outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-cedar-500/15',
+          activeFilters
+            ? 'border-cedar-700 text-cedar-700'
+            : 'border-border text-muted-foreground',
+        )}
+      >
+        <ListFilter className="h-4 w-4" />
+        {activeFilters > 0 && (
+          <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-cedar-700 px-1 text-[11px] font-semibold text-white tabular-nums">
+            {activeFilters}
+          </span>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        collisionPadding={16}
+        aria-label="Filters"
+        className="max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto rounded-2xl"
+      >
+        <div className="flex h-8 items-center justify-between">
+          <p className="text-sm font-semibold">Filters</p>
+          {onClearFilters && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={!activeFilters}
+              onClick={onClearFilters}
+            >
+              Clear all
+            </Button>
+          )}
+        </div>
+        {children}
+      </PopoverContent>
+    </Popover>
   );
 }
 

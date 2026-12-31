@@ -6,6 +6,7 @@ const columns = [
     title: 'Explore',
     links: [
       { label: 'Home', href: '/home' },
+      { label: 'Feed', href: '/feed' },
       { label: 'Papers', href: '/papers' },
       { label: 'Clubs and labs', href: '/clubs' },
       { label: 'Researchers', href: '/community' },
