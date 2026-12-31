@@ -50,7 +50,8 @@ describe('Paper review queue (e2e)', () => {
         data: {
           title: `Review paper ${run} ${++n}`,
           doi: `10.5555/review-${run}-${n}`,
-          lookupStatus: 'FOUND',
+          // Not public: the search suite counts changes to the whole index
+          lookupStatus: 'NOT_FOUND',
           authors: {
             create: [
               { position: 0, name: 'R. Haddad' },
