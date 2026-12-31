@@ -1,9 +1,11 @@
 ---
 id: TASK-108
 title: Saved posts
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@RaefKrayem'
 created_date: '2026-12-27T15:47:21Z'
+updated_date: '2026-12-27T19:22:21Z'
 labels:
   - backend
   - frontend
@@ -23,10 +25,10 @@ Split from task-59. A user saves a post and finds it again on their Library page
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Save and unsave a post from its card and its page; saving twice changes nothing (test)
-- [ ] #2 A Saved posts tab in Library shows my saved posts, newest saved first, with keyset paging
-- [ ] #3 A saved club post disappears from the list once I leave that club (test)
-- [ ] #4 Nobody else can see what I saved (test)
+- [x] #1 Save and unsave a post from its card and its page; saving twice changes nothing (test)
+- [x] #2 A Saved posts tab in Library shows my saved posts, newest saved first, with keyset paging
+- [x] #3 A saved club post disappears from the list once I leave that club (test)
+- [x] #4 Nobody else can see what I saved (test)
 <!-- AC:END -->
 
 ## Definition of Done

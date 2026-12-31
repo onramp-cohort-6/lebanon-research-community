@@ -885,12 +885,13 @@ describe('Row-level security (database)', () => {
     });
   });
 
-  describe('post_comment and post_reaction (task-59)', () => {
+  describe('post_comment, post_reaction and saved_post (task-59, task-108)', () => {
     let clubPost: string;
     const seen = (userId: string) =>
       scoped(null, userId, async (tx) => ({
         comments: await tx.postComment.count({ where: { postId: clubPost } }),
         reactions: await tx.postReaction.count({ where: { postId: clubPost } }),
+        saves: await tx.savedPost.count({ where: { postId: clubPost } }),
       }));
 
     beforeAll(async () => {
@@ -905,23 +906,27 @@ describe('Row-level security (database)', () => {
             body: label('engagement'),
             comments: { create: { ...mine, body: 'x' } },
             reactions: { create: { ...mine, type: 'LIKE' } },
+            saves: { create: mine },
           },
         })
       ).id;
     });
 
-    it('are read by whoever has the post in their feed', async () => {
+    it('are read by whoever has the post in their feed, except a save: its owner only', async () => {
       expect(await seen(admin)).toEqual({
         comments: 1,
         reactions: 1,
+        saves: 1,
       });
       expect(await seen(member)).toEqual({
         comments: 1,
         reactions: 1,
+        saves: 0,
       });
       expect(await seen(outsider)).toEqual({
         comments: 0,
         reactions: 0,
+        saves: 0,
       });
     });
 
@@ -931,7 +936,11 @@ describe('Row-level security (database)', () => {
         where: { workspaceId_userId: key },
       });
       try {
-        expect(await seen(admin)).toEqual({ comments: 0, reactions: 0 });
+        expect(await seen(admin)).toEqual({
+          comments: 0,
+          reactions: 0,
+          saves: 1,
+        });
         await expect(
           scoped(null, admin, (tx) =>
             tx.postComment.createMany({
@@ -963,6 +972,9 @@ describe('Row-level security (database)', () => {
             tx.postReaction.createMany({ data: { ...row, type: 'LIKE' } }),
           ),
         ).rejects.toThrow(REFUSED);
+        await expect(
+          scoped(null, actor, (tx) => tx.savedPost.createMany({ data: row })),
+        ).rejects.toThrow(REFUSED);
       }
     });
 
@@ -975,8 +987,9 @@ describe('Row-level security (database)', () => {
           data: { type: 'CONGRATULATE' },
         }),
         await tx.postReaction.deleteMany({ where }),
+        await tx.savedPost.deleteMany({ where }),
       ]);
-      expect(none).toEqual(Array(3).fill({ count: 0 }));
+      expect(none).toEqual(Array(4).fill({ count: 0 }));
       const own = await scoped(null, admin, (tx) =>
         tx.postReaction.deleteMany({ where }),
       );

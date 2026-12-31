@@ -39,6 +39,7 @@ export const postResponseSchema = z.object({
   }),
   viewerReaction: postReactionTypeSchema.nullable(),
   commentCount: z.number().int(), // replies included
+  viewerHasSaved: z.boolean(),
   viewerCanDelete: z.boolean(),
 });
 export type PostResponse = z.infer<typeof postResponseSchema>;

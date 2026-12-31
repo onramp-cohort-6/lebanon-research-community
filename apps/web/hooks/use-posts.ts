@@ -17,8 +17,9 @@ import type {
 import { apiDelete, apiPost, apiPut, type ApiError } from '@/lib/api';
 import { toQuery } from '@/lib/query';
 
-// The "Show more" lists of posts: the feed under any filter
+// The "Show more" lists of posts: the feed under any filter, and saved posts
 const FEED_KEY = /^\$inf\$\/posts(\?|$)/;
+const SAVED_KEY = /^\$inf\$\/me\/saved-posts/;
 
 /** A list of posts, 20 a page, growing with "Show more". */
 function usePostPages(path: string, query: Omit<PostFeedRequest, 'cursor'>) {
@@ -47,6 +48,11 @@ function usePostPages(path: string, query: Omit<PostFeedRequest, 'cursor'>) {
 /** The feed, newest first. */
 export function useFeed(filters: Omit<PostFeedRequest, 'cursor'>) {
   return usePostPages('/posts', filters);
+}
+
+/** My saved posts, newest saved first. */
+export function useSavedPosts() {
+  return usePostPages('/me/saved-posts', {});
 }
 
 export function usePost(id: string) {
@@ -90,7 +96,7 @@ function usePatchPost() {
         }
       };
       for (const key of cache.keys()) {
-        if (!FEED_KEY.test(key)) continue;
+        if (!FEED_KEY.test(key) && !SAVED_KEY.test(key)) continue;
         patchKey<PostFeedResponse[]>(key, (pages) =>
           pages.map((page) => ({ ...page, posts: page.posts.map(patch) })),
         );
@@ -118,7 +124,7 @@ export function useDeletePost() {
   return useCallback(
     async (id: string) => {
       await apiDelete<void>(`/posts/${id}`);
-      void refresh(FEED_KEY);
+      void refresh(FEED_KEY, SAVED_KEY);
     },
     [refresh],
   );
@@ -161,6 +167,25 @@ export function useReact() {
       }
     },
     [patch],
+  );
+}
+
+export function useSavePost() {
+  const patch = usePatchPost();
+  const refresh = useRefreshLists();
+  return useCallback(
+    async (id: string, saved: boolean) => {
+      patch(id, () => ({ viewerHasSaved: saved }));
+      try {
+        const path = `/posts/${id}/save`;
+        await (saved ? apiPut<void>(path) : apiDelete<void>(path));
+        void refresh(SAVED_KEY);
+      } catch (e) {
+        patch(id, () => ({ viewerHasSaved: !saved }));
+        throw e;
+      }
+    },
+    [patch, refresh],
   );
 }
 

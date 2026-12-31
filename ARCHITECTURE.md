@@ -572,6 +572,9 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 | DELETE | `/posts/:id/comments/:commentId` | its author                                                   | —                                | — (204)                         | —           |
 | PUT    | `/posts/:id/reaction`            | whoever has it in their feed                                 | `postReactionRequestSchema`      | `postReactionResponseSchema`    | —           |
 | DELETE | `/posts/:id/reaction`            | whoever has it in their feed                                 | —                                | `postReactionResponseSchema`    | —           |
+| PUT    | `/posts/:id/save`                | whoever has it in their feed                                 | —                                | — (204)                         | —           |
+| DELETE | `/posts/:id/save`                | signed in, their own save                                    | —                                | — (204)                         | —           |
+| GET    | `/me/saved-posts`                | signed in, their own                                         | `postPageRequestSchema` (query)  | `postFeedResponseSchema`        | —           |
 
 ## AI integration
 
@@ -845,12 +848,13 @@ A post (task-41, `apps/api/src/posts/`) has one of six categories, plain text of
 - **`GET /posts`** returns 20 posts a page, newest first, with a `(created_at, id)` cursor. Filters combine with AND: `category`, `visibility`, `workspaceId`, `organizationId` (the institution's own posts and those of anyone who lists it as an affiliation, which is self-declared, not verified), `authorId` (a person) and `since` (`day`, `week`, `month`). A club you are not in gives an empty page.
 - **The query** is in `feed-query.ts`: the public half and each club's newest posts are read from their own partial index, then merged (`docs/DATABASE_DESIGN.md` §10).
 
-**Comments and reactions** (task-59, `post-engagement.service.ts`) follow the post: whoever has it in their feed can use them, and to anyone else every route answers the post's 404. That includes an author who left the club: they can still open and delete their post, but its discussion belongs to the club.
+**Comments, reactions and saves** (task-59, task-108, `post-engagement.service.ts`) follow the post: whoever has it in their feed can use them, and to anyone else every route answers the post's 404. That includes an author who left the club: they can still open and delete their post, but its discussion belongs to the club.
 
 - **Comments** have replies one level deep and come 20 threads a page, newest first, replies oldest first. Only its author deletes a comment: the words are blanked and the row stays, so replies keep their place under "Comment deleted".
 - **Reactions:** one per person and post, `LIKE` or `CONGRATULATE`, set with one `ON CONFLICT` statement so two requests at once count once. Counts are computed for the posts on the page, never stored on `post`.
+- **Saved posts** are private to their owner. A club's post leaves the list when they leave the club, and comes back if they rejoin, unless they removed it.
 
-Saved posts are task-108, attachments task-109.
+Attachments are task-109.
 
 ## Reading lists
 
