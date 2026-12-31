@@ -48,11 +48,11 @@ This file is the shared context for the project. Give it to a teammate, a review
 
 ### Inside a workspace
 
-| Role        | In a club       | In a lab                       | Can do                                                                                                                                                                                   |
-| :---------- | :-------------- | :----------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN`     | Founder or lead | Director or chair              | Everything below, plus: change settings and join policy, approve or reject join requests, send invitations, change roles, and decide whether external AI tools may access the workspace. |
-| `MODERATOR` | Moderator       | Professor or senior researcher | Add and manage papers, run AI summaries, host sessions, pin a critique on a paper.                                                                                                       |
-| `MEMBER`    | Member          | Student or junior researcher   | Read papers and AI output, search by keyword or by meaning, ask the paper questions, write notes, and rate papers and the club.                                                          |
+| Role        | In a club       | In a lab                       | Can do                                                                                                                                                                                    |
+| :---------- | :-------------- | :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN`     | Founder or lead | Director or chair              | Everything below, plus: change settings and join policy, approve or reject join requests, send invitations, change roles, and decide whether external AI tools may access the workspace.  |
+| `MODERATOR` | Moderator       | Professor or senior researcher | Add and manage papers, run AI summaries, host sessions, pin a critique on a paper.                                                                                                        |
+| `MEMBER`    | Member          | Student or junior researcher   | Read papers and AI output, search by keyword or by meaning, ask the paper questions, write notes, and rate papers and the club. Add papers too, if the club's admins allow it (task-117). |
 
 ### Platform-wide
 

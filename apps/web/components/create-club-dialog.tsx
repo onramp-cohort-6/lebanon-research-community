@@ -31,6 +31,7 @@ const EMPTY: ClubCreateRequest = {
   cadence: '',
   city: '',
   joinPolicy: 'APPROVAL_REQUIRED',
+  paperAddPolicy: 'MODERATORS',
   subtopics: [],
 };
 

@@ -1,4 +1,9 @@
-import { rateBlockedReason, ratingAverage, slugFromName } from './club-rules';
+import {
+  canAddPapers,
+  rateBlockedReason,
+  ratingAverage,
+  slugFromName,
+} from './club-rules';
 
 describe('club rules', () => {
   it.each([
@@ -31,5 +36,22 @@ describe('club rules', () => {
     expect(rateBlockedReason('MEMBER', false)).toBeNull();
     expect(rateBlockedReason('MEMBER', true)).toBe('IS_FOUNDER');
     expect(rateBlockedReason('MODERATOR', true)).toBe('IS_FOUNDER');
+  });
+});
+
+describe('canAddPapers', () => {
+  it.each([
+    ['ADMIN', 'MODERATORS', true],
+    ['MODERATOR', 'MODERATORS', true],
+    ['MEMBER', 'MODERATORS', false],
+    ['ADMIN', 'MEMBERS', true],
+    ['MODERATOR', 'MEMBERS', true],
+    ['MEMBER', 'MEMBERS', true],
+  ] as const)('%s with %s: %s', (role, policy, allowed) => {
+    expect(canAddPapers(role, policy)).toBe(allowed);
+  });
+
+  it('never lets a member in on a value nobody knows', () => {
+    expect(() => canAddPapers('MEMBER', 'EVERYONE')).toThrow();
   });
 });

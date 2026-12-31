@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { clubCardResponseSchema } from './club-card.response';
 import { membershipRoleSchema } from './membership-role.schema';
+import { paperAddPolicySchema } from './paper-add-policy.schema';
 
 const subScoresSchema = z.object({
   clarity: z.number().nullable(),
@@ -22,6 +23,7 @@ const myRatingSchema = z.object({
 export const clubDetailResponseSchema = clubCardResponseSchema.extend({
   // The slugs behind `subtopics`, for the settings form
   subtopicSlugs: z.array(z.string()),
+  paperAddPolicy: paperAddPolicySchema,
   // null once the founder deleted their account (Workspace.founderId SetNull)
   founder: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   institution: z.string().nullable(),

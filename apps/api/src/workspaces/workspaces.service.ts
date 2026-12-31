@@ -1,16 +1,16 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import {
-  workspaceKindSchema,
-  type MemberListResponse,
-  type MembershipRole,
-  type WorkspaceListResponse,
-  type WorkspaceSummaryResponse,
+import type {
+  MemberListResponse,
+  MembershipRole,
+  WorkspaceListResponse,
+  WorkspaceSummaryResponse,
 } from '@repo/contracts';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ResearchersService } from '../researchers/researchers.service';
 import { assertKeepsAnAdmin } from './member-rules';
+import { summarySelect, toSummary } from './workspace-summary';
 
 const ROLE_PHRASE: Record<MembershipRole, string> = {
   MEMBER: 'a member',
@@ -40,16 +40,12 @@ export class WorkspacesService {
       where: { userId },
       select: {
         role: true,
-        workspace: { select: { id: true, slug: true, name: true, kind: true } },
+        workspace: { select: summarySelect },
       },
       orderBy: { workspace: { name: 'asc' } },
     });
     return {
-      workspaces: rows.map(({ role, workspace }) => ({
-        ...workspace,
-        kind: workspaceKindSchema.parse(workspace.kind),
-        role,
-      })),
+      workspaces: rows.map(({ role, workspace }) => toSummary(workspace, role)),
     };
   }
 
@@ -58,18 +54,11 @@ export class WorkspacesService {
     const workspace = await this.prisma.forWorkspace(
       scope.workspaceId,
       scope.userId,
-      (tx) =>
-        tx.workspace.findFirst({
-          select: { id: true, slug: true, name: true, kind: true },
-        }),
+      (tx) => tx.workspace.findFirst({ select: summarySelect }),
     );
     // Deleted between the guard's check and this read
     if (!workspace) throw new NotFoundException('Workspace not found.');
-    return {
-      ...workspace,
-      kind: workspaceKindSchema.parse(workspace.kind),
-      role: scope.role,
-    };
+    return toSummary(workspace, scope.role);
   }
 
   /**
