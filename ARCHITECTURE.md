@@ -201,6 +201,20 @@ erDiagram
   Paper {
     uuid id PK
   }
+  PaperSubmission {
+    uuid id PK
+    uuid submitter_id FK
+    uuid paper_id FK
+  }
+  PaperAuthorship {
+    uuid paper_id PK, FK
+    uuid user_id PK, FK
+  }
+  PaperReviewItem {
+    uuid id PK
+    uuid submission_id FK
+    uuid decided_by_id FK
+  }
   PaperAuthor {
     uuid paper_id PK, FK
     int position PK
@@ -264,6 +278,12 @@ erDiagram
     uuid user_id FK
   }
   Paper ||--o{ PaperAuthor : "lists"
+  Paper ||--o{ PaperSubmission : "claimed in"
+  Paper ||--o{ PaperAuthorship : "written by"
+  User ||--o{ PaperSubmission : "sends"
+  User ||--o{ PaperAuthorship : "author of"
+  User |o--o{ PaperReviewItem : "decides"
+  PaperSubmission ||--o{ PaperReviewItem : "waits in"
   WorkspacePaper ||--o{ PaperRead : "opened"
   User ||--o{ PaperRead : "opened"
   WorkspacePaper ||--o{ PaperRating : "rated"
@@ -354,6 +374,9 @@ A tenant row that points at another tenant row does so with a composite foreign 
 | AuditLog           | when `workspace_id` is set                        | public  |
 | Paper              | no (shared catalog)                               | public  |
 | PaperAuthor        | no (shared catalog)                               | public  |
+| PaperAuthorship    | no (public; changed only by functions)            | public  |
+| PaperSubmission    | no (its submitter and platform admins)            | public  |
+| PaperReviewItem    | no (platform admins)                              | public  |
 | WorkspacePaper     | yes                                               | public  |
 | PaperChunk         | yes                                               | public  |
 | PaperSummary       | yes                                               | public  |
@@ -372,7 +395,7 @@ A tenant row that points at another tenant row does so with a composite foreign 
 
 ## API contract
 
-101 routes, generated from the controllers on 2026-12-27. A PR that adds or changes a route updates this table (Definition of Done).
+103 routes. The table was generated from the controllers on 2026-12-27. A PR that adds or changes a route updates this table (Definition of Done).
 
 There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
 
@@ -567,6 +590,13 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 | POST   | `/posts`     | signed in (finished profile); club member; institution admin | `postCreateRequestSchema`       | `postResponseSchema`     | 30 per hour |
 | GET    | `/posts/:id` | signed in; a club's post is a 404 outside the club           | —                               | `postResponseSchema`     | —           |
 | DELETE | `/posts/:id` | its author, or an admin of the institution it is from        | —                               | — (204)                  | —           |
+
+### Publishing papers
+
+| Method | Path                          | Who                                    | Request                                | Response                          | Extra limit |
+| :----- | :---------------------------- | :------------------------------------- | :------------------------------------- | :-------------------------------- | :---------- |
+| GET    | `/paper-reviews`              | platform admin                         | `paperReviewListRequestSchema` (query) | `paperReviewListResponseSchema`   | —           |
+| POST   | `/paper-reviews/:id/decision` | platform admin (never their own paper) | `paperReviewDecideRequestSchema`       | — (204; 409 when already decided) | —           |
 
 ## AI integration
 
@@ -1111,3 +1141,5 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-31 — A paper's label comes from the type in its Crossref or DataCite record, not from having a DOI — 21% of a sample of papers with a DOI from Lebanese universities are preprints (task-113)
 - 2026-12-31 — Only the same full name, or a confirmed ORCID iD, puts a paper on a profile at once; one account per author — names are typed by hand, and 12% of author entries have an ORCID iD (task-113)
 - 2026-12-31 — Co-authors confirm or object after a paper is out, and never hold it back — one unreachable author would block it for good, and the addresses are typed by the uploader (task-113)
+- 2026-12-31 — A platform admin's decision on a paper is one database function, and `cedar_app` has no other way to change a submission or an authorship — nobody can accept their own paper, and of two admins the first stands (task-114)
+- 2026-12-31 — An admin can move an author from one account to another, but must name the account that loses it — a name match can put a paper on the wrong profile first, and an admin must not take it away without noticing (task-114)

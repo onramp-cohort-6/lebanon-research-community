@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Award,
+  FileCheck,
   LogOut,
   Settings,
   Shield,
@@ -13,6 +14,7 @@ import {
 import { useAuth, useUser } from '@/hooks/use-auth';
 import { useVerificationQueue } from '@/hooks/use-achievements';
 import { useConnectionRequestCounts } from '@/hooks/use-connections';
+import { usePaperReviews } from '@/hooks/use-paper-reviews';
 import { cn } from '@/lib/utils';
 import { Wordmark, CedarMark } from '@/components/brand';
 import { SiteSearch } from '@/components/site-search';
@@ -36,6 +38,9 @@ export function SiteHeader() {
   const { isOrgAdmin, counts } = useVerificationQueue();
   // Requests waiting for me: the badge on the avatar and the menu item
   const waiting = useConnectionRequestCounts(!!user)?.received ?? 0;
+  const { openCount: papersToReview } = usePaperReviews('OPEN', {
+    enabled: user?.isPlatformAdmin === true,
+  });
   const { logout } = useAuth();
   const displayName = user?.name || user?.email.split('@')[0] || 'Account';
 
@@ -147,6 +152,19 @@ export function SiteHeader() {
                   <Link href="/organizations">
                     <Shield className="h-4 w-4" />
                     Platform admin
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {user?.isPlatformAdmin && (
+                <DropdownMenuItem asChild className="rounded-lg">
+                  <Link href="/paper-reviews">
+                    <FileCheck className="h-4 w-4" />
+                    Papers to review
+                    {papersToReview ? (
+                      <span className="ml-auto rounded-full bg-cedar-50 px-1.5 text-xs font-semibold text-cedar-800 tabular-nums">
+                        {papersToReview}
+                      </span>
+                    ) : null}
                   </Link>
                 </DropdownMenuItem>
               )}
