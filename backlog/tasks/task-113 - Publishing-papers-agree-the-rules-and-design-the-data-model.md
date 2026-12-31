@@ -1,9 +1,11 @@
 ---
 id: TASK-113
 title: 'Publishing papers: agree the rules and design the data model'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-31T08:31:52Z'
+updated_date: '2026-12-31T10:26:33Z'
 labels:
   - docs
   - backend
