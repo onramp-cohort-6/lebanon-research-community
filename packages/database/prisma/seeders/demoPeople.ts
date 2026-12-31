@@ -250,9 +250,37 @@ async function add(forEmail: string) {
     created++;
   }
 
+  const claimed = await claimPaper(ids.get('jad.karam')!);
+
   console.log(
-    `Demo people ready: ${DEMO.length} people (*@${DEMO_DOMAIN}), ${created} new connections for ${me.name || forEmail}.`,
+    `Demo people ready: ${DEMO.length} people (*@${DEMO_DOMAIN}), ${created} new connections for ${me.name || forEmail}${claimed ? ', 1 paper waiting for a platform admin' : ''}.`,
   );
+}
+
+/**
+ * Someone says a paper is theirs and is not in its author list, so the
+ * platform admins' queue (/paper-reviews) has an entry to try.
+ */
+async function claimPaper(submitterId: string): Promise<boolean> {
+  if (await prisma.paperSubmission.count({ where: { submitterId } })) {
+    return false;
+  }
+  const paper = await prisma.paper.findFirst({
+    where: { lookupStatus: 'FOUND', authors: { some: {} } },
+    orderBy: { id: 'asc' },
+    select: { id: true },
+  });
+  if (!paper) return false; // no papers seeded
+  await prisma.paperSubmission.create({
+    data: {
+      submitterId,
+      paperId: paper.id,
+      kind: 'IDENTIFIER',
+      status: 'IN_REVIEW',
+      reviewItems: { create: { reason: 'AUTHOR_UNCLEAR' } },
+    },
+  });
+  return true;
 }
 
 async function remove() {
@@ -260,7 +288,7 @@ async function remove() {
     where: { email: { endsWith: `@${DEMO_DOMAIN}` } },
   });
   console.log(
-    `Removed ${count} demo people and their profiles, affiliations, posts and connections.`,
+    `Removed ${count} demo people and their profiles, affiliations, posts, connections and paper requests.`,
   );
 }
 

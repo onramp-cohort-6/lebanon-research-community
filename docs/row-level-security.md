@@ -263,7 +263,10 @@ by platform admins, `paper_authorship` by everyone. A submitter inserts their
 own submission as `CHECKING` and may delete it; a person may delete their own
 authorship. There is no UPDATE policy: decisions go only through
 `app.decide_paper_review()`, which is `SECURITY DEFINER` and refuses anyone but
-a platform admin, and that admin's own paper.
+a platform admin, and that admin's own paper. The background check runs in
+`forUser` as the submitter and writes through `app.finish_paper_check()`, once
+per submission (task-115). Its sweep finds lost checks through
+`app.stuck_paper_submissions()`, which returns ids only.
 
 ## Production
 
@@ -277,7 +280,8 @@ a platform admin, and that admin's own paper.
   jobs keep the owner's URL. `TEST_OWNER_DATABASE_URL` exists only for e2e
   fixtures: the server never has it.
 - The `SECURITY DEFINER` functions in `app` (`is_member`, `is_admin`, `is_moderator`,
-  `is_member_of`, `club_rating_totals`, `abandoned_files`, `club_updates_for`, `decide_paper_review`) run as the owner.
+  `is_member_of`, `club_rating_totals`, `abandoned_files`, `club_updates_for`, `decide_paper_review`,
+  `finish_paper_check`, `stuck_paper_submissions`) run as the owner.
   Locally and in CI the owner is a superuser, which RLS does not bind. On a
   managed database whose owner is not a superuser, `FORCE` binds it too, so
   those functions would see no rows: give the function owner `BYPASSRLS` (or
