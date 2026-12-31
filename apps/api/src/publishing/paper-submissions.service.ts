@@ -226,7 +226,10 @@ export class PaperSubmissionsService {
           ${'position' in finding ? finding.position : null}::int,
           ${'reason' in finding ? finding.reason : null}::text) AS status`,
     );
-    if (paper.lookupStatus === 'FOUND') await this.describing.request(paperId);
+    // Its topics and takeaway, as for a paper a club adds
+    if (paper.lookupStatus === 'FOUND' && paper.type !== 'OTHER') {
+      await this.describing.request(paperId);
+    }
     return status ?? 'SKIPPED';
   }
 

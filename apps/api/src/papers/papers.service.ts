@@ -522,6 +522,7 @@ export class PapersService {
     const paper = await this.prisma.paper.findFirst({
       where: {
         id: paperId,
+        lookupStatus: 'FOUND',
         type: null,
         typeCheckedAt: null,
         doi: { not: null },

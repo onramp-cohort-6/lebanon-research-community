@@ -115,6 +115,8 @@ export class CatalogService {
       // Until its lookup finds it, a paper is only an identifier someone
       // typed: nothing says yet that it exists or is public
       Prisma.sql`p.lookup_status = 'FOUND'`,
+      // A DOI of a dataset or a whole journal is not a paper to browse
+      Prisma.sql`p.type IS DISTINCT FROM 'OTHER'`,
     ];
     if (query.topic) {
       filters.push(Prisma.sql`EXISTS (
@@ -224,6 +226,7 @@ export class CatalogService {
         JOIN paper_subtopic theirs
           ON theirs.subtopic_id = mine.subtopic_id AND theirs.paper_id <> mine.paper_id
         JOIN paper p ON p.id = theirs.paper_id AND p.lookup_status = 'FOUND'
+         AND p.type IS DISTINCT FROM 'OTHER'
        WHERE mine.paper_id = ${id}::uuid
        GROUP BY p.id
        ORDER BY count(*) DESC, p.id DESC
@@ -244,7 +247,10 @@ export class CatalogService {
     const papers = await this.prisma.paper.findMany({
       where: {
         id: { in: ids },
-        ...(searched && { lookupStatus: 'FOUND' }),
+        ...(searched && {
+          lookupStatus: 'FOUND',
+          OR: [{ type: null }, { type: { not: 'OTHER' } }],
+        }),
         ...(searched?.topic && {
           subtopics: {
             some: { subtopic: { topic: { slug: searched.topic } } },

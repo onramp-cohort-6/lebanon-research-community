@@ -11,7 +11,7 @@ import type { SearchKind } from './search.constants';
  * directory card's name, topics and description, never what is inside a club.
  */
 const PUBLIC: Record<SearchKind, Prisma.Sql> = {
-  PAPER: Prisma.sql`paper e WHERE e.lookup_status = 'FOUND'`,
+  PAPER: Prisma.sql`paper e WHERE e.lookup_status = 'FOUND' AND e.type IS DISTINCT FROM 'OTHER'`,
   PERSON: Prisma.sql`user_account e WHERE e.onboarded_at IS NOT NULL`,
   CLUB: Prisma.sql`workspace e WHERE true`,
   INSTITUTION: Prisma.sql`organization e WHERE e.status = 'ACTIVE'`,

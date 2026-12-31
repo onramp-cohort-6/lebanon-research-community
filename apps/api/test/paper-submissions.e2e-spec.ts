@@ -7,6 +7,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
   PaperDetailResponse,
+  PaperFeedResponse,
   PaperReviewListResponse,
   PaperSubmissionListResponse,
   PaperSubmissionResponse,
@@ -20,6 +21,7 @@ import { SESSION_COOKIE_NAME } from '../src/auth/session.constants';
 import { PrismaService } from '../src/database/prisma.service';
 import { PaperSubmissionsService } from '../src/publishing/paper-submissions.service';
 import { PapersService } from '../src/papers/papers.service';
+import { SearchDocumentsService } from '../src/search/search-documents.service';
 import { PAPER_SUBMISSION_QUEUE } from '../src/publishing/publishing.constants';
 import { ownerPrisma } from './owner-prisma';
 
@@ -226,6 +228,26 @@ describe('Add my paper (e2e)', () => {
       expect(await onProfile('rana', row.paperId)).toBe(false);
       expect(row.reviewItems).toHaveLength(0);
     }
+    // Neither is there to browse or find, and a missing one has no label
+    const found = (
+      await call(
+        'rana',
+        'get',
+        `/papers?q=${encodeURIComponent(`"${run}-dataset"`)}`,
+      ).expect(200)
+    ).body as PaperFeedResponse;
+    expect(found.papers).toHaveLength(0);
+    expect(
+      await app
+        .get(SearchDocumentsService)
+        .byIds('PAPER', [dataset.paperId, missing.paperId], false),
+    ).toHaveLength(0);
+    expect(
+      await prisma.paper.findUniqueOrThrow({
+        where: { id: missing.paperId },
+        select: { type: true },
+      }),
+    ).toEqual({ type: null });
     await send('rana', 'my best paper').expect(400);
     await send('rana', '').expect(400);
   });
