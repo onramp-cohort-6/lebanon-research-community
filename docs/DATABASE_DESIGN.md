@@ -1586,3 +1586,249 @@ Migration `notifications`. A row is written only by `app.notify(...)`, a `SECURI
 - Indexes: `(user_id, created_at DESC)`, `(workspace_id)`, partial `(user_id) WHERE NOT read` (the badge) and partial `(created_at) WHERE email_status = 'PENDING'` (the sweeper).
 - `email_status`: `NONE` (no email asked), `PENDING` (to send), `SENT`, `SKIPPED` (no consent at send time, or no longer a member). Three more definer functions serve the email job: `app.notification_email(id)`, `app.set_notification_email(id, status)` and `app.pending_notification_emails(before, max)`.
 - Read notifications are not deleted yet; the 90-day cleanup of §3 is a follow-up.
+
+## 12. Publishing papers
+
+Anyone with a complete profile can share research; readers always see what has been reviewed (task-113, PROJECT_CONTEXT.md §4.11). Designed here, built by task-114 to task-128. We check that a paper is genuine research, not that its results are correct.
+
+### What real papers look like
+
+Measured on 2026-12-31 on 355 Crossref records found by the names of four Lebanese universities (2,296 author entries with a Lebanese affiliation), and on 100 of the 2,844 DataCite records with a Beirut affiliation. The rules below follow from it.
+
+| Found                                                                                                                                                                    | So                                                                                             |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
+| 76 of the 355 papers with a DOI (21%) are preprints (`posted-content`)                                                                                                   | A DOI does not mean Published: the label comes from the record's type                          |
+| 12% of the author entries carry an ORCID iD                                                                                                                              | A confirmed ORCID (task-116) helps, but the name match does most of the work                   |
+| Of 245 people with an ORCID iD, 4 have their name spelled in more than one way ("Mohamad" and "Mohammad Mroueh"), and 6% of the entries have an initial for a first name | Only the same full name is accepted at once. Anything close goes to a person, never to a guess |
+| 1 of the 355 papers has two authors with the same full name                                                                                                              | One account per author position, and a repeated name goes to a person                          |
+| 37 of the 100 DataCite records are datasets, software or collections                                                                                                     | A DOI of something that is not a paper is refused, with a message that says so                 |
+
+### The rules
+
+| Rule                        | Value                                                                                                                                                                                                                                    |
+| :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who can add                 | A user with a complete profile (`onboarded_at` is set)                                                                                                                                                                                   |
+| Who decides doubtful papers | Platform admins, within 3 days                                                                                                                                                                                                           |
+| Limit                       | 2 community papers a person in any 30 days, counted when first sent. Sending a refused one again does not count                                                                                                                          |
+| Labels                      | `PUBLISHED`: "Published". `NOT_REVIEWED`: "Preprint, not peer reviewed" (or "Report, …", "Thesis, …", from the type). `COMMUNITY`: "Community, not reviewed". Never "Verified", which means that an institution confirmed an achievement |
+| Reading without an account  | Title, authors, abstract and label: yes (task-124). The PDF: as its author chooses (task-121)                                                                                                                                            |
+| Clubs                       | Publishing under a club's name: admins and moderators. Approval of a member's paper: always. Both can be changed by the club's admins (task-122)                                                                                         |
+
+**The author check** (task-115). Names are compared after removing accents, case, hyphens and punctuation, whatever the order of the words.
+
+| The caller                                                                                                       | Result                                                     |
+| :--------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
+| Their confirmed ORCID iD is on one of the authors (task-116)                                                     | Accepted                                                   |
+| Their full name is the name of exactly one author, whom nobody has claimed                                       | Accepted                                                   |
+| Their name is close (an initial, a missing or different word), is there twice, or that author is already claimed | A person decides                                           |
+| Nothing in the author list is close                                                                              | A person decides, and the form says so before they send it |
+
+A name is not proof: anyone can type any name on a profile. That is why an author position holds one account, why a paper can be reported (task-118), and why the profile never says "verified" next to a paper.
+
+### A paper being checked is not in `paper`
+
+Every row in `paper` is public: the catalog, public search, "similar papers" and the embedding job all read it. So a community paper lives in `paper_submission` until it is accepted. Accepting it writes `paper`, `paper_author` and `paper_authorship` in one transaction, and the triggers of §11 then put it in public search. Nothing has to remember to filter it out. A paper with a DOI or arXiv id is public knowledge already, so its `paper` row is made at once, as for a club's library; only the claim to be its author waits.
+
+```mermaid
+stateDiagram-v2
+  [*] --> CLUB_REVIEW: under a club's name, approval needed
+  [*] --> CHECKING
+  CLUB_REVIEW --> CHECKING: the club approves, or the author drops the club
+  CLUB_REVIEW --> REFUSED: the club refuses
+  CHECKING --> ACCEPTED: clear
+  CHECKING --> IN_REVIEW: doubtful, the check failed, or a first community paper
+  CHECKING --> REFUSED: not a readable PDF, already here, unknown id
+  IN_REVIEW --> ACCEPTED: a platform admin
+  IN_REVIEW --> REFUSED: a platform admin, with a reason
+  REFUSED --> CHECKING: fixed and sent again
+```
+
+- Every step is one `UPDATE … WHERE id = … AND status = <the state it leaves>`. When it changes no row, someone else was first: a job stops, an admin gets 409.
+- The AI check never leads to `REFUSED` (task-120). Only fixed rules and people refuse.
+- A refused submission keeps its text and reason so it can be fixed; its PDF is deleted after 30 days.
+- The author can delete a submission that is not accepted. An accepted paper is withdrawn, not deleted.
+
+**An accepted paper has a state too** (task-118): `ACTIVE`, `HIDDEN` (reported or objected to, until a person decides) or `WITHDRAWN` (its page stays, with a public note and no PDF). Every public read asks for `ACTIVE`, except the paper's own page, which shows a withdrawn one. A club's private copy stays either way: its members' notes are theirs.
+
+### Tables
+
+Each task adds only the columns something writes when it ships.
+
+```prisma
+// One person's request: "this is my paper" (IDENTIFIER) or a community paper.
+// Private: its submitter, platform admins, and the moderators of the club it
+// names while the club decides.
+model PaperSubmission {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  submitterId     String    @map("submitter_id") @db.Uuid
+  kind            String // CHECK: IDENTIFIER, COMMUNITY
+  status          String    @default("CHECKING") // CHECK: CLUB_REVIEW, CHECKING, IN_REVIEW, ACCEPTED, REFUSED
+  paperId         String?   @map("paper_id") @db.Uuid // from the start for IDENTIFIER; set on acceptance for COMMUNITY
+  authorPosition  Int?      @map("author_position") // IDENTIFIER: which author they say they are; null = not in the list
+  // COMMUNITY only, moved to `paper` on acceptance
+  title           String?
+  abstract        String?
+  englishSummary  String?   @map("english_summary")
+  type            String? // CHECK: PUBLISHED_PAPER, PREPRINT, REPORT, THESIS
+  language        String? // CHECK: ar, fr, en
+  pdfFileId       String?   @unique(map: "paper_submission_pdf_file_id_key") @map("pdf_file_id") @db.Uuid
+  contentHash     Bytes?    @map("content_hash") // SHA-256 of the file, for "already here"
+  rightsAgreedAt  DateTime? @map("rights_agreed_at") @db.Timestamptz(3)
+  emailResult     Boolean   @default(false) @map("email_result") // "Email me the result?", their consent for this one email
+  aiVerdict       Json?     @map("ai_verdict") // the three answers with reasons, kept beside the person's decision (task-120)
+  refusalReason   String?   @map("refusal_reason") // set exactly when REFUSED
+  workspaceId     String?   @map("workspace_id") @db.Uuid // the club whose name it asks for (task-122)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([submitterId, createdAt], map: "paper_submission_submitter_id_created_at_idx") // "my submissions", the limit
+  @@index([paperId], map: "paper_submission_paper_id_idx")
+  @@index([workspaceId, status], map: "paper_submission_workspace_id_status_idx") // the club's queue
+  @@map("paper_submission")
+  @@schema("public")
+}
+
+// "This user is this author of this paper": what a profile lists. Public.
+model PaperAuthorship {
+  paperId   String   @map("paper_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  position  Int? // of paper_author, one account per position; null when a person accepted someone the record does not list
+  source    String // CHECK: ORCID, NAME, REVIEW, SUBMITTER, CO_AUTHOR
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([paperId, userId], map: "paper_authorship_pkey")
+  @@unique([paperId, position], map: "paper_authorship_paper_id_position_key")
+  @@index([userId, createdAt], map: "paper_authorship_user_id_created_at_idx")
+  @@map("paper_authorship")
+  @@schema("public")
+}
+
+// The platform admins' queue (task-114). One open item per thing and reason.
+model PaperReviewItem {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  reason       String // CHECK: AUTHOR_UNCLEAR, COMMUNITY_CHECK, REPORT, OBJECTION
+  submissionId String?   @map("submission_id") @db.Uuid // AUTHOR_UNCLEAR, COMMUNITY_CHECK
+  paperId      String?   @map("paper_id") @db.Uuid // REPORT, OBJECTION
+  decision     String? // CHECK: ACCEPTED, REFUSED, DISMISSED, HIDDEN, WITHDRAWN; null = open
+  note         String? // required to refuse, hide or withdraw
+  decidedById  String?   @map("decided_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(3)
+
+  @@index([submissionId], map: "paper_review_item_submission_id_idx")
+  @@index([paperId], map: "paper_review_item_paper_id_idx")
+  @@index([decidedById], map: "paper_review_item_decided_by_id_idx")
+  @@map("paper_review_item")
+  @@schema("public")
+}
+
+// A report by a reader (task-118). The reporter is never shown to the author.
+model PaperReport {
+  paperId    String   @map("paper_id") @db.Uuid
+  reporterId String   @map("reporter_id") @db.Uuid
+  reason     String // CHECK: WRONG_AUTHOR, NO_RIGHTS, SPAM, COPIED, OTHER
+  detail     String   @default("")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([paperId, reporterId], map: "paper_report_pkey")
+  @@index([reporterId], map: "paper_report_reporter_id_idx")
+  @@map("paper_report")
+  @@schema("public")
+}
+
+// A club's name on a paper (task-122). Public, like membership.
+model PaperClub {
+  paperId     String   @map("paper_id") @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([workspaceId, paperId], map: "paper_club_pkey")
+  @@index([paperId], map: "paper_club_paper_id_idx")
+  @@map("paper_club")
+  @@schema("public")
+}
+
+// The authors of a community paper, and what each co-author answered
+// (task-123). In the private schema: it holds the email
+// address the uploader typed, which no other user may ever see.
+model PaperCoAuthor {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  submissionId String    @map("submission_id") @db.Uuid
+  position     Int // of the author in the paper
+  name         String // moved to paper_author on acceptance
+  email        String? // lower-cased; null for the uploader
+  tokenHash    Bytes?    @unique(map: "paper_co_author_token_hash_key") @map("token_hash") // set when the email is sent
+  answer       String? // CHECK: CONFIRMED, OBJECTED; null = not answered
+  sentAt       DateTime? @map("sent_at") @db.Timestamptz(3)
+  remindedAt   DateTime? @map("reminded_at") @db.Timestamptz(3) // at most one reminder
+  answeredAt   DateTime? @map("answered_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([submissionId, position], map: "paper_co_author_submission_id_position_key")
+  @@map("paper_co_author")
+  @@schema("private")
+}
+
+// "Never email me again", also for people with no account (task-123)
+model EmailBlock {
+  emailHash Bytes    @id(map: "email_block_pkey") @map("email_hash") // HMAC with a secret: a plain hash of an address can be guessed
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("email_block")
+  @@schema("private")
+}
+```
+
+**Columns `paper` gains**
+
+| Column                                                     | Values                                                                                                                                 | Task               |
+| :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
+| `origin`                                                   | `CATALOG` (default) or `COMMUNITY`. `paper_identifier_check` becomes `doi IS NOT NULL OR arxiv_id IS NOT NULL OR origin = 'COMMUNITY'` | task-119           |
+| `label`                                                    | `PUBLISHED`, `NOT_REVIEWED`, `COMMUNITY`; null until known                                                                             | task-115           |
+| `type`                                                     | `PUBLISHED_PAPER`, `PREPRINT`, `REPORT`, `THESIS`; null until known                                                                    | task-115           |
+| `state`, `state_note`, `state_at`                          | `ACTIVE` (default), `HIDDEN`, `WITHDRAWN`; the public note and its date                                                                | task-118           |
+| `language`, `english_summary`                              | From the form                                                                                                                          | task-119           |
+| `pdf_file_id`, `pdf_access`, `pdf_workspace_id`, `license` | `EVERYONE`, `SIGNED_IN` or `CLUB` (then the club)                                                                                      | task-119, task-121 |
+
+**The label of a paper with an id** comes from its record:
+
+| Record                                                                                                                                         | Label                |
+| :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------------- |
+| Crossref `journal-article`, `proceedings-article`, `book-chapter`, `book`, `monograph`                                                         | `PUBLISHED`          |
+| Crossref `posted-content`, `report`, `dissertation`; arXiv only; any paper from a DataCite repository such as Zenodo, whatever it calls itself | `NOT_REVIEWED`       |
+| `dataset`, `software`, `collection` and the like                                                                                               | Refused: not a paper |
+
+Papers already in the catalog have no type yet: task-115 looks them up once in the background, and shows no label until then.
+
+Raw SQL for the migrations: every CHECK named above, plus
+
+- `paper_submission_community_check`: a `COMMUNITY` row has its title, type, language, PDF and rights date; an `IDENTIFIER` row has its paper.
+- `paper_submission_refusal_check` and `paper_review_item_decided_check`: a reason exactly when refused; `decision` and `decided_at` set together.
+- `paper_review_item_one_subject_check`: `num_nonnulls(submission_id, paper_id) = 1`.
+- Partial unique indexes: one open item per `(submission_id)` and per `(paper_id, reason)` `WHERE decision IS NULL`; one submission per `(submitter_id, paper_id)` `WHERE status <> 'REFUSED'`.
+- Partial index `paper_review_item (created_at, id) WHERE decision IS NULL`: the queue, oldest first.
+- A new file purpose, `PUBLIC_PAPER_PDF` (PDF, 50 MB), with no workspace. A club's draft that its author publishes is **copied** to it, so the public paper does not depend on the club's file, and nothing else of the club's goes with it.
+
+### Who can read and write (row-level security)
+
+| Table                               | Read                                                                                                                                                            | Write                                                                                                                                                         |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `paper_submission`                  | Its submitter; platform admins (`app.is_platform_admin()`, a new `SECURITY DEFINER` function); in the club's scope, its moderators while it is in `CLUB_REVIEW` | Its submitter inserts it in their own name. Checks and decisions change it through `SECURITY DEFINER` functions, so a submitter cannot accept their own paper |
+| `paper_authorship`                  | Everyone                                                                                                                                                        | The same functions; the user deletes their own row                                                                                                            |
+| `paper_review_item`, `paper_report` | Platform admins; a reporter their own report                                                                                                                    | Reports in the reader's own name                                                                                                                              |
+| `paper_club`                        | Everyone                                                                                                                                                        | The same functions; the club's admins delete a row in scope                                                                                                   |
+
+`paper_submission` and `paper_club` carry `workspace_id`, so they are tenant tables with forced RLS, and `row-level-security.e2e-spec.ts` covers them.
+
+### Papers and achievements
+
+A paper on a profile and a `PUBLICATION` achievement are two different claims: "I wrote this" and "my institution confirms it". Nobody types the same paper twice:
+
+- `achievement` gains `paper_id`, unique with `user_id`. "Ask your institution to verify" on a paper on your profile makes the achievement from it: title, year and link are filled in.
+- A new `PUBLICATION` whose link is a DOI or arXiv id of a paper already on the profile is linked to it.
+- The profile shows the paper once, with "Verified by AUB" when its achievement is verified. The ranking keeps counting verified achievements only, so adding papers does not raise an institution.
+
+### Not decided here
+
+- **Account deletion.** What happens to a public PDF when its uploader deletes their account goes with task-76. Nothing deletes accounts yet.
+- **Full text and public chunks** wait for Moustafa's answer on embeddings without a tenant (task-53, task-125).
