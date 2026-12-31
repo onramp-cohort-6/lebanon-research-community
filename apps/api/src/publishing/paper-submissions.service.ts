@@ -81,7 +81,9 @@ export class PaperSubmissionsService {
         'That is not a DOI or an arXiv ID. They look like 10.1145/3292500.3330701 and 2401.01234.',
       );
     }
-    let row;
+    let row: Prisma.PaperSubmissionGetPayload<{
+      select: typeof submissionSelect;
+    }>;
     try {
       row = await this.prisma.forUser(userId, async (tx) => {
         const user = await tx.user.findUniqueOrThrow({
