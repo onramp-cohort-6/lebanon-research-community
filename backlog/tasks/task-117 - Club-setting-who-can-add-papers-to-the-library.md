@@ -1,11 +1,11 @@
 ---
 id: TASK-117
 title: 'Club setting: who can add papers to the library'
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-31T08:32:09Z'
-updated_date: '2026-12-31T10:25:19Z'
+updated_date: '2026-12-31T10:29:14Z'
 labels:
   - backend
   - frontend
@@ -33,7 +33,7 @@ Today only admins and moderators add papers to a club's library, and the rule is
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
