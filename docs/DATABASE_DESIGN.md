@@ -1627,7 +1627,7 @@ A name is not proof: anyone can type any name on a profile. That is why an autho
 
 ### A paper being checked is not in `paper`
 
-Every row in `paper` is public: the catalog, public search, "similar papers" and the embedding job all read it. So a community paper lives in `paper_submission` until it is accepted. Accepting it writes `paper`, `paper_author` and `paper_authorship` in one transaction, and the triggers of §11 then put it in public search. Nothing has to remember to filter it out. A paper with a DOI or arXiv id is public knowledge already, so its `paper` row is made at once, as for a club's library; only the claim to be its author waits.
+Every row in `paper` is public: the catalog, public search, "similar papers" and the embedding job all read it. So a community paper lives in `paper_submission` until it is accepted. Accepting it writes `paper`, `paper_author` and `paper_authorship` in one transaction, with `lookup_status` `FOUND` (there is nothing to look up): that is what public search and the embedding job select, and the triggers of §11 tell them. Nothing has to remember to filter it out. A paper with a DOI or arXiv id is public knowledge already, so its `paper` row is made at once, as for a club's library; only the claim to be its author waits.
 
 ```mermaid
 stateDiagram-v2
@@ -1640,15 +1640,21 @@ stateDiagram-v2
   CHECKING --> REFUSED: not a readable PDF, already here, unknown id
   IN_REVIEW --> ACCEPTED: a platform admin
   IN_REVIEW --> REFUSED: a platform admin, with a reason
-  REFUSED --> CHECKING: fixed and sent again
+  REFUSED --> CLUB_REVIEW: sent again, still under a club's name that needs approval
+  REFUSED --> CHECKING: sent again, with no club or none that must approve
+  CLUB_REVIEW --> CANCELLED: the author
+  CHECKING --> CANCELLED: the author
+  IN_REVIEW --> CANCELLED: the author
+  REFUSED --> CANCELLED: the author
 ```
 
 - Every step is one `UPDATE … WHERE id = … AND status = <the state it leaves>`. When it changes no row, someone else was first: a job stops, an admin gets 409.
 - The AI check never leads to `REFUSED` (task-120). Only fixed rules and people refuse.
-- A refused submission keeps its text and reason so it can be fixed; its PDF is deleted after 30 days.
-- The author can delete a submission that is not accepted. An accepted paper is withdrawn, not deleted.
+- A refused submission keeps its text and reason so it can be fixed; its PDF is deleted after 30 days, and sending it again then needs the file again.
+- Sending again goes through the same first step as a new submission, so a club that refused a paper is asked again before its name can appear on it.
+- The author can cancel a submission that is not accepted. Its text, file and co-authors are deleted at once; the empty row stays until 30 days after it was first sent, so cancelling does not give back a place in the monthly limit. An accepted paper is withdrawn, not deleted.
 
-**An accepted paper has a state too** (task-118): `ACTIVE`, `HIDDEN` (reported or objected to, until a person decides) or `WITHDRAWN` (its page stays, with a public note and no PDF). Every public read asks for `ACTIVE`, except the paper's own page, which shows a withdrawn one. A club's private copy stays either way: its members' notes are theirs.
+**An accepted paper has a state too** (task-118): `ACTIVE`, `HIDDEN` (reported or objected to, until a person decides) or `WITHDRAWN` (its page stays, with a public note and no PDF). Every public read asks for `ACTIVE`, except the paper's own page, which shows a withdrawn one. In public search, `state` joins the columns `paper_search_outbox_update` watches and the condition of `search-documents.service.ts` and `paper-embedding.service.ts`: otherwise a paper hidden by its state alone would stay in the index. A club's private copy stays either way: its members' notes are theirs.
 
 ### Tables
 
@@ -1662,7 +1668,7 @@ model PaperSubmission {
   id              String    @id @default(uuid(7)) @db.Uuid
   submitterId     String    @map("submitter_id") @db.Uuid
   kind            String // CHECK: IDENTIFIER, COMMUNITY
-  status          String    @default("CHECKING") // CHECK: CLUB_REVIEW, CHECKING, IN_REVIEW, ACCEPTED, REFUSED
+  status          String    @default("CHECKING") // CHECK: CLUB_REVIEW, CHECKING, IN_REVIEW, ACCEPTED, REFUSED, CANCELLED
   paperId         String?   @map("paper_id") @db.Uuid // from the start for IDENTIFIER; set on acceptance for COMMUNITY
   authorPosition  Int?      @map("author_position") // IDENTIFIER: which author they say they are; null = not in the list
   // COMMUNITY only, moved to `paper` on acceptance
@@ -1802,10 +1808,10 @@ Papers already in the catalog have no type yet: task-115 looks them up once in t
 
 Raw SQL for the migrations: every CHECK named above, plus
 
-- `paper_submission_community_check`: a `COMMUNITY` row has its title, type, language, PDF and rights date; an `IDENTIFIER` row has its paper.
+- `paper_submission_community_check`: a `COMMUNITY` row has its title, type, language and rights date, and its PDF unless it is `REFUSED`; an `IDENTIFIER` row has its paper. A `CANCELLED` row has none of them.
 - `paper_submission_refusal_check` and `paper_review_item_decided_check`: a reason exactly when refused; `decision` and `decided_at` set together.
 - `paper_review_item_one_subject_check`: `num_nonnulls(submission_id, paper_id) = 1`.
-- Partial unique indexes: one open item per `(submission_id)` and per `(paper_id, reason)` `WHERE decision IS NULL`; one submission per `(submitter_id, paper_id)` `WHERE status <> 'REFUSED'`.
+- Partial unique indexes: one open item per `(submission_id)` and per `(paper_id, reason)` `WHERE decision IS NULL`; one submission per `(submitter_id, paper_id)` `WHERE status NOT IN ('REFUSED', 'CANCELLED')`.
 - Partial index `paper_review_item (created_at, id) WHERE decision IS NULL`: the queue, oldest first.
 - A new file purpose, `PUBLIC_PAPER_PDF` (PDF, 50 MB), with no workspace. A club's draft that its author publishes is **copied** to it, so the public paper does not depend on the club's file, and nothing else of the club's goes with it.
 
