@@ -1,9 +1,11 @@
 ---
 id: TASK-115
 title: Add my paper by DOI or arXiv ID
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-31T08:32:00Z'
+updated_date: '2026-12-31T11:11:22Z'
 labels:
   - backend
   - frontend
