@@ -37,6 +37,9 @@ export function PaperReviewCard({
         label: `arXiv:${paper.arxivId}`,
         url: `https://arxiv.org/abs/${paper.arxivId}`,
       };
+  const holder = paper.authors.find(
+    (a) => a.position === item.suggestedPosition,
+  )?.account;
   const late =
     !item.decision &&
     Date.now() - new Date(item.createdAt).getTime() > REVIEW_AFTER_MS;
@@ -101,6 +104,14 @@ export function PaperReviewCard({
           <Mark tone="pending" icon={AlertTriangle}>
             {whyUnclear(item)}
           </Mark>
+        )}
+        {!item.decision && holder && (
+          <Link
+            href={`/community/${holder.id}`}
+            className="text-xs font-medium text-cedar-700 hover:underline"
+          >
+            See the profile that has it now
+          </Link>
         )}
         <a
           href={original.url}
