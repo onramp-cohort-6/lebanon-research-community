@@ -3,9 +3,11 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { PaperFeedRequest } from '@repo/contracts';
+import { useUser } from '@/hooks/use-auth';
 import { usePaperSearch, useTopics } from '@/hooks/use-feed';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { AddMyPaperDialog } from '@/components/add-my-paper-dialog';
 import { PaperResults } from '@/components/paper-results';
 import { FilterSelect, SearchFilterBar } from '@/components/search-filter-bar';
 import { LimitedList, RailSection, SideRail } from '@/components/side-rail';
@@ -71,6 +73,7 @@ function Rail({
 }
 
 function Papers() {
+  const { user } = useUser();
   const router = useRouter();
   const params = useSearchParams();
   const topic = params.get('topic') ?? undefined;
@@ -97,9 +100,17 @@ function Papers() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-4">
         <header className="space-y-1">
-          <h1 className="text-2xl">Papers</h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-2xl">Papers</h1>
+            {/* The check’s result shows on your own profile */}
+            {user && (
+              <AddMyPaperDialog
+                onAdded={() => router.push(`/community/${user.id}`)}
+              />
+            )}
+          </div>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Published papers that clubs and labs in Lebanon are reading.
+            Papers that researchers, clubs and labs in Lebanon write and read.
           </p>
         </header>
 
@@ -166,8 +177,8 @@ function Papers() {
                 </StatePanel>
               ) : (
                 <StatePanel title="No papers yet">
-                  A published paper appears here once a club or a lab adds it by
-                  DOI or arXiv ID.
+                  A paper appears here once its author, a club or a lab adds it
+                  by DOI or arXiv ID.
                 </StatePanel>
               )
             }

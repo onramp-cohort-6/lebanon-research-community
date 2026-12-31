@@ -117,6 +117,7 @@ import {
       inject: [ConfigService],
     },
   ],
+  exports: [PapersService, PaperDescribeService],
 })
 export class PapersModule implements OnApplicationBootstrap {
   constructor(

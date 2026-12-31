@@ -86,6 +86,7 @@ describe('PaperLookupProcessor', () => {
     const papers = {
       lookup: jest.fn(),
       requeueStuckLookups: jest.fn().mockResolvedValue(3),
+      fillTypes: jest.fn().mockResolvedValue(7),
     };
     const processor = new PaperLookupProcessor(
       papers as unknown as PapersService,
@@ -94,7 +95,7 @@ describe('PaperLookupProcessor', () => {
 
     await expect(
       processor.process({ name: 'sweep', data: {} } as Job<PaperLookupJob>),
-    ).resolves.toBe('queued 3');
+    ).resolves.toBe('queued 3, asked the type of 7');
     expect(papers.lookup).not.toHaveBeenCalled();
   });
 

@@ -6,6 +6,7 @@ import type {
   OrganizationKind,
   OrganizationStatus,
   OrganizationUnitKind,
+  PaperType,
   WorkspaceKind,
 } from '@repo/contracts';
 
@@ -124,3 +125,12 @@ export function timeAgo(value: DateField) {
 export function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
+
+/** "Verified" is not used here: it means an institution confirmed something. */
+export const paperTypeLabel: Record<PaperType, string | null> = {
+  PUBLISHED_PAPER: 'Published',
+  PREPRINT: 'Preprint, not peer reviewed',
+  REPORT: 'Report, not peer reviewed',
+  THESIS: 'Thesis, not peer reviewed',
+  OTHER: null, // a dataset or a whole journal
+};

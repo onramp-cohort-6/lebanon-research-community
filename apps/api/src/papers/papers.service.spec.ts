@@ -65,7 +65,7 @@ describe('PapersService.lookup', () => {
   const findUnique = jest.fn();
   const update = jest.fn();
   const $transaction = jest.fn();
-  const lookupClient = { lookup: jest.fn() };
+  const lookupClient = { lookup: jest.fn(), types: jest.fn() };
   const prisma = {
     paper: { findUnique, update },
     paperAuthor: { deleteMany: jest.fn(), createMany: jest.fn() },

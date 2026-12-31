@@ -1,3 +1,5 @@
+import type { PaperIdentifier } from './paper-lookup';
+
 /**
  * One DOI or arXiv id is one Paper row (docs/schema-review.md section 10), so
  * an identifier is normalised before it is looked up or stored: DOIs
@@ -11,6 +13,26 @@ export function normalizeDoi(input: string): string | null {
     .replace(/^doi:\s*/i, '')
     .toLowerCase();
   return /^10\.\d{4,9}\/\S+$/.test(doi) ? doi : null;
+}
+
+/**
+ * A DOI or an arXiv id, whichever the text is, also as a link with or without
+ * https://. arXiv's own DOI (10.48550/arXiv.2401.01234) is its arXiv id:
+ * Crossref does not hold it, and the paper must not get a second row.
+ */
+export function parsePaperIdentifier(input: string): PaperIdentifier | null {
+  const text = input
+    .trim()
+    .replace(
+      /^(https?:\/\/)?(www\.)?(?=((dx\.)?doi|arxiv)\.org\/)/i,
+      'https://',
+    );
+  const doi = normalizeDoi(text);
+  const arxivId = normalizeArxivId(
+    doi ? doi.replace(/^10\.48550\/arxiv\./, '') : text,
+  );
+  if (arxivId) return { kind: 'ARXIV', value: arxivId };
+  return doi ? { kind: 'DOI', value: doi } : null;
 }
 
 const NEW_ARXIV = /^(\d{4}\.\d{4,5})(v\d+)?$/; // 2401.01234v2

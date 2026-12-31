@@ -2,3 +2,8 @@ export * from './paper-review-decide.request';
 export * from './paper-review-list.request';
 export * from './paper-review-list.response';
 export * from './paper-review.response';
+export * from './paper-submission-create.request';
+export * from './paper-submission-list.response';
+export * from './paper-submission.response';
+export * from './researcher-paper-list.request';
+export * from './researcher-paper-list.response';

@@ -10,6 +10,7 @@ import type {
   PaperDetailResponse,
   PaperFeedQuery,
   PaperFeedResponse,
+  PaperType,
 } from '@repo/contracts';
 import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
@@ -44,7 +45,12 @@ const cardSelect = {
   year: true,
   arxivId: true,
   citationCount: true,
-  authors: { select: { name: true }, orderBy: { position: 'asc' } },
+  type: true,
+  authorships: { select: { position: true, userId: true } },
+  authors: {
+    select: { position: true, name: true },
+    orderBy: { position: 'asc' },
+  },
   subtopics: {
     select: {
       subtopic: { select: { name: true, topic: { select: { slug: true } } } },
@@ -229,7 +235,7 @@ export class CatalogService {
    * The cards of these papers, in the order given. With `searched`, ids from
    * Meilisearch, one that is no longer public or in the topic is left out.
    */
-  private async cards(
+  async cards(
     userId: string | null,
     ids: string[],
     searched?: { topic?: string },
@@ -262,12 +268,17 @@ export class CatalogService {
     return ids.flatMap((id) => {
       const paper = byId.get(id);
       if (!paper) return [];
-      const { authors, subtopics, ...metadata } = paper;
+      const { authors, authorships, subtopics, type, ...metadata } = paper;
       return [
         {
           ...metadata,
-          // Names only: Crossref and arXiv do not say whose account it is
-          authors: authors.map(({ name }) => ({ id: null, name })),
+          type: type as PaperType | null, // paper_type_check
+          // The account of an author who added the paper (task-115)
+          authors: authors.map(({ position, name }) => ({
+            id:
+              authorships.find((a) => a.position === position)?.userId ?? null,
+            name,
+          })),
           topic: subtopics[0]?.subtopic.topic.slug ?? null,
           subtopics: subtopics.map(({ subtopic }) => subtopic.name),
           viewerCollectionIds: saved

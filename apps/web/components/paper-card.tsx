@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { PaperCardResponse } from '@repo/contracts';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton } from '@/components/paper-actions';
-import { AiMark } from '@/components/provenance';
+import { AiMark, PaperTypeMark } from '@/components/provenance';
 
 /** Compact paper tile for the grid of similar papers. */
 export function PaperTile({ paper }: { paper: PaperCardResponse }) {
@@ -26,10 +26,11 @@ export function PaperTile({ paper }: { paper: PaperCardResponse }) {
             <AiMark /> {paper.takeaway}
           </p>
         )}
+        <div>
+          <PaperTypeMark type={paper.type} />
+        </div>
         <div className="relative z-10 mt-auto flex items-center justify-between pt-2">
-          <span className="text-xs text-muted-foreground">
-            {paper.venue ?? 'Preprint'}
-          </span>
+          <span className="text-xs text-muted-foreground">{paper.venue}</span>
           <ReadingListButton paper={paper} />
         </div>
       </div>

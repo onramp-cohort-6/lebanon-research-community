@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton, ShareButton } from '@/components/paper-actions';
 import { PaperTile } from '@/components/paper-card';
-import { AiMark } from '@/components/provenance';
+import { AiMark, PaperTypeMark } from '@/components/provenance';
 import { ResearcherAvatar } from '@/components/researcher-avatar';
 import { ErrorPanel } from '@/components/state-panel';
 
@@ -54,10 +54,11 @@ export default function PaperPage({
       <div className="relative h-40 overflow-hidden rounded-2xl md:h-56">
         <PaperCover seed={paper.id} />
         <div className="absolute inset-x-0 bottom-0 flex flex-wrap gap-2 p-4 md:p-5">
-          <span className="rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white backdrop-blur">
-            {paper.venue ?? 'Preprint'}
-            {paper.year ? ` · ${paper.year}` : ''}
-          </span>
+          {(paper.venue || paper.year) && (
+            <span className="rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white backdrop-blur">
+              {[paper.venue, paper.year].filter(Boolean).join(' · ')}
+            </span>
+          )}
           {paper.citationCount !== null && (
             <span className="rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white backdrop-blur">
               {compactNumber(paper.citationCount)} citations
@@ -70,6 +71,7 @@ export default function PaperPage({
         <article className="min-w-0 space-y-5">
           <header className="space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <PaperTypeMark type={paper.type} />
               <TopicChip topic={paper.topic} />
               {paper.subtopics.map((s) => (
                 <span
@@ -164,12 +166,12 @@ export default function PaperPage({
           <section className="space-y-3 rounded-2xl border border-border bg-card p-4 text-sm">
             <h2 className="text-base">Paper info</h2>
             <dl className="space-y-2">
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Venue</dt>
-                <dd className="text-right font-medium">
-                  {paper.venue ?? 'Preprint'}
-                </dd>
-              </div>
+              {paper.venue && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">Venue</dt>
+                  <dd className="text-right font-medium">{paper.venue}</dd>
+                </div>
+              )}
               {paper.year && (
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">Year</dt>

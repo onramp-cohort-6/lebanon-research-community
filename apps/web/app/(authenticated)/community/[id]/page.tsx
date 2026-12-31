@@ -29,6 +29,7 @@ import { PaperCover } from '@/components/paper-cover';
 import { topicFor } from '@/lib/topics';
 import { AchievementMark } from '@/components/provenance';
 import { ErrorPanel, StatePanel } from '@/components/state-panel';
+import { ResearcherPapers } from '@/components/researcher-papers';
 import { RemoveConnectionButton } from '@/components/remove-connection-button';
 import {
   ConnectionPersonRow,
@@ -305,6 +306,11 @@ export default function ResearcherPage({
               <StatePanel title="No achievements logged yet" />
             )}
           </section>
+          <ResearcherPapers
+            key={r.id}
+            id={r.id}
+            isMe={r.connectionStatus === 'SELF'}
+          />
           <ConnectionsSection personId={r.id} count={r.connectionCount} />
         </div>
 

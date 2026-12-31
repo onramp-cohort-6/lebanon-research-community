@@ -644,6 +644,8 @@ model Paper {
   embedding      Unsupported("vector(1536)")? // EMBEDDING_DIMENSIONS in apps/api/src/ai/ai.constants.ts
   embeddingModel String?                      @map("embedding_model") // set without an embedding: the model refused the text
   lookupStatus   String                       @default("PENDING") @map("lookup_status") // CHECK paper_lookup_status_check: PENDING, FOUND, NOT_FOUND, FAILED. Partial index paper_lookup_pending_idx for the sweep (task-74)
+  type           String? // CHECK paper_type_check: PUBLISHED_PAPER, PREPRINT, REPORT, THESIS, OTHER (not a paper). From its record; null = unknown. The label readers see (task-115)
+  typeCheckedAt  DateTime?                    @map("type_checked_at") @db.Timestamptz(3) // when its record was asked for the type. Partial index paper_type_pending_idx for the sweep
   createdAt      DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(3)
 

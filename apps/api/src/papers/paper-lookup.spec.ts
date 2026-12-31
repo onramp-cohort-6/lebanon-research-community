@@ -4,6 +4,8 @@ describe('paper lookup parsers', () => {
   it('reads a Crossref work', () => {
     expect(
       parseCrossref({
+        DOI: '10.1038/NATURE14539',
+        type: 'journal-article',
         title: ['Deep learning'],
         author: [
           { given: 'Yann', family: 'LeCun' },
@@ -22,6 +24,7 @@ describe('paper lookup parsers', () => {
       venue: 'Nature',
       abstract: 'Deep learning allows models .',
       citationCount: 40123,
+      type: 'PUBLISHED_PAPER',
     });
   });
 
@@ -45,6 +48,7 @@ describe('paper lookup parsers', () => {
       venue: 'arXiv',
       abstract: 'The dominant sequence & transduction models.',
       citationCount: null,
+      type: 'PREPRINT',
     });
   });
 
