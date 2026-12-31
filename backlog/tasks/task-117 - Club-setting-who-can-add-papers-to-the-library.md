@@ -1,9 +1,11 @@
 ---
 id: TASK-117
 title: 'Club setting: who can add papers to the library'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@mohamadKrayem'
 created_date: '2026-12-31T08:32:09Z'
+updated_date: '2026-12-31T10:13:25Z'
 labels:
   - backend
   - frontend
