@@ -1649,6 +1649,7 @@ stateDiagram-v2
 ```
 
 - Every step is one `UPDATE … WHERE id = … AND status = <the state it leaves>`. When it changes no row, someone else was first: a job stops, an admin gets 409.
+- A platform admin says which author the person is. When another account has that author, the admin can move it: the other person's submission becomes `REFUSED`, and they are told (task-114).
 - The AI check never leads to `REFUSED` (task-120). Only fixed rules and people refuse.
 - A refused submission keeps its text and reason so it can be fixed; its PDF is deleted after 30 days, and sending it again then needs the file again.
 - Sending again goes through the same first step as a new submission, so a club that refused a paper is asked again before its name can appear on it.
