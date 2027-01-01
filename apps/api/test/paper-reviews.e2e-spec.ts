@@ -196,7 +196,13 @@ describe('Paper review queue (e2e)', () => {
   });
 
   it('gives every entry once across pages', async () => {
-    for (let i = 0; i < 21; i++) await waiting();
+    // All at the same time, so only the id orders them across the page's end
+    const added: string[] = [];
+    for (let i = 0; i < 25; i++) added.push((await waiting()).item);
+    await prisma.paperReviewItem.updateMany({
+      where: { id: { in: added } },
+      data: { createdAt: new Date('2021-01-01') },
+    });
     const items = await openQueue();
     expect(items.length).toBeGreaterThan(20);
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
@@ -441,6 +447,7 @@ describe('Paper review queue (e2e)', () => {
     const w = await waiting();
     await decide('admin', w.item, accept(2)).expect(400);
     await decide('admin', w.item, accept(-1)).expect(400);
+    await decide('admin', w.item, accept(2 ** 31)).expect(400);
     expect((await stateOf(w)).status).toBe('IN_REVIEW');
   });
 

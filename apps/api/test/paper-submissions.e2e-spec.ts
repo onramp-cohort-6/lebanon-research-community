@@ -326,7 +326,13 @@ describe('Add my paper (e2e)', () => {
             doi: doi(),
             lookupStatus: 'NOT_FOUND', // keeps it out of the search index
             authorships: {
-              create: { userId: ids.karim!, position: 1, source: 'NAME' },
+              // The same time for all, so only the id orders them
+              create: {
+                userId: ids.karim!,
+                position: 1,
+                source: 'NAME',
+                createdAt: new Date('2026-01-01'),
+              },
             },
           },
         }),

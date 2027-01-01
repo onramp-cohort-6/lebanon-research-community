@@ -593,15 +593,15 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
 ### Publishing papers
 
-| Method | Path                          | Who                                              | Request                                    | Response                                                 | Extra limit |
-| :----- | :---------------------------- | :----------------------------------------------- | :----------------------------------------- | :------------------------------------------------------- | :---------- |
-| POST   | `/paper-submissions`          | signed in (finished profile)                     | `paperSubmissionCreateRequestSchema`       | `paperSubmissionResponseSchema` (409 when already added) | 30 per hour |
-| GET    | `/paper-submissions/mine`     | signed in                                        | —                                          | `paperSubmissionListResponseSchema`                      | —           |
-| DELETE | `/paper-submissions/:id`      | its sender, while not accepted                   | —                                          | — (204)                                                  | —           |
-| GET    | `/researchers/:id/papers`     | signed in                                        | `researcherPaperListRequestSchema` (query) | `researcherPaperListResponseSchema`                      | —           |
-| DELETE | `/papers/:id/authorship`      | the author (their own link)                      | —                                          | — (204)                                                  | —           |
-| GET    | `/paper-reviews`              | platform admin                                   | `paperReviewListRequestSchema` (query)     | `paperReviewListResponseSchema`                          | —           |
-| POST   | `/paper-reviews/:id/decision` | platform admin (never their own paper or author) | `paperReviewDecideRequestSchema`           | — (204; 409 when already decided)                        | —           |
+| Method | Path                          | Who                                              | Request                                    | Response                                                 | Extra limit  |
+| :----- | :---------------------------- | :----------------------------------------------- | :----------------------------------------- | :------------------------------------------------------- | :----------- |
+| POST   | `/paper-submissions`          | signed in (finished profile)                     | `paperSubmissionCreateRequestSchema`       | `paperSubmissionResponseSchema` (409 when already added) | 30 per hour  |
+| GET    | `/paper-submissions/mine`     | signed in                                        | —                                          | `paperSubmissionListResponseSchema`                      | —            |
+| DELETE | `/paper-submissions/:id`      | its sender, while not accepted                   | —                                          | — (204)                                                  | —            |
+| GET    | `/researchers/:id/papers`     | signed in                                        | `researcherPaperListRequestSchema` (query) | `researcherPaperListResponseSchema`                      | —            |
+| DELETE | `/papers/:id/authorship`      | the author (their own link)                      | —                                          | — (204)                                                  | —            |
+| GET    | `/paper-reviews`              | platform admin                                   | `paperReviewListRequestSchema` (query)     | `paperReviewListResponseSchema`                          | —            |
+| POST   | `/paper-reviews/:id/decision` | platform admin (never their own paper or author) | `paperReviewDecideRequestSchema`           | — (204; 409 when already decided)                        | 300 per hour |
 
 ## AI integration
 

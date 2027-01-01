@@ -15,7 +15,7 @@ import {
   type PaperReviewListRequest,
   type PaperReviewListResponse,
 } from '@repo/contracts';
-import { CurrentUser, PlatformAdmin } from '../auth/decorators';
+import { CurrentUser, PlatformAdmin, RateLimit } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
 import { PaperReviewsService } from './paper-reviews.service';
 
@@ -35,6 +35,7 @@ export class PaperReviewsController {
   }
 
   @Post(':id/decision')
+  @RateLimit({ limit: 300, windowSeconds: 3600 }) // each one can send mail
   @HttpCode(204)
   decide(
     @CurrentUser('id') adminId: string,
