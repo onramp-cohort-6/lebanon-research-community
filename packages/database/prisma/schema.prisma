@@ -81,6 +81,9 @@ model User {
   collections            Collection[]
   interests              ResearcherInterest[]
   posts                  Post[]
+  paperSubmissions       PaperSubmission[]
+  paperAuthorships       PaperAuthorship[]
+  paperReviews           PaperReviewItem[]
 
   @@map("user_account")
   @@schema("public")
@@ -649,6 +652,8 @@ model Paper {
   workspacePapers  WorkspacePaper[]
   collectionPapers CollectionPaper[]
   subtopics        PaperSubtopic[]
+  submissions      PaperSubmission[]
+  authorships      PaperAuthorship[]
 
   @@index([searchText], type: Gin, map: "paper_search_text_idx")
   @@map("paper")
@@ -664,6 +669,69 @@ model PaperAuthor {
 
   @@id([paperId, position], map: "paper_author_pkey")
   @@map("paper_author")
+  @@schema("public")
+}
+
+// One person's request: "this is my paper" (docs/DATABASE_DESIGN.md section 12).
+// Row-level security: its submitter and platform admins only.
+model PaperSubmission {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  submitterId    String   @map("submitter_id") @db.Uuid
+  kind           String // CHECK paper_submission_kind_check: IDENTIFIER (task-119 adds COMMUNITY)
+  status         String   @default("CHECKING") // CHECK paper_submission_status_check: CHECKING, IN_REVIEW, ACCEPTED, REFUSED
+  paperId        String   @map("paper_id") @db.Uuid
+  authorPosition Int?     @map("author_position") // the author the check thinks they are; null = nobody close
+  refusalReason  String?  @map("refusal_reason") // CHECK paper_submission_refusal_check: set exactly when REFUSED
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  submitter   User              @relation(fields: [submitterId], references: [id], onDelete: Cascade)
+  paper       Paper             @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  reviewItems PaperReviewItem[]
+
+  // Partial unique index paper_submission_live_key: one that is not refused per person and paper
+  @@index([submitterId, createdAt], map: "paper_submission_submitter_id_created_at_idx")
+  @@index([paperId], map: "paper_submission_paper_id_idx")
+  @@map("paper_submission")
+  @@schema("public")
+}
+
+// "This user is this author of this paper": what a profile lists. Public.
+model PaperAuthorship {
+  paperId   String   @map("paper_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  position  Int? // of paper_author, one account per position; null = accepted by a person though the record does not list them
+  source    String // CHECK paper_authorship_source_check: NAME, REVIEW
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([paperId, userId], map: "paper_authorship_pkey")
+  @@unique([paperId, position], map: "paper_authorship_paper_id_position_key")
+  @@index([userId, createdAt], map: "paper_authorship_user_id_created_at_idx")
+  @@map("paper_authorship")
+  @@schema("public")
+}
+
+// The platform admins' queue of papers a person must decide on (task-114).
+// Row-level security: platform admins only; app.decide_paper_review() writes it.
+model PaperReviewItem {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  reason       String // CHECK paper_review_item_reason_check: AUTHOR_UNCLEAR. The tasks that add a source add its reason
+  submissionId String    @map("submission_id") @db.Uuid // partial unique index paper_review_item_open_key: one open item each
+  decision     String? // CHECK paper_review_item_decision_check: ACCEPTED, REFUSED; null = open
+  note         String? // the reason of a refusal, which the submitter sees
+  decidedById  String?   @map("decided_by_id") @db.Uuid // null too once the admin's account is deleted
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(3)
+
+  submission PaperSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  decidedBy  User?           @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([submissionId], map: "paper_review_item_submission_id_idx")
+  @@index([decidedById], map: "paper_review_item_decided_by_id_idx")
+  @@map("paper_review_item")
   @@schema("public")
 }
 

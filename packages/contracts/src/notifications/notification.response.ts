@@ -10,6 +10,8 @@ export const notificationKindSchema = z.enum([
   'ROLE_CHANGED',
   'ACHIEVEMENT_VERIFIED',
   'ACHIEVEMENT_REJECTED',
+  'PAPER_ACCEPTED',
+  'PAPER_REFUSED',
 ]);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
 
