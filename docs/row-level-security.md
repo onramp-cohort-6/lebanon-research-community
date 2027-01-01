@@ -263,7 +263,7 @@ by platform admins, `paper_authorship` by everyone. A submitter inserts their
 own submission as `CHECKING` and may delete it; a person may delete their own
 authorship. There is no UPDATE policy: decisions go only through
 `app.decide_paper_review()`, which is `SECURITY DEFINER` and refuses anyone but
-a platform admin, and that admin's own paper. The background check runs in
+a platform admin, and that admin on their own paper or an author they have. The background check runs in
 `forUser` as the submitter and writes through `app.finish_paper_check()`, once
 per submission (task-115). Its sweep finds lost checks through
 `app.stuck_paper_submissions()`, which returns ids only.

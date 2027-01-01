@@ -15,6 +15,7 @@ import type {
 } from '@repo/contracts';
 import type { Prisma } from '@repo/db';
 import { CatalogService } from '../catalog/catalog.service';
+import { decodeCursor, encodeCursor } from '../connections/connections.service';
 import { PrismaService } from '../database/prisma.service';
 import type { WorkspaceTx } from '../database/workspace-scope';
 import { PaperDescribeService } from '../papers/describe/paper-describe.service';
@@ -152,21 +153,31 @@ export class PaperSubmissionsService {
       select: { id: true },
     });
     if (!person) throw new NotFoundException('Researcher not found');
+    const after = decodeCursor(cursor);
     const rows = await this.prisma.paperAuthorship.findMany({
-      where: { userId },
+      where: {
+        userId,
+        ...(after && {
+          OR: [
+            { createdAt: { lt: after.at } },
+            { createdAt: after.at, paperId: { lt: after.id } },
+          ],
+        }),
+      },
       orderBy: [{ createdAt: 'desc' }, { paperId: 'desc' }],
-      ...(cursor && {
-        cursor: { paperId_userId: { paperId: cursor, userId } },
-        skip: 1,
-      }),
       take: PAGE_SIZE + 1,
-      select: { paperId: true },
+      select: { paperId: true, createdAt: true },
     });
-    const ids = rows.slice(0, PAGE_SIZE).map((row) => row.paperId);
+    const page = rows.slice(0, PAGE_SIZE);
+    const last = page.at(-1);
+    const ids = page.map((row) => row.paperId);
     return {
       papers: await this.catalog.cards(viewerId, ids),
       total: await this.prisma.paperAuthorship.count({ where: { userId } }),
-      nextCursor: rows.length > PAGE_SIZE ? ids.at(-1)! : null,
+      nextCursor:
+        last && rows.length > PAGE_SIZE
+          ? encodeCursor({ at: last.createdAt, id: last.paperId })
+          : null,
     };
   }
 

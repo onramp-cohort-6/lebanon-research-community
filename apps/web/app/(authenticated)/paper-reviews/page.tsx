@@ -27,6 +27,13 @@ const TABS: { value: PaperReviewListRequest['status']; label: string }[] = [
   { value: 'DECIDED', label: 'Decided' },
 ];
 
+/** Their own paper, or the author it is about is theirs now. */
+const isAbout = (item: PaperReviewResponse, userId?: string) =>
+  item.submitter.id === userId ||
+  item.paper.authors.some(
+    (a) => a.position === item.suggestedPosition && a.account?.id === userId,
+  );
+
 export default function PaperReviewsPage() {
   const { user, isLoading: userLoading } = useUser();
   const isPlatformAdmin = user?.isPlatformAdmin === true;
@@ -136,7 +143,7 @@ export default function PaperReviewsPage() {
               <PaperReviewCard
                 key={item.id}
                 item={item}
-                isOwn={item.submitter.id === user?.id}
+                isOwn={isAbout(item, user?.id)}
                 onAccept={() => setAccepting(item)}
                 onRefuse={() => setRefusing(item)}
               />

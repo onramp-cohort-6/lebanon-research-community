@@ -343,6 +343,24 @@ describe('Add my paper (e2e)', () => {
     expect(seen).toHaveLength(first.total);
     expect(seen).toEqual(expect.arrayContaining(papers.map((p) => p.id)));
     expect(second.nextCursor).toBeNull();
+
+    // The paper the first page ended on is gone: the next page is the same
+    await prisma.paperAuthorship.deleteMany({
+      where: { userId: ids.karim, paperId: first.papers.at(-1)!.id },
+    });
+    const again = await profileOf(
+      'karim',
+      'karim',
+      `?cursor=${first.nextCursor}`,
+    );
+    expect(again.papers.map((p) => p.id)).toEqual(
+      second.papers.map((p) => p.id),
+    );
+    await call(
+      'karim',
+      'get',
+      `/researchers/${ids.karim}/papers?cursor=${randomUUID()}`,
+    ).expect(400);
   });
 
   it('checks again a submission whose job was lost, and only once', async () => {

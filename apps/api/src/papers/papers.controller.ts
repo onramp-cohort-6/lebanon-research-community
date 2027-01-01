@@ -53,7 +53,8 @@ import {
 } from './reading/reading-stream';
 
 // A workspace's library. WorkspaceGuard has checked the membership: a
-// non-member gets 404, and only a MODERATOR or ADMIN changes the library.
+// non-member gets 404. The club's setting says who adds a paper (task-117);
+// only a MODERATOR or ADMIN removes one.
 @Controller('workspaces/:workspaceId/papers')
 export class PapersController {
   constructor(
@@ -74,7 +75,7 @@ export class PapersController {
   }
 
   @Post()
-  @WorkspaceRole('MODERATOR')
+  @RateLimit(AI_RATE_LIMIT) // each one is indexed, which calls the embedding model
   add(
     @CurrentWorkspace() scope: WorkspaceScope,
     @Body(new ZodValidationPipe(paperAddRequestSchema)) body: PaperAddRequest,

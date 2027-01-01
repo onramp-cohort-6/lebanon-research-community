@@ -52,6 +52,7 @@ describe('WorkspacesService', () => {
       slug: 'readers',
       name: 'Readers',
       kind: 'CLUB',
+      paperAddPolicy: 'MODERATORS',
     });
 
     await expect(service.summary(scope)).resolves.toEqual({
@@ -60,6 +61,7 @@ describe('WorkspacesService', () => {
       name: 'Readers',
       kind: 'CLUB',
       role: 'MODERATOR',
+      canAddPapers: true,
     });
     expect(forWorkspace).toHaveBeenCalledWith(
       scope.workspaceId,

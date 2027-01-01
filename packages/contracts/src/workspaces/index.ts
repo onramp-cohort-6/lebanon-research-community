@@ -1,6 +1,7 @@
 export * from './workspace-kind.schema';
 export * from './join-policy.schema';
 export * from './membership-role.schema';
+export * from './paper-add-policy.schema';
 export * from './workspace-summary.response';
 export * from './workspace-list.response';
 export * from './club-card.response';

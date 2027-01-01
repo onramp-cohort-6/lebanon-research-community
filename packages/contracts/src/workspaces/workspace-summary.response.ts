@@ -9,6 +9,8 @@ export const workspaceSummaryResponseSchema = z.object({
   name: z.string(),
   kind: workspaceKindSchema,
   role: membershipRoleSchema,
+  // By their role and the club's setting (task-117)
+  canAddPapers: z.boolean(),
 });
 export type WorkspaceSummaryResponse = z.infer<
   typeof workspaceSummaryResponseSchema

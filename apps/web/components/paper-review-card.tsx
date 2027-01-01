@@ -144,7 +144,7 @@ export function PaperReviewCard({
           </div>
         ) : isOwn ? (
           <p className="text-muted-foreground">
-            This is your own paper. Another platform admin decides.
+            This is about you. Another platform admin decides.
           </p>
         ) : (
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

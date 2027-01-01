@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import type {
-  PaperReviewDecideRequest,
-  PaperReviewResponse,
+import {
+  PAPER_REVIEW_REASON_MAX,
+  type PaperReviewDecideRequest,
+  type PaperReviewResponse,
 } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import {
@@ -155,7 +156,7 @@ export function RefusePaperDialog({
           <Textarea
             id="refuse-reason"
             rows={3}
-            maxLength={500}
+            maxLength={PAPER_REVIEW_REASON_MAX}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className="resize-none"

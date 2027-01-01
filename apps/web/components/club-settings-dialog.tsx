@@ -1,21 +1,30 @@
 'use client';
 
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Loader2, Settings } from 'lucide-react';
 import {
   clubCreateRequestSchema,
+  paperAddPolicySchema,
   type ClubCreateBody,
   type ClubCreateRequest,
   type ClubDetailResponse,
   type ClubUpdateRequest,
 } from '@repo/contracts';
 import { ApiError } from '@/lib/api';
-import { kindLabel } from '@/lib/format';
+import { kindLabel, paperAddPolicyLabel } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { ClubFormFields } from '@/components/club-form-fields';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
@@ -32,6 +41,7 @@ const valuesOf = (club: ClubDetailResponse): ClubCreateRequest => ({
   cadence: club.cadence,
   city: club.city ?? '',
   joinPolicy: club.joinPolicy,
+  paperAddPolicy: club.paperAddPolicy,
   subtopics: club.subtopicSlugs,
 });
 
@@ -65,6 +75,9 @@ export function ClubSettingsDialog({
       ...(dirtyFields.cadence && { cadence: body.cadence }),
       ...(dirtyFields.city && { city: body.city }),
       ...(dirtyFields.joinPolicy && { joinPolicy: body.joinPolicy }),
+      ...(dirtyFields.paperAddPolicy && {
+        paperAddPolicy: body.paperAddPolicy,
+      }),
       ...(tagsChanged && { subtopics: body.subtopics }),
     };
     try {
@@ -109,6 +122,40 @@ export function ClubSettingsDialog({
             If you change who can join, requests already waiting and invitations
             already sent stay valid.
           </p>
+          <div className="space-y-2">
+            <Label htmlFor="club-paper-add-policy">
+              Who can add papers to the library
+            </Label>
+            <Controller
+              control={form.control}
+              name="paperAddPolicy"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger
+                    id="club-paper-add-policy"
+                    className="w-full"
+                    aria-describedby="club-paper-add-policy-hint"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {paperAddPolicySchema.options.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {paperAddPolicyLabel[p]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            <p
+              id="club-paper-add-policy-hint"
+              className="text-sm text-gray-600"
+            >
+              Only admins and moderators can remove a paper, because its notes
+              and chats go with it.
+            </p>
+          </div>
           <DialogFooter>
             <Button
               type="button"

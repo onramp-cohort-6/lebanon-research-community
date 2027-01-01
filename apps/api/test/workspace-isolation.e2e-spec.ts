@@ -119,6 +119,7 @@ describe('Workspace isolation (e2e)', () => {
       name: 'Club A',
       kind: 'CLUB',
       role: 'ADMIN',
+      canAddPapers: true,
     });
   });
 

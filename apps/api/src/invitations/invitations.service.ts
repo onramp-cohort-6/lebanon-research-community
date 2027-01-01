@@ -24,6 +24,7 @@ import {
   invitationExpiry,
   newInvitationToken,
 } from './invitation-rules';
+import { summarySelect, toSummary } from '../workspaces/workspace-summary';
 
 const ALREADY_A_MEMBER = 'You are already a member of this club.';
 const LINK_DOES_NOT_WORK =
@@ -260,13 +261,7 @@ export class InvitationsService {
     this.logger.log(
       `user ${invitee.id} accepted invitation ${id} and joined workspace ${workspace.id} as ${role}`,
     );
-    return {
-      id: workspace.id,
-      slug: workspace.slug,
-      name: workspace.name,
-      kind: workspaceKindSchema.parse(workspace.kind),
-      role,
-    };
+    return toSummary(workspace, role);
   }
 
   /**
@@ -283,9 +278,7 @@ export class InvitationsService {
           role: true,
           expiresAt: true,
           acceptedAt: true,
-          workspace: {
-            select: { id: true, slug: true, name: true, kind: true },
-          },
+          workspace: { select: summarySelect },
           invitedBy: { select: { name: true } },
         },
       });

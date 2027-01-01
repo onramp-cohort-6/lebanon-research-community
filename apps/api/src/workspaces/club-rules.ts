@@ -1,4 +1,5 @@
 import type { MembershipRole } from '@repo/db';
+import { paperAddPolicySchema } from '@repo/contracts';
 
 const SLUG_BASE_MAX = 60; // leaves room for "-" and a suffix within the 80 limit
 
@@ -36,3 +37,16 @@ export function rateBlockedReason(
   if (role === 'ADMIN') return 'IS_ADMIN';
   return isFounder ? 'IS_FOUNDER' : null;
 }
+
+/**
+ * Whether this role adds papers to the club's library, by link or as a PDF
+ * (task-117). `policy` is the club's paper_add_policy column; a value nobody
+ * knows throws, so it never opens the library.
+ */
+export function canAddPapers(role: MembershipRole, policy: string): boolean {
+  return role !== 'MEMBER' || paperAddPolicySchema.parse(policy) === 'MEMBERS';
+}
+
+/** What a member is told when canAddPapers says no. */
+export const ONLY_MODERATORS_ADD =
+  'Only moderators and admins can add papers in this club.';

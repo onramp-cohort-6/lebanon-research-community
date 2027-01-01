@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -22,6 +23,7 @@ import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
 import type { WorkspaceTx } from '../database/workspace-scope';
 import { FilesService } from '../files/files.service';
+import { ONLY_MODERATORS_ADD, canAddPapers } from '../workspaces/club-rules';
 import { fileContentPath } from '../files/file-paths';
 import { normalizeArxivId, normalizeDoi } from './paper-identifiers';
 import type {
@@ -269,6 +271,7 @@ export class PapersService {
         scope.workspaceId,
         scope.userId,
         async (tx) => {
+          await this.requireCanAdd(tx, scope);
           if (!identifier) {
             const fileId = (body as { fileId: string }).fileId;
             // FOR SHARE: the hourly cleanup claims a file under a row lock
@@ -335,6 +338,21 @@ export class PapersService {
       runId,
     });
     return toResponse(row);
+  }
+
+  /**
+   * By the club's setting (task-117), read in the transaction that adds the
+   * paper, so a change an admin saved just before already counts.
+   */
+  private async requireCanAdd(tx: WorkspaceTx, scope: WorkspaceScope) {
+    const club = await tx.workspace.findFirst({
+      select: { paperAddPolicy: true },
+    });
+    // Deleted between the guard's check and this read
+    if (!club) throw new NotFoundException('Workspace not found.');
+    if (!canAddPapers(scope.role, club.paperAddPolicy)) {
+      throw new ForbiddenException(ONLY_MODERATORS_ADD);
+    }
   }
 
   /** Removes a paper from this library; a draft's PDF goes with it. */

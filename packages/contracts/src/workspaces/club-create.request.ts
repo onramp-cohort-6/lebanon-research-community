@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { subtopicSlugSchema } from '../catalog/subtopic-slug.schema';
 import { joinPolicySchema } from './join-policy.schema';
+import { paperAddPolicySchema } from './paper-add-policy.schema';
 
 // POST /clubs. The creator becomes the club's ADMIN; the slug comes from the
 // name.
@@ -16,6 +17,7 @@ export const clubCreateRequestSchema = z.object({
     .nullable()
     .default(null), // null = online only
   joinPolicy: joinPolicySchema.default('APPROVAL_REQUIRED'),
+  paperAddPolicy: paperAddPolicySchema.default('MODERATORS'),
   subtopics: z
     .array(subtopicSlugSchema)
     .max(5, 'Choose at most 5 topics')
