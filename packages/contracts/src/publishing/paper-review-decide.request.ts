@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Fits in the notification that carries it (300 characters with its own words)
+export const PAPER_REVIEW_REASON_MAX = 250;
+
 // POST /paper-reviews/:id/decision (platform admins only)
 export const paperReviewDecideRequestSchema = z.discriminatedUnion('decision', [
   z.object({
@@ -12,7 +15,11 @@ export const paperReviewDecideRequestSchema = z.discriminatedUnion('decision', [
   }),
   z.object({
     decision: z.literal('REFUSE'),
-    reason: z.string().trim().min(5, 'Give a reason').max(500),
+    reason: z
+      .string()
+      .trim()
+      .min(5, 'Give a reason')
+      .max(PAPER_REVIEW_REASON_MAX),
   }),
 ]);
 export type PaperReviewDecideRequest = z.infer<

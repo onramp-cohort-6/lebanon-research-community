@@ -14,6 +14,7 @@ import type {
   PaperReviewResponse,
 } from '@repo/contracts';
 import type { Prisma } from '@repo/db';
+import { decodeCursor, encodeCursor } from '../connections/connections.service';
 import { PrismaService } from '../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -88,20 +89,43 @@ export class PaperReviewsService {
     { status, cursor }: PaperReviewListRequest,
   ): Promise<PaperReviewListResponse> {
     const open = status === 'OPEN';
+    const after = decodeCursor(cursor);
     return this.prisma.forUser(adminId, async (tx) => {
       const rows = await tx.paperReviewItem.findMany({
-        where: { decision: open ? null : { not: null } },
+        where: {
+          decision: open ? null : { not: null },
+          ...(after &&
+            (open
+              ? {
+                  OR: [
+                    { createdAt: { gt: after.at } },
+                    { createdAt: after.at, id: { gt: after.id } },
+                  ],
+                }
+              : {
+                  OR: [
+                    { decidedAt: { lt: after.at } },
+                    { decidedAt: after.at, id: { lt: after.id } },
+                  ],
+                })),
+        },
         orderBy: open
           ? [{ createdAt: 'asc' }, { id: 'asc' }]
           : [{ decidedAt: 'desc' }, { id: 'desc' }],
-        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
         take: PAGE_SIZE + 1,
         select: itemSelect,
       });
       const page = rows.slice(0, PAGE_SIZE);
+      const last = page.at(-1);
       return {
         items: page.map(toResponse),
-        nextCursor: rows.length > PAGE_SIZE ? page.at(-1)!.id : null,
+        nextCursor:
+          last && rows.length > PAGE_SIZE
+            ? encodeCursor({
+                at: open ? last.createdAt : last.decidedAt!,
+                id: last.id,
+              })
+            : null,
         openCount: await tx.paperReviewItem.count({
           where: { decision: null },
         }),
@@ -201,7 +225,9 @@ function refuseUnlessDone(outcome: Outcome['outcome'] | undefined): void {
         'Who has this author changed. Reload the queue and decide again.',
       );
     case 'OWN':
-      throw new ForbiddenException('You cannot decide on your own paper.');
+      throw new ForbiddenException(
+        'You cannot decide on your own paper, or on an author you have.',
+      );
     case 'NO_AUTHOR':
       throw new BadRequestException('That author is not on this paper.');
     default:

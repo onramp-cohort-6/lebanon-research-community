@@ -593,10 +593,10 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
 ### Publishing papers
 
-| Method | Path                          | Who                                    | Request                                | Response                          | Extra limit |
-| :----- | :---------------------------- | :------------------------------------- | :------------------------------------- | :-------------------------------- | :---------- |
-| GET    | `/paper-reviews`              | platform admin                         | `paperReviewListRequestSchema` (query) | `paperReviewListResponseSchema`   | —           |
-| POST   | `/paper-reviews/:id/decision` | platform admin (never their own paper) | `paperReviewDecideRequestSchema`       | — (204; 409 when already decided) | —           |
+| Method | Path                          | Who                                              | Request                                | Response                          | Extra limit |
+| :----- | :---------------------------- | :----------------------------------------------- | :------------------------------------- | :-------------------------------- | :---------- |
+| GET    | `/paper-reviews`              | platform admin                                   | `paperReviewListRequestSchema` (query) | `paperReviewListResponseSchema`   | —           |
+| POST   | `/paper-reviews/:id/decision` | platform admin (never their own paper or author) | `paperReviewDecideRequestSchema`       | — (204; 409 when already decided) | —           |
 
 ## AI integration
 

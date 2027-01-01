@@ -150,11 +150,14 @@ CREATE POLICY paper_review_item_select ON paper_review_item FOR SELECT TO cedar_
 
 -- One decision, by the platform admin the transaction acts for. Answers what
 -- happened; only DONE changes anything:
---   NOT_FOUND, DECIDED (someone was first), OWN (their own paper),
+--   NOT_FOUND, DECIDED (someone was first),
+--   OWN (their own paper, or they have the author it is about),
 --   NO_AUTHOR (p_position is not in the author list),
 --   HELD (that author is another account's, and p_replaces does not name it).
 -- Accepting with p_replaces moves the author: the other person's request
 -- becomes REFUSED, and moved_from says who to tell.
+-- Locks a submission before its queue entry and its authorship, as taking one
+-- back does, so the two never wait for each other.
 CREATE FUNCTION app.decide_paper_review(
   p_item uuid, p_accept boolean, p_position int, p_replaces uuid, p_reason text)
   RETURNS TABLE (outcome text, submission_id uuid, submitter_id uuid, paper_id uuid, moved_from uuid)
@@ -169,6 +172,9 @@ CREATE FUNCTION app.decide_paper_review(
     IF NOT app.is_platform_admin() THEN
       RAISE EXCEPTION 'only a platform admin decides' USING ERRCODE = 'insufficient_privilege';
     END IF;
+    SELECT s.* INTO sub FROM public.paper_submission s
+     WHERE s.id = (SELECT i.submission_id FROM public.paper_review_item i WHERE i.id = p_item)
+       FOR UPDATE;
     SELECT * INTO item FROM public.paper_review_item i WHERE i.id = p_item FOR UPDATE;
     IF NOT FOUND THEN
       RETURN QUERY SELECT 'NOT_FOUND', NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid; RETURN;
@@ -176,14 +182,16 @@ CREATE FUNCTION app.decide_paper_review(
     IF item.decision IS NOT NULL THEN
       RETURN QUERY SELECT 'DECIDED', NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid; RETURN;
     END IF;
-    SELECT * INTO sub FROM public.paper_submission s WHERE s.id = item.submission_id FOR UPDATE;
-    IF sub.submitter_id = app.user_id() THEN
+    -- One claim on a paper's authors at a time, here and in the name check
+    PERFORM 1 FROM public.paper p WHERE p.id = sub.paper_id FOR NO KEY UPDATE;
+    IF sub.submitter_id = app.user_id() OR EXISTS (
+      SELECT 1 FROM public.paper_authorship a
+       WHERE a.paper_id = sub.paper_id AND a.user_id = app.user_id()
+         AND a.position IN (sub.author_position, p_position)) THEN
       RETURN QUERY SELECT 'OWN', NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid; RETURN;
     END IF;
 
     IF p_accept THEN
-      -- One claim on a paper's authors at a time, here and in the name check
-      PERFORM 1 FROM public.paper p WHERE p.id = sub.paper_id FOR NO KEY UPDATE;
       IF p_position IS NOT NULL THEN
         IF NOT EXISTS (SELECT 1 FROM public.paper_author a
                        WHERE a.paper_id = sub.paper_id AND a.position = p_position) THEN
@@ -196,12 +204,12 @@ CREATE FUNCTION app.decide_paper_review(
           RETURN QUERY SELECT 'HELD', NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid; RETURN;
         END IF;
         IF holder IS NOT NULL THEN
-          DELETE FROM public.paper_authorship a
-           WHERE a.paper_id = sub.paper_id AND a.user_id = holder;
           UPDATE public.paper_submission s
              SET status = 'REFUSED', updated_at = now(),
                  refusal_reason = 'We checked this paper again: this author is someone else.'
            WHERE s.paper_id = sub.paper_id AND s.submitter_id = holder AND s.status = 'ACCEPTED';
+          DELETE FROM public.paper_authorship a
+           WHERE a.paper_id = sub.paper_id AND a.user_id = holder;
         END IF;
       END IF;
       INSERT INTO public.paper_authorship (paper_id, user_id, position, source)

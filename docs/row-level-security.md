@@ -263,7 +263,7 @@ by platform admins, `paper_authorship` by everyone. A submitter inserts their
 own submission as `CHECKING` and may delete it; a person may delete their own
 authorship. There is no UPDATE policy: decisions go only through
 `app.decide_paper_review()`, which is `SECURITY DEFINER` and refuses anyone but
-a platform admin, and that admin's own paper.
+a platform admin, and that admin on their own paper or an author they have.
 
 ## Production
 

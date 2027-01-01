@@ -3,9 +3,10 @@ import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import type {
-  NotificationListResponse,
-  PaperReviewListResponse,
+import {
+  PAPER_REVIEW_REASON_MAX,
+  type NotificationListResponse,
+  type PaperReviewListResponse,
 } from '@repo/contracts';
 import type { PrismaClient } from '@repo/db';
 import { AppModule } from '../src/app.module';
@@ -204,6 +205,36 @@ describe('Paper review queue (e2e)', () => {
     );
   });
 
+  it('goes on after an entry decided or taken back since the page before', async () => {
+    for (let i = 0; i < 22; i++) await waiting();
+    const pageOf = async (query: string) =>
+      (await call('admin', 'get', `/paper-reviews?${query}`).expect(200))
+        .body as PaperReviewListResponse;
+    const first = await pageOf('status=OPEN');
+    const rest = (await openQueue()).slice(20).map((i) => i.id);
+    await decide('admin', first.items.at(-1)!.id, accept(null)).expect(204);
+    const next = await pageOf(`cursor=${first.nextCursor}`);
+    expect(next.items.length).toBeGreaterThan(0);
+    expect(next.items.map((i) => i.id)).toEqual(rest.slice(0, 20));
+
+    for (const item of first.items.slice(0, 19).concat(next.items)) {
+      if (item.submitter.id === ids.author) {
+        await decide('admin2', item.id, refuse).expect(204);
+      }
+    }
+    const decided = await pageOf('status=DECIDED');
+    const older = await pageOf(`status=DECIDED&cursor=${decided.nextCursor}`);
+    expect(older.items.length).toBeGreaterThan(0);
+    const at = (i: PaperReviewListResponse['items'][number]) =>
+      new Date(i.decidedAt!).getTime();
+    expect(at(older.items[0]!)).toBeLessThanOrEqual(at(decided.items.at(-1)!));
+    const shown = new Set(decided.items.map((i) => i.id));
+    expect(older.items.some((i) => shown.has(i.id))).toBe(false);
+    for (const bad of ['nope', randomUUID()]) {
+      await call('admin', 'get', `/paper-reviews?cursor=${bad}`).expect(400);
+    }
+  });
+
   it('accepts: the paper is theirs, the decision is recorded, they are told', async () => {
     const w = await waiting();
     await decide('admin', w.item, accept(0)).expect(204);
@@ -300,6 +331,83 @@ describe('Paper review queue (e2e)', () => {
     await decide('admin', w.item, refuse).expect(403);
     expect((await stateOf(w)).status).toBe('IN_REVIEW');
     await decide('admin2', w.item, accept(0)).expect(204);
+  });
+
+  it('never lets an admin decide on an author they have', async () => {
+    const paperId = await paper();
+    const mine = await waiting('admin', paperId);
+    await decide('admin2', mine.item, accept(0)).expect(204);
+
+    const w = await waiting('author', paperId); // about author 0
+    await decide('admin', w.item, refuse).expect(403);
+    await decide('admin', w.item, accept(0, ids.admin)).expect(403);
+    await decide('admin', w.item, accept(1)).expect(403);
+    await decide('admin', w.item, accept(null)).expect(403);
+    expect((await stateOf(w)).status).toBe('IN_REVIEW');
+    expect((await stateOf(mine)).status).toBe('ACCEPTED');
+    await decide('admin2', w.item, accept(0, ids.admin)).expect(204);
+
+    // A co-author of the same paper is not a side in it
+    const other = await waiting('other', await paper());
+    await prisma.paperAuthorship.create({
+      data: {
+        paperId: other.paperId,
+        userId: ids.admin!,
+        position: 1,
+        source: 'NAME',
+      },
+    });
+    await decide('admin', other.item, accept(1, ids.admin)).expect(403);
+    await decide('admin', other.item, accept(0)).expect(204);
+  });
+
+  it('shows the whole of the longest reason in the notification', async () => {
+    const w = await waiting();
+    const reason = 'x'.repeat(PAPER_REVIEW_REASON_MAX);
+    await decide('admin', w.item, {
+      decision: 'REFUSE',
+      reason: `${reason}x`,
+    }).expect(400);
+    await decide('admin', w.item, { decision: 'REFUSE', reason }).expect(204);
+    const { text } = await prisma.notification.findFirstOrThrow({
+      where: { idempotencyKey: `paper-review:${w.item}` },
+    });
+    expect(text).toContain(reason);
+  });
+
+  // The person's own transaction is held open half way, so the order is certain
+  it('does not deadlock with someone taking the paper back', async () => {
+    const w = await waiting();
+    const deciding = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM paper_submission WHERE id = ${w.submission}::uuid FOR UPDATE`;
+      const answer = decide('admin', w.item, accept(0)).then((r) => r.status);
+      await new Promise((done) => setTimeout(done, 400));
+      await tx.paperSubmission.delete({ where: { id: w.submission } });
+      return { answer };
+    });
+    expect(await deciding.answer).toBe(404);
+  });
+
+  it('does not deadlock with someone removing the author it moves', async () => {
+    const paperId = await paper();
+    const before = await waiting('holder', paperId);
+    await decide('admin', before.item, accept(0)).expect(204);
+    const w = await waiting('author', paperId);
+    const deciding = await prisma.$transaction(async (tx) => {
+      await tx.paperSubmission.delete({ where: { id: before.submission } });
+      const answer = decide('admin', w.item, accept(0, ids.holder)).then(
+        (r) => r.status,
+      );
+      await new Promise((done) => setTimeout(done, 400));
+      await tx.paperAuthorship.deleteMany({
+        where: { paperId, userId: ids.holder },
+      });
+      return { answer };
+    });
+    expect(await deciding.answer).toBe(204);
+    expect((await stateOf(w)).authors).toEqual([
+      { userId: ids.author, position: 0, source: 'REVIEW' },
+    ]);
   });
 
   it('moves an author from one account to another only when told whose', async () => {
