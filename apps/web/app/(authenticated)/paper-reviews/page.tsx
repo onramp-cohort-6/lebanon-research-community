@@ -71,8 +71,9 @@ export default function PaperReviewsPage() {
       );
       close();
     } catch (e) {
-      // Someone else decided, or the author changed hands: show what is true now
-      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
+      // Someone else decided, or the author changed hands (403: it is this
+      // admin's now): show what is true now
+      if (e instanceof ApiError && [403, 404, 409].includes(e.status)) {
         close();
         await queue.refresh();
       }

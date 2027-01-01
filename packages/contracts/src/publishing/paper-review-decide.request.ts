@@ -8,7 +8,7 @@ export const paperReviewDecideRequestSchema = z.discriminatedUnion('decision', [
   z.object({
     decision: z.literal('ACCEPT'),
     // Which author the person is; null = the paper does not list them
-    authorPosition: z.number().int().min(0).nullable(),
+    authorPosition: z.int32().min(0).nullable(),
     // The account that has this author now and loses it. Without it, an author
     // someone already has is a 409.
     replacesUserId: z.uuid().optional(),
