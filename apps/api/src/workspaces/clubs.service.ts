@@ -10,6 +10,7 @@ import {
 import {
   clubListRequestSchema,
   joinPolicySchema,
+  paperAddPolicySchema,
   workspaceKindSchema,
   type ClubCardResponse,
   type ClubCreateBody,
@@ -155,6 +156,7 @@ export class ClubsService {
       where: { slug },
       select: {
         ...cardSelect,
+        paperAddPolicy: true,
         claritySum: true,
         clarityCount: true,
         activitySum: true,
@@ -191,6 +193,7 @@ export class ClubsService {
     return {
       ...toCard(row),
       subtopicSlugs: row.subtopics.map((t) => t.subtopic.slug),
+      paperAddPolicy: paperAddPolicySchema.parse(row.paperAddPolicy),
       founder: row.founder,
       institution: row.organization?.name ?? null,
       subScores: {
