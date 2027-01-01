@@ -23,6 +23,7 @@ import { useVerificationQueue } from '@/hooks/use-achievements';
 import { ApiError } from '@/lib/api';
 import { achievementTypeLabel, formatDate, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { toQuery } from '@/lib/query';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -220,7 +221,7 @@ function Queue() {
     const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
-    router.replace(`/verification${next.size ? `?${next}` : ''}`, {
+    router.replace(`/verification${toQuery(Object.fromEntries(next))}`, {
       scroll: false,
     });
   };

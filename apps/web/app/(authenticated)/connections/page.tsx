@@ -17,6 +17,7 @@ import {
 import { ApiError } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { toQuery } from '@/lib/query';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/page-header';
@@ -236,7 +237,9 @@ function ConnectionsInbox() {
     const q = new URLSearchParams(window.location.search);
     if (t === 'received') q.delete('tab');
     else q.set('tab', t);
-    router.replace(`/connections${q.size ? `?${q}` : ''}`, { scroll: false });
+    router.replace(`/connections${toQuery(Object.fromEntries(q))}`, {
+      scroll: false,
+    });
   };
 
   const onAct = async (
