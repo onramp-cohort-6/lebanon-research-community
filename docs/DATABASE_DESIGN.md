@@ -1625,6 +1625,8 @@ Measured on 2026-12-31 on 355 Crossref records found by the names of four Lebane
 
 A name is not proof: anyone can type any name on a profile. That is why an author position holds one account, why a paper can be reported (task-118), and why the profile never says "verified" next to a paper.
 
+**Preprints from other sites are accepted on purpose.** Anyone can post a preprint elsewhere under any author names, and adding its DOI or arXiv ID here makes its details public at once, with none of the checks or the limit of a community paper. We list what is already public elsewhere, we do not publish it: the page says "Preprint, not peer reviewed" and links to the source. Reporting (task-118) is the safeguard.
+
 ### A paper being checked is not in `paper`
 
 Every row in `paper` is public: the catalog, public search, "similar papers" and the embedding job all read it. So a community paper lives in `paper_submission` until it is accepted. Accepting it writes `paper`, `paper_author` and `paper_authorship` in one transaction, with `lookup_status` `FOUND` (there is nothing to look up): that is what public search and the embedding job select, and the triggers of §11 tell them. Nothing has to remember to filter it out. A paper with a DOI or arXiv id is public knowledge already, so its `paper` row is made at once, as for a club's library; only the claim to be its author waits.
