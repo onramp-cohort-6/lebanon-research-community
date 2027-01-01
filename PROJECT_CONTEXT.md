@@ -151,6 +151,19 @@ The UI has to cover these states:
 
 Every message says what happened and what to do next.
 
+### 4.11 Publishing papers (designed, not built yet)
+
+Decided 2026-12-31 (task-113). CedarScholar does not replace arXiv or a journal: it lets people show their work and be found, and always says what has been reviewed. The tables and rules are in [`docs/DATABASE_DESIGN.md` §12](docs/DATABASE_DESIGN.md#12-publishing-papers).
+
+- **Anyone with a complete profile** can add a paper, students and independent researchers included, in Arabic, French or English.
+- **With a DOI or arXiv ID:** we look it up, check that the person is one of its authors, and put it on their profile.
+- **Without one, a community paper:** they upload a PDF. Background checks and an AI check accept the clear cases; platform admins decide the rest within 3 days. AI never refuses a paper. Two a month per person.
+- **Labels:** "Published", "Preprint, not peer reviewed" (or report, or thesis) and "Community, not reviewed". "Verified" keeps its one meaning: an institution confirmed an achievement.
+- **Co-authors** of a community paper are told by email and can confirm or object. The paper does not wait for them; until they answer, their name shows as not confirmed.
+- **Clubs** decide who can publish under their name and whether they approve it first. A club cannot stop anyone publishing on their own profile.
+- **A private draft becomes public only when its author chooses.** Not a club admin, not a setting. The club's notes, chats, ratings and AI output never go with it.
+- **Publishing and reading are free** of charge, whatever plans come later.
+
 ---
 
 ## 5. Multi-tenancy and privacy (most important rules)
