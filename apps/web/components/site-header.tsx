@@ -9,6 +9,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { useAuth, useUser } from '@/hooks/use-auth';
@@ -111,6 +112,14 @@ export function SiteHeader() {
                 </p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {user && (
+                <DropdownMenuItem asChild className="rounded-lg">
+                  <Link href={`/community/${user.id}`}>
+                    <UserRound className="h-4 w-4" />
+                    My profile
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild className="rounded-lg">
                 <Link href="/connections">
                   <Users className="h-4 w-4" />

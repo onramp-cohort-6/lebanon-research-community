@@ -1,9 +1,13 @@
 import { Logger } from '@nestjs/common';
+import type { PaperType } from '@repo/contracts';
+import { paperTypeOf } from './paper-type';
 import {
   ARXIV_URL,
+  CROSSREF_TYPES_URL,
   CROSSREF_URL,
   LOOKUP_TIMEOUT_MS,
   LOOKUP_USER_AGENT,
+  TYPES_TIMEOUT_MS,
 } from './papers.constants';
 
 export type PaperIdentifier =
@@ -16,11 +20,14 @@ export interface PaperDetails {
   venue: string | null;
   abstract: string;
   citationCount: number | null; // null when the source does not count them
+  type: PaperType | null; // null when the record does not say
 }
 
 /** Details found, or null when the identifier does not exist. Throws when the service could not answer. */
 export interface PaperLookup {
   lookup(id: PaperIdentifier): Promise<PaperDetails | null>;
+  /** The types of many DOIs in one request; one it does not hold is left out. */
+  types(dois: string[]): Promise<Map<string, PaperType | null>>;
 }
 
 const clean = (text: string) =>
@@ -38,6 +45,8 @@ const decodeXml = (text: string) =>
     .replace(/&amp;/g, '&');
 
 interface CrossrefWork {
+  DOI?: string;
+  type?: string;
   title?: string[];
   author?: { given?: string; family?: string; name?: string }[];
   issued?: { 'date-parts'?: (number | null)[][] };
@@ -61,6 +70,7 @@ export function parseCrossref(work: CrossrefWork): PaperDetails | null {
     venue: clean(work['container-title']?.[0] ?? '') || null,
     abstract: clean(work.abstract ?? ''),
     citationCount: work['is-referenced-by-count'] ?? null,
+    type: paperTypeOf((work.DOI ?? '').toLowerCase(), work.type),
   };
 }
 
@@ -89,6 +99,7 @@ export function parseArxiv(atom: string): PaperDetails | null {
     venue: tag('arxiv:journal_ref') || 'arXiv',
     abstract: tag('summary'),
     citationCount: null, // arXiv does not count citations
+    type: 'PREPRINT',
   };
 }
 
@@ -116,12 +127,38 @@ export class HttpPaperLookup implements PaperLookup {
       ? parseCrossref((JSON.parse(body) as { message: CrossrefWork }).message)
       : parseArxiv(body);
   }
+
+  async types(dois: string[]): Promise<Map<string, PaperType | null>> {
+    // A comma separates Crossref's filters, so it cannot be in a DOI asked for
+    // here; Crossref then does not answer for it, and it keeps no label
+    const filter = dois.filter((doi) => !doi.includes(','));
+    if (filter.length === 0) return new Map(); // an empty filter is a 400
+    const url = `${CROSSREF_TYPES_URL}${encodeURIComponent(filter.map((doi) => `doi:${doi}`).join(','))}`;
+    const started = Date.now();
+    const res = await fetch(url, {
+      headers: { 'User-Agent': LOOKUP_USER_AGENT },
+      signal: AbortSignal.timeout(TYPES_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`Crossref answered ${res.status} for types`);
+    const { message } = (await res.json()) as {
+      message: { items: CrossrefWork[] };
+    };
+    this.logger.log(
+      `types of ${dois.length} DOIs: ${message.items.length} found, ${Date.now() - started} ms`,
+    );
+    return new Map(
+      message.items.map((work) => {
+        const doi = work.DOI!.toLowerCase();
+        return [doi, paperTypeOf(doi, work.type)];
+      }),
+    );
+  }
 }
 
 /**
  * Used in tests and on a machine with NODE_ENV=test: no network. An id that
  * contains "not-found" does not exist; one that contains "unavailable" makes
- * the service fail.
+ * the service fail; a repository's DOI and one with "dataset" get their type.
  */
 export class FakePaperLookup implements PaperLookup {
   lookup(id: PaperIdentifier): Promise<PaperDetails | null> {
@@ -136,6 +173,20 @@ export class FakePaperLookup implements PaperLookup {
       venue: id.kind === 'ARXIV' ? 'arXiv' : 'Fake Journal',
       abstract: 'A fake abstract.',
       citationCount: id.kind === 'DOI' ? 12 : null,
+      type: id.kind === 'ARXIV' ? 'PREPRINT' : fakeType(id.value),
     });
   }
+
+  types(dois: string[]): Promise<Map<string, PaperType | null>> {
+    return Promise.resolve(
+      new Map(
+        dois
+          .filter((doi) => !doi.includes('not-found'))
+          .map((doi) => [doi, fakeType(doi)]),
+      ),
+    );
+  }
 }
+
+const fakeType = (doi: string) =>
+  paperTypeOf(doi, doi.includes('dataset') ? 'dataset' : 'journal-article');

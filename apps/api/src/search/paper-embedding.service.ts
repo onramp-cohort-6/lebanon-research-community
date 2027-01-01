@@ -46,6 +46,7 @@ export class PaperEmbeddingService {
       const papers = await this.prisma.$queryRaw<PendingPaper[]>`
         SELECT id::text AS id, title, abstract FROM paper
          WHERE embedding_model IS NULL AND lookup_status = 'FOUND'
+           AND type IS DISTINCT FROM 'OTHER'
            ${ids ? Prisma.sql`AND id = ANY(${ids}::uuid[])` : Prisma.empty}
          ORDER BY id LIMIT ${EMBED_BATCH}`;
       if (papers.length === 0) break;

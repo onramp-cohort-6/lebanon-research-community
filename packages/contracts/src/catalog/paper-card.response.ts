@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { paperTypeSchema } from './paper-type.schema';
 
 // A public catalog paper, as listed in collections and returned by search. viewer* fields describe the calling user.
 export const paperCardResponseSchema = z.object({
@@ -12,6 +13,7 @@ export const paperCardResponseSchema = z.object({
   year: z.number().int().nullable(),
   arxivId: z.string().nullable(),
   citationCount: z.number().int().nullable(),
+  type: paperTypeSchema.nullable(), // null = not known yet: no label
   viewerCollectionIds: z.array(z.uuid()), // empty = not in any reading list
   // Private copies the caller can open with AI help
   workspaceCopies: z.array(

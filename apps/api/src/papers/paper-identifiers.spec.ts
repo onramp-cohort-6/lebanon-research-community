@@ -1,4 +1,8 @@
-import { normalizeArxivId, normalizeDoi } from './paper-identifiers';
+import {
+  normalizeArxivId,
+  normalizeDoi,
+  parsePaperIdentifier,
+} from './paper-identifiers';
 
 // One DOI or arXiv id is one Paper row (docs/schema-review.md section 10)
 describe('paper identifiers', () => {
@@ -37,4 +41,28 @@ describe('paper identifiers', () => {
       expect(normalizeArxivId(input)).toBeNull();
     },
   );
+
+  it.each([
+    ['10.1038/NATURE14539', { kind: 'DOI', value: '10.1038/nature14539' }],
+    ['doi.org/10.1000/abc', { kind: 'DOI', value: '10.1000/abc' }],
+    ['www.doi.org/10.1000/abc', { kind: 'DOI', value: '10.1000/abc' }],
+    ['2401.01234v2', { kind: 'ARXIV', value: '2401.01234' }],
+    ['arxiv.org/abs/2401.01234', { kind: 'ARXIV', value: '2401.01234' }],
+    // arXiv's own DOI is the same paper as its id
+    ['10.48550/arXiv.2401.01234', { kind: 'ARXIV', value: '2401.01234' }],
+    [
+      'https://doi.org/10.48550/arXiv.2401.01234',
+      { kind: 'ARXIV', value: '2401.01234' },
+    ],
+    [
+      '10.48550/arXiv.math.GT/0309136',
+      { kind: 'ARXIV', value: 'math.GT/0309136' },
+    ],
+    ['math.gt/0309136', { kind: 'ARXIV', value: 'math.GT/0309136' }],
+    ['HEP-TH/9901001', { kind: 'ARXIV', value: 'hep-th/9901001' }],
+    ['my best paper', null],
+    ['https://example.com/2401.01234', null],
+  ])('tells what %s is', (input, parsed) => {
+    expect(parsePaperIdentifier(input)).toEqual(parsed);
+  });
 });

@@ -27,6 +27,12 @@ export const STUCK_LOOKUP_AFTER_MS = 5 * 60 * 1000;
 export const PAPER_LOOKUP = Symbol('PAPER_LOOKUP');
 
 export const CROSSREF_URL = 'https://api.crossref.org/works/';
+// The type of many works at once, for papers saved before types were (task-115)
+export const CROSSREF_TYPES_URL =
+  'https://api.crossref.org/works?select=DOI,type&rows=100&filter=';
+export const TYPES_PER_REQUEST = 50; // the DOIs go in the URL
+export const TYPES_REQUESTS_PER_SWEEP = 5;
+export const TYPES_TIMEOUT_MS = 30_000;
 export const ARXIV_URL = 'https://export.arxiv.org/api/query?id_list=';
 export const LOOKUP_TIMEOUT_MS = 10_000;
 // Crossref asks API clients to say who they are; no personal address here

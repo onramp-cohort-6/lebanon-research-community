@@ -10,6 +10,7 @@ import type {
   PaperDetailResponse,
   PaperFeedQuery,
   PaperFeedResponse,
+  PaperType,
 } from '@repo/contracts';
 import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
@@ -44,7 +45,12 @@ const cardSelect = {
   year: true,
   arxivId: true,
   citationCount: true,
-  authors: { select: { name: true }, orderBy: { position: 'asc' } },
+  type: true,
+  authorships: { select: { position: true, userId: true } },
+  authors: {
+    select: { position: true, name: true },
+    orderBy: { position: 'asc' },
+  },
   subtopics: {
     select: {
       subtopic: { select: { name: true, topic: { select: { slug: true } } } },
@@ -109,6 +115,8 @@ export class CatalogService {
       // Until its lookup finds it, a paper is only an identifier someone
       // typed: nothing says yet that it exists or is public
       Prisma.sql`p.lookup_status = 'FOUND'`,
+      // A DOI of a dataset or a whole journal is not a paper to browse
+      Prisma.sql`p.type IS DISTINCT FROM 'OTHER'`,
     ];
     if (query.topic) {
       filters.push(Prisma.sql`EXISTS (
@@ -218,6 +226,7 @@ export class CatalogService {
         JOIN paper_subtopic theirs
           ON theirs.subtopic_id = mine.subtopic_id AND theirs.paper_id <> mine.paper_id
         JOIN paper p ON p.id = theirs.paper_id AND p.lookup_status = 'FOUND'
+         AND p.type IS DISTINCT FROM 'OTHER'
        WHERE mine.paper_id = ${id}::uuid
        GROUP BY p.id
        ORDER BY count(*) DESC, p.id DESC
@@ -229,7 +238,7 @@ export class CatalogService {
    * The cards of these papers, in the order given. With `searched`, ids from
    * Meilisearch, one that is no longer public or in the topic is left out.
    */
-  private async cards(
+  async cards(
     userId: string | null,
     ids: string[],
     searched?: { topic?: string },
@@ -238,7 +247,10 @@ export class CatalogService {
     const papers = await this.prisma.paper.findMany({
       where: {
         id: { in: ids },
-        ...(searched && { lookupStatus: 'FOUND' }),
+        ...(searched && {
+          lookupStatus: 'FOUND',
+          OR: [{ type: null }, { type: { not: 'OTHER' } }],
+        }),
         ...(searched?.topic && {
           subtopics: {
             some: { subtopic: { topic: { slug: searched.topic } } },
@@ -262,12 +274,17 @@ export class CatalogService {
     return ids.flatMap((id) => {
       const paper = byId.get(id);
       if (!paper) return [];
-      const { authors, subtopics, ...metadata } = paper;
+      const { authors, authorships, subtopics, type, ...metadata } = paper;
       return [
         {
           ...metadata,
-          // Names only: Crossref and arXiv do not say whose account it is
-          authors: authors.map(({ name }) => ({ id: null, name })),
+          type: type as PaperType | null, // paper_type_check
+          // The account of an author who added the paper (task-115)
+          authors: authors.map(({ position, name }) => ({
+            id:
+              authorships.find((a) => a.position === position)?.userId ?? null,
+            name,
+          })),
           topic: subtopics[0]?.subtopic.topic.slug ?? null,
           subtopics: subtopics.map(({ subtopic }) => subtopic.name),
           viewerCollectionIds: saved

@@ -6,7 +6,8 @@ import {
   ShieldX,
   UserPen,
 } from 'lucide-react';
-import type { AchievementStatus, Citation } from '@repo/contracts';
+import type { AchievementStatus, Citation, PaperType } from '@repo/contracts';
+import { paperTypeLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
@@ -76,6 +77,12 @@ export function AchievementMark({
         </Mark>
       );
   }
+}
+
+/** Whether a paper was reviewed. Nothing when we do not know what it is. */
+export function PaperTypeMark({ type }: { type: PaperType | null }) {
+  const label = type && paperTypeLabel[type];
+  return label ? <Mark tone="neutral">{label}</Mark> : null;
 }
 
 export function DraftMark() {

@@ -1616,14 +1616,16 @@ Measured on 2026-12-31 on 355 Crossref records found by the names of four Lebane
 
 **The author check** (task-115). Names are compared after removing accents, case, hyphens and punctuation, whatever the order of the words.
 
-| The caller                                                                                                       | Result                                                     |
-| :--------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
-| Their confirmed ORCID iD is on one of the authors (task-116)                                                     | Accepted                                                   |
-| Their full name is the name of exactly one author, whom nobody has claimed                                       | Accepted                                                   |
-| Their name is close (an initial, a missing or different word), is there twice, or that author is already claimed | A person decides                                           |
-| Nothing in the author list is close                                                                              | A person decides, and the form says so before they send it |
+| The caller                                                                                                       | Result           |
+| :--------------------------------------------------------------------------------------------------------------- | :--------------- |
+| Their confirmed ORCID iD is on one of the authors (task-116)                                                     | Accepted         |
+| Their full name, of two whole words or more, is the name of exactly one author, whom nobody has claimed          | Accepted         |
+| Their name is close (an initial, a missing or different word), is there twice, or that author is already claimed | A person decides |
+| Nothing in the author list is close                                                                              | A person decides |
 
 A name is not proof: anyone can type any name on a profile. That is why an author position holds one account, why a paper can be reported (task-118), and why the profile never says "verified" next to a paper.
+
+**Preprints from other sites are accepted on purpose.** Anyone can post a preprint elsewhere under any author names, and adding its DOI or arXiv ID here makes its details public at once, with none of the checks or the limit of a community paper. We list what is already public elsewhere, we do not publish it: the page says "Preprint, not peer reviewed" and links to the source. Reporting (task-118) is the safeguard.
 
 ### A paper being checked is not in `paper`
 
@@ -1653,7 +1655,7 @@ stateDiagram-v2
 - The AI check never leads to `REFUSED` (task-120). Only fixed rules and people refuse.
 - A refused submission keeps its text and reason so it can be fixed; its PDF is deleted after 30 days, and sending it again then needs the file again.
 - Sending again goes through the same first step as a new submission, so a club that refused a paper is asked again before its name can appear on it.
-- The author can cancel a submission that is not accepted. Its text, file and co-authors are deleted at once; the empty row stays until 30 days after it was first sent, so cancelling does not give back a place in the monthly limit. An accepted paper is withdrawn, not deleted.
+- A paper with an id counts toward no limit, so taking it back deletes the row (task-115). For a community paper: the author can cancel a submission that is not accepted. Its text, file and co-authors are deleted at once; the empty row stays until 30 days after it was first sent, so cancelling does not give back a place in the monthly limit. An accepted paper is withdrawn, not deleted.
 
 **An accepted paper has a state too** (task-118): `ACTIVE`, `HIDDEN` (reported or objected to, until a person decides) or `WITHDRAWN` (its page stays, with a public note and no PDF). Every public read asks for `ACTIVE`, except the paper's own page, which shows a withdrawn one. In public search, `state` joins the columns `paper_search_outbox_update` watches and the condition of `search-documents.service.ts` and `paper-embedding.service.ts`: otherwise a paper hidden by its state alone would stay in the index. A club's private copy stays either way: its members' notes are theirs.
 
@@ -1788,14 +1790,13 @@ model EmailBlock {
 
 **Columns `paper` gains**
 
-| Column                                                     | Values                                                                                                                                 | Task               |
-| :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
-| `origin`                                                   | `CATALOG` (default) or `COMMUNITY`. `paper_identifier_check` becomes `doi IS NOT NULL OR arxiv_id IS NOT NULL OR origin = 'COMMUNITY'` | task-119           |
-| `label`                                                    | `PUBLISHED`, `NOT_REVIEWED`, `COMMUNITY`; null until known                                                                             | task-115           |
-| `type`                                                     | `PUBLISHED_PAPER`, `PREPRINT`, `REPORT`, `THESIS`; null until known                                                                    | task-115           |
-| `state`, `state_note`, `state_at`                          | `ACTIVE` (default), `HIDDEN`, `WITHDRAWN`; the public note and its date                                                                | task-118           |
-| `language`, `english_summary`                              | From the form                                                                                                                          | task-119           |
-| `pdf_file_id`, `pdf_access`, `pdf_workspace_id`, `license` | `EVERYONE`, `SIGNED_IN` or `CLUB` (then the club)                                                                                      | task-119, task-121 |
+| Column                                                     | Values                                                                                                                                                                     | Task               |
+| :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
+| `origin`                                                   | `CATALOG` (default) or `COMMUNITY`. `paper_identifier_check` becomes `doi IS NOT NULL OR arxiv_id IS NOT NULL OR origin = 'COMMUNITY'`                                     | task-119           |
+| `type`, `type_checked_at`                                  | `PUBLISHED_PAPER`, `PREPRINT`, `REPORT`, `THESIS`, `OTHER` (not a paper); null when unknown. Readers' label is worked out from it, and from `origin` for a community paper | task-115           |
+| `state`, `state_note`, `state_at`                          | `ACTIVE` (default), `HIDDEN`, `WITHDRAWN`; the public note and its date                                                                                                    | task-118           |
+| `language`, `english_summary`                              | From the form                                                                                                                                                              | task-119           |
+| `pdf_file_id`, `pdf_access`, `pdf_workspace_id`, `license` | `EVERYONE`, `SIGNED_IN` or `CLUB` (then the club)                                                                                                                          | task-119, task-121 |
 
 **The label of a paper with an id** comes from its record:
 
@@ -1805,7 +1806,7 @@ model EmailBlock {
 | Crossref `posted-content`, `report`, `dissertation`; arXiv only; any paper from a DataCite repository such as Zenodo, whatever it calls itself | `NOT_REVIEWED`       |
 | `dataset`, `software`, `collection` and the like                                                                                               | Refused: not a paper |
 
-Papers already in the catalog have no type yet: task-115 looks them up once in the background, and shows no label until then.
+Papers saved before task-115 are asked for once by a sweep, 50 DOIs in one Crossref request, and show no label until then. Records from SSRN, Zenodo, figshare, OSF and arXiv are never `PUBLISHED_PAPER`: Crossref records 242,108 SSRN preprints as journal articles.
 
 Raw SQL for the migrations: every CHECK named above, plus
 

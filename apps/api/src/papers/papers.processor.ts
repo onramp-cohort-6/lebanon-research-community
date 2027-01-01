@@ -36,7 +36,8 @@ export class PaperLookupProcessor extends WorkerHost {
 
   async process(job: Job<PaperLookupJob>): Promise<string> {
     if (job.name === PAPER_JOBS.SWEEP) {
-      return `queued ${await this.papers.requeueStuckLookups()}`;
+      const queued = await this.papers.requeueStuckLookups();
+      return `queued ${queued}, asked the type of ${await this.papers.fillTypes()}`;
     }
     const started = Date.now();
     const attempts = job.opts.attempts ?? 1;

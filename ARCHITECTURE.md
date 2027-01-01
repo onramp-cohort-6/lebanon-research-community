@@ -395,7 +395,7 @@ A tenant row that points at another tenant row does so with a composite foreign 
 
 ## API contract
 
-103 routes. The table was generated from the controllers on 2026-12-27. A PR that adds or changes a route updates this table (Definition of Done).
+108 routes. The table was generated from the controllers on 2026-12-27. A PR that adds or changes a route updates this table (Definition of Done).
 
 There is no global path prefix. Schema names are exports of [`packages/contracts`](packages/contracts/src). Sign-in is the `cedarscholar_session` cookie. Errors share one shape, and every route is rate limited per IP and per user; the last column lists only limits beyond those ([Rate limits and errors](#rate-limits-and-errors)).
 
@@ -593,10 +593,15 @@ All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
 ### Publishing papers
 
-| Method | Path                          | Who                                              | Request                                | Response                          | Extra limit  |
-| :----- | :---------------------------- | :----------------------------------------------- | :------------------------------------- | :-------------------------------- | :----------- |
-| GET    | `/paper-reviews`              | platform admin                                   | `paperReviewListRequestSchema` (query) | `paperReviewListResponseSchema`   | —            |
-| POST   | `/paper-reviews/:id/decision` | platform admin (never their own paper or author) | `paperReviewDecideRequestSchema`       | — (204; 409 when already decided) | 300 per hour |
+| Method | Path                          | Who                                              | Request                                    | Response                                                 | Extra limit  |
+| :----- | :---------------------------- | :----------------------------------------------- | :----------------------------------------- | :------------------------------------------------------- | :----------- |
+| POST   | `/paper-submissions`          | signed in (finished profile)                     | `paperSubmissionCreateRequestSchema`       | `paperSubmissionResponseSchema` (409 when already added) | 30 per hour  |
+| GET    | `/paper-submissions/mine`     | signed in                                        | —                                          | `paperSubmissionListResponseSchema`                      | —            |
+| DELETE | `/paper-submissions/:id`      | its sender, while not accepted                   | —                                          | — (204)                                                  | —            |
+| GET    | `/researchers/:id/papers`     | signed in                                        | `researcherPaperListRequestSchema` (query) | `researcherPaperListResponseSchema`                      | —            |
+| DELETE | `/papers/:id/authorship`      | the author (their own link)                      | —                                          | — (204)                                                  | —            |
+| GET    | `/paper-reviews`              | platform admin                                   | `paperReviewListRequestSchema` (query)     | `paperReviewListResponseSchema`                          | —            |
+| POST   | `/paper-reviews/:id/decision` | platform admin (never their own paper or author) | `paperReviewDecideRequestSchema`           | — (204; 409 when already decided)                        | 300 per hour |
 
 ## AI integration
 
@@ -1145,3 +1150,8 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-31 — Only moderators and admins remove a paper, also when a member added it — everyone's notes, chats and ratings on it are deleted with it (task-117)
 - 2026-12-31 — A platform admin's decision on a paper is one database function, and `cedar_app` has no other way to change a submission or an authorship — nobody can accept their own paper, and of two admins the first stands (task-114)
 - 2026-12-31 — An admin can move an author from one account to another, but must name the account that loses it — a name match can put a paper on the wrong profile first, and an admin must not take it away without noticing (task-114)
+- 2026-12-31 — "Add my paper" accepts at once only when the person's full name (two whole words or more) is the name of exactly one author, whatever the accents, case, hyphens or order, and nobody has that author; an initial, another spelling, a missing word, a name listed twice, an author already taken or no similar name goes to a platform admin — a name is typed by hand, so the check only accepts what leaves no choice (task-115)
+- 2026-12-31 — Papers from SSRN, Zenodo, figshare, OSF and arXiv are never labelled Published, whatever their record says — Crossref records 242,108 SSRN preprints as journal articles (task-115)
+- 2026-12-31 — The label is worked out from `paper.type`, with no `label` column; a paper whose type is unknown has no label — one fact in one place, and no label is better than a wrong one (task-115)
+- 2026-12-31 — A DOI that is not a paper (a dataset, a whole journal) stays out of the catalog, similar papers and search — anyone could otherwise fill the public list with them (task-115)
+- 2027-01-01 — A preprint posted on another site can be added by its DOI or arXiv ID without our checks, whatever author names it has there; people can report it (task-118) — it is already public, we only list it with its label and a link, and checking who wrote every preprint would need a person each time (task-115)

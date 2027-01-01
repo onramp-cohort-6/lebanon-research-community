@@ -14,6 +14,7 @@ import { Queue } from 'bullmq';
 import type {
   PaperAddRequest,
   PaperReaderResponse,
+  PaperType,
   WorkspacePaperListResponse,
   WorkspacePaperResponse,
 } from '@repo/contracts';
@@ -30,6 +31,7 @@ import type {
   PaperIdentifier,
   PaperLookup,
 } from './paper-lookup';
+import { paperTypeOf } from './paper-type';
 import { PaperDescribeService } from './describe/paper-describe.service';
 import type { PaperIndexJob } from './indexing/paper-index.service';
 import type { ReaderSection } from './indexing/paper-text';
@@ -40,6 +42,8 @@ import {
   PAPER_LOOKUP,
   PAPER_LOOKUP_QUEUE,
   STUCK_LOOKUP_AFTER_MS,
+  TYPES_PER_REQUEST,
+  TYPES_REQUESTS_PER_SWEEP,
 } from './papers.constants';
 
 export interface PaperLookupJob {
@@ -441,6 +445,8 @@ export class PapersService {
             year: details.year,
             venue: details.venue,
             citationCount: details.citationCount,
+            type: details.type,
+            typeCheckedAt: new Date(),
             lookupStatus: 'FOUND',
           },
         }),
@@ -493,6 +499,75 @@ export class PapersService {
     return queued;
   }
 
+  /**
+   * Finds out what papers saved without a type are (before task-115, or seeded), for
+   * the label readers see. Part of the scheduled sweep; each paper is asked
+   * for once, and one Crossref does not hold keeps no label.
+   */
+  async fillTypes(): Promise<number> {
+    // arXiv holds preprints only, so nothing to ask there
+    const { count } = await this.prisma.paper.updateMany({
+      where: {
+        lookupStatus: 'FOUND',
+        type: null,
+        typeCheckedAt: null,
+        doi: null,
+      },
+      data: { type: 'PREPRINT', typeCheckedAt: new Date() },
+    });
+    let done = count;
+    for (let i = 0; i < TYPES_REQUESTS_PER_SWEEP; i++) {
+      const papers = await this.prisma.paper.findMany({
+        where: {
+          lookupStatus: 'FOUND',
+          type: null,
+          typeCheckedAt: null,
+          doi: { not: null },
+        },
+        select: { id: true, doi: true },
+        orderBy: { id: 'asc' },
+        take: TYPES_PER_REQUEST,
+      });
+      if (papers.length === 0) break;
+      await this.saveTypes(papers);
+      done += papers.length;
+    }
+    return done;
+  }
+
+  /** The type of one paper saved before types were, when it is needed now. */
+  async fillType(paperId: string): Promise<void> {
+    const paper = await this.prisma.paper.findFirst({
+      where: {
+        id: paperId,
+        lookupStatus: 'FOUND',
+        type: null,
+        typeCheckedAt: null,
+        doi: { not: null },
+      },
+      select: { id: true, doi: true },
+    });
+    if (paper) await this.saveTypes([paper]);
+  }
+
+  private async saveTypes(papers: { id: string; doi: string | null }[]) {
+    const types = await this.lookupClient.types(papers.map((p) => p.doi!));
+    const byType = new Map<PaperType | null, string[]>();
+    for (const { id, doi } of papers) {
+      const type = types.has(doi!)
+        ? types.get(doi!)!
+        : paperTypeOf(doi!, undefined);
+      byType.set(type, [...(byType.get(type) ?? []), id]);
+    }
+    const typeCheckedAt = new Date();
+    for (const [type, ids] of byType) {
+      await this.prisma.paper.updateMany({
+        where: { id: { in: ids } },
+        data: { type, typeCheckedAt },
+      });
+    }
+  }
+
   private identifier(body: PaperAddRequest): PaperIdentifier {
     const { source, identifier } = body as {
       source: 'DOI' | 'ARXIV';
@@ -513,7 +588,7 @@ export class PapersService {
   }
 
   /** The one catalog row for this identifier, made if it is new. */
-  private async catalogEntry(tx: WorkspaceTx, id: PaperIdentifier) {
+  async catalogEntry(tx: Pick<WorkspaceTx, 'paper'>, id: PaperIdentifier) {
     const where = id.kind === 'DOI' ? { doi: id.value } : { arxivId: id.value };
     // Insert or keep (ON CONFLICT DO NOTHING), then read: two clubs adding the
     // same new paper at once both get the one catalog row. A plain create

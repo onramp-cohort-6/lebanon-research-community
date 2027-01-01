@@ -4,7 +4,7 @@ import { compactNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { PaperCover, TopicChip } from '@/components/paper-cover';
 import { ReadingListButton } from '@/components/paper-actions';
-import { AiMark } from '@/components/provenance';
+import { AiMark, PaperTypeMark } from '@/components/provenance';
 
 /** One paper in a list: the papers browser, search results and suggestions. */
 export function PaperListItem({
@@ -15,7 +15,7 @@ export function PaperListItem({
   compact?: boolean;
 }) {
   const meta = [
-    paper.venue ?? 'Preprint',
+    paper.venue,
     paper.year,
     paper.citationCount !== null
       ? `${compactNumber(paper.citationCount)} citations`
@@ -69,7 +69,10 @@ export function PaperListItem({
         )}
         {!compact && (
           <div className="relative z-10 flex items-center justify-between gap-3 pt-1">
-            <p className="text-xs text-muted-foreground">{meta.join(' · ')}</p>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <PaperTypeMark type={paper.type} />
+              {meta.join(' · ')}
+            </p>
             <ReadingListButton paper={paper} />
           </div>
         )}
