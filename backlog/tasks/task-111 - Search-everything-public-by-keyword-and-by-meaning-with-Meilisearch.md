@@ -1,11 +1,11 @@
 ---
 id: TASK-111
 title: Search everything public by keyword and by meaning, with Meilisearch
-status: In Progress
+status: Done
 assignee:
   - '@mohamadKrayem'
 created_date: '2026-12-27T17:11:51Z'
-updated_date: '2026-12-27T19:16:44Z'
+updated_date: '2026-12-29T06:48:03Z'
 labels:
   - backend
   - frontend
@@ -39,11 +39,17 @@ One search over public papers, people, clubs and institutions that forgives typo
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 CI green on the PR: lint, types, unit, format, build, e2e
+- [x] #1 CI green on the PR: lint, types, unit, format, build, e2e
 - [x] #2 Tests cover the business logic this task adds
 - [x] #3 Every query on a tenant table filters by workspaceId (AGENTS.md)
 - [x] #4 Request and response shapes live in packages/contracts
 - [x] #5 New endpoints are listed in the API contract in ARCHITECTURE.md
 - [ ] #6 PR template filled, this task linked, under about 1,500 changed lines
-- [ ] #7 Approved by a teammate before merge
+- [x] #7 Approved by a teammate before merge
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Merged in #103 on 2026-12-29 after Raef's approval, with CI green. Not ticked: DoD 6, under about 1,500 changed lines. #103 changed about 5,000 lines (search engine, triggers, scripts, measurements and tests in one PR), so this item was not met.
+<!-- SECTION:NOTES:END -->
