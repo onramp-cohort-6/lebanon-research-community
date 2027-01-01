@@ -185,7 +185,7 @@ export default function WorkspacePage({
           <TabsTrigger value="members">Members</TabsTrigger>
         </TabsList>
         <TabsContent value="library">
-          <Library workspaceId={workspace.id} canAdd={isModerator} />
+          <Library workspaceId={workspace.id} canAdd={workspace.canAddPapers} />
         </TabsContent>
         <TabsContent value="sessions">
           <ClubSessions workspaceId={workspace.id} canManage={isModerator} />

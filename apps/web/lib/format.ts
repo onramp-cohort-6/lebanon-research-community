@@ -6,6 +6,7 @@ import type {
   OrganizationKind,
   OrganizationStatus,
   OrganizationUnitKind,
+  PaperAddPolicy,
   WorkspaceKind,
 } from '@repo/contracts';
 
@@ -22,6 +23,11 @@ export const joinPolicyLabel: Record<JoinPolicy, string> = {
   OPEN: 'Open to join',
   APPROVAL_REQUIRED: 'Approval required',
   INVITE_ONLY: 'Invite only',
+};
+
+export const paperAddPolicyLabel: Record<PaperAddPolicy, string> = {
+  MODERATORS: 'Admins and moderators',
+  MEMBERS: 'All members',
 };
 
 export const roleLabel: Record<MembershipRole, string> = {

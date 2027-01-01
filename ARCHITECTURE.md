@@ -483,7 +483,7 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 
 | Method | Path                  | Who                                                                        | Request                     | Response                     | Extra limit |
 | :----- | :-------------------- | :------------------------------------------------------------------------- | :-------------------------- | :--------------------------- | :---------- |
-| POST   | `/files/uploads`      | signed in (a paper PDF: moderator of the workspace in the body)            | `uploadCreateRequestSchema` | `uploadCreateResponseSchema` | 30 per hour |
+| POST   | `/files/uploads`      | signed in (a paper PDF: who can add papers to the workspace in the body)   | `uploadCreateRequestSchema` | `uploadCreateResponseSchema` | 30 per hour |
 | POST   | `/files/:id/complete` | signed in (owner)                                                          | —                           | `fileResponseSchema`         | —           |
 | GET    | `/files/:id/content`  | signed in (avatar: anyone; paper PDF: its members; other files: the owner) | —                           | 302 to a signed link         | —           |
 
@@ -534,24 +534,24 @@ There is no global path prefix. Schema names are exports of [`packages/contracts
 
 All paths start with `/workspaces/:workspaceId/papers`, written `…` below.
 
-| Method | Path                       | Who                 | Request                                     | Response                                                                                     | Extra limit                      |
-| :----- | :------------------------- | :------------------ | :------------------------------------------ | :------------------------------------------------------------------------------------------- | :------------------------------- |
-| GET    | `…`                        | member              | —                                           | `workspacePaperListResponseSchema`                                                           | —                                |
-| POST   | `…`                        | moderator           | `paperAddRequestSchema`                     | `workspacePaperResponseSchema`                                                               | —                                |
-| POST   | `…/semantic-search`        | member              | `librarySearchRequestSchema`                | `librarySearchResponseSchema`                                                                | 20 per min                       |
-| GET    | `…/search`                 | member              | `libraryKeywordSearchRequestSchema` (query) | `libraryKeywordSearchResponseSchema`                                                         | —                                |
-| GET    | `…/:paperId/text`          | member              | —                                           | `paperReaderResponseSchema`                                                                  | —                                |
-| PUT    | `…/:paperId/read`          | member              | —                                           | — (204)                                                                                      | —                                |
-| GET    | `…/:paperId/rating`        | member              | —                                           | `paperRatingResponseSchema`                                                                  | —                                |
-| PUT    | `…/:paperId/rating`        | member              | `paperRatingSetRequestSchema`               | `paperRatingResponseSchema`                                                                  | —                                |
-| DELETE | `…/:paperId/rating`        | member (own rating) | —                                           | — (204)                                                                                      | —                                |
-| GET    | `…/:paperId/ai/:mode`      | member              | `aiModeSchema` (path)                       | SSE: `readingPointEventSchema`, then `paperSummaryResponseSchema`; or an `error` event       | 20 per min                       |
-| POST   | `…/:paperId/ask`           | member              | `askPaperRequestSchema`                     | SSE: `askChatEventSchema`, `askPointEventSchema`, `askPaperResponseSchema`; or `error` event | 20 per min, 20 per hour per club |
-| GET    | `…/:paperId/chats`         | member (own chats)  | —                                           | `paperChatListResponseSchema`                                                                | —                                |
-| GET    | `…/:paperId/chats/:chatId` | member (own chat)   | —                                           | `paperChatResponseSchema`                                                                    | —                                |
-| DELETE | `…/:paperId/chats/:chatId` | member (own chat)   | —                                           | — (204)                                                                                      | —                                |
-| POST   | `…/:paperId/reindex`       | member              | —                                           | `workspacePaperResponseSchema` (202)                                                         | 20 per min                       |
-| DELETE | `…/:paperId`               | moderator           | —                                           | — (204)                                                                                      | —                                |
+| Method | Path                       | Who                                        | Request                                     | Response                                                                                     | Extra limit                      |
+| :----- | :------------------------- | :----------------------------------------- | :------------------------------------------ | :------------------------------------------------------------------------------------------- | :------------------------------- |
+| GET    | `…`                        | member                                     | —                                           | `workspacePaperListResponseSchema`                                                           | —                                |
+| POST   | `…`                        | moderator, or member if the club allows it | `paperAddRequestSchema`                     | `workspacePaperResponseSchema`                                                               | 20 per min                       |
+| POST   | `…/semantic-search`        | member                                     | `librarySearchRequestSchema`                | `librarySearchResponseSchema`                                                                | 20 per min                       |
+| GET    | `…/search`                 | member                                     | `libraryKeywordSearchRequestSchema` (query) | `libraryKeywordSearchResponseSchema`                                                         | —                                |
+| GET    | `…/:paperId/text`          | member                                     | —                                           | `paperReaderResponseSchema`                                                                  | —                                |
+| PUT    | `…/:paperId/read`          | member                                     | —                                           | — (204)                                                                                      | —                                |
+| GET    | `…/:paperId/rating`        | member                                     | —                                           | `paperRatingResponseSchema`                                                                  | —                                |
+| PUT    | `…/:paperId/rating`        | member                                     | `paperRatingSetRequestSchema`               | `paperRatingResponseSchema`                                                                  | —                                |
+| DELETE | `…/:paperId/rating`        | member (own rating)                        | —                                           | — (204)                                                                                      | —                                |
+| GET    | `…/:paperId/ai/:mode`      | member                                     | `aiModeSchema` (path)                       | SSE: `readingPointEventSchema`, then `paperSummaryResponseSchema`; or an `error` event       | 20 per min                       |
+| POST   | `…/:paperId/ask`           | member                                     | `askPaperRequestSchema`                     | SSE: `askChatEventSchema`, `askPointEventSchema`, `askPaperResponseSchema`; or `error` event | 20 per min, 20 per hour per club |
+| GET    | `…/:paperId/chats`         | member (own chats)                         | —                                           | `paperChatListResponseSchema`                                                                | —                                |
+| GET    | `…/:paperId/chats/:chatId` | member (own chat)                          | —                                           | `paperChatResponseSchema`                                                                    | —                                |
+| DELETE | `…/:paperId/chats/:chatId` | member (own chat)                          | —                                           | — (204)                                                                                      | —                                |
+| POST   | `…/:paperId/reindex`       | member                                     | —                                           | `workspacePaperResponseSchema` (202)                                                         | 20 per min                       |
+| DELETE | `…/:paperId`               | moderator                                  | —                                           | — (204)                                                                                      | —                                |
 
 ### Paper notes
 
@@ -752,7 +752,7 @@ Each workspace keeps its own library (task-17, PROJECT_CONTEXT.md 4.5). `Paper` 
 - `PUT /workspaces/:workspaceId/papers/:paperId/rating`: `PaperRatingSetRequest` (`stars`, 1 to 5), creates or replaces the caller's one rating of the paper in one statement and returns `PaperRatingResponse`.
 - `DELETE /workspaces/:workspaceId/papers/:paperId/rating`: 204, also when the caller had not rated; 404 for a paper not in the club.
 
-A paper PDF is uploaded with `purpose: PAPER_PDF` and its `workspaceId` (`POST /files/uploads`, moderators and admins only) and opens only for that workspace's members.
+A paper PDF is uploaded with `purpose: PAPER_PDF` and its `workspaceId` (`POST /files/uploads`, by whoever can add papers there: moderators and admins, or every member when the club's `paperAddPolicy` is `MEMBERS`, task-117) and opens only for that workspace's members.
 
 ### Keyword search
 
@@ -1141,5 +1141,7 @@ Cut from scope after Chris's ERD audit; the plan below is kept for reference if 
 - 2026-12-31 — A paper's label comes from the type in its Crossref or DataCite record, not from having a DOI — 21% of a sample of papers with a DOI from Lebanese universities are preprints (task-113)
 - 2026-12-31 — Only the same full name, or a confirmed ORCID iD, puts a paper on a profile at once; one account per author — names are typed by hand, and 12% of author entries have an ORCID iD (task-113)
 - 2026-12-31 — Co-authors confirm or object after a paper is out, and never hold it back — one unreachable author would block it for good, and the addresses are typed by the uploader (task-113)
+- 2026-12-31 — A club's admins choose who adds papers to its library: moderators and admins (the default, as before) or every member; the rule is checked in the services, not by `@WorkspaceRole` — it depends on the club, and the upload of a PDF needs the same answer (task-117)
+- 2026-12-31 — Only moderators and admins remove a paper, also when a member added it — everyone's notes, chats and ratings on it are deleted with it (task-117)
 - 2026-12-31 — A platform admin's decision on a paper is one database function, and `cedar_app` has no other way to change a submission or an authorship — nobody can accept their own paper, and of two admins the first stands (task-114)
 - 2026-12-31 — An admin can move an author from one account to another, but must name the account that loses it — a name match can put a paper on the wrong profile first, and an admin must not take it away without noticing (task-114)

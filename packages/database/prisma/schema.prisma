@@ -374,6 +374,7 @@ model Workspace {
   name            String // CHECK workspace_name_check: 1 to 120 characters
   kind            String // CHECK workspace_kind_check: CLUB, LAB
   joinPolicy      String   @map("join_policy") // CHECK workspace_join_policy_check: OPEN, APPROVAL_REQUIRED, INVITE_ONLY
+  paperAddPolicy  String   @default("MODERATORS") @map("paper_add_policy") // who adds papers to the library; CHECK workspace_paper_add_policy_check: MODERATORS (and admins), MEMBERS
   description     String   @default("")
   cadence         String   @default("") // free text: "Weekly", "Every other Thursday"
   city            String? // null = online only

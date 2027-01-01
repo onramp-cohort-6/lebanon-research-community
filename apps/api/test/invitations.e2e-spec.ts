@@ -230,6 +230,7 @@ describe('Invitations (e2e)', () => {
       name: club.name,
       kind: 'CLUB',
       role: 'MODERATOR',
+      canAddPapers: true,
     });
     expect(await roleOf('byemail')).toBe('MODERATOR');
     expect((await list()).map((i) => i.email)).not.toContain(

@@ -16,6 +16,7 @@ import {
 import type { StoredFile } from '@repo/db';
 import type { WorkspaceScope } from '../auth/guards/workspace.guard';
 import { PrismaService } from '../database/prisma.service';
+import { ONLY_MODERATORS_ADD, canAddPapers } from '../workspaces/club-rules';
 import { StorageService } from '../storage/storage.service';
 import { sniffContentType } from '../storage/sniff-content-type';
 import { RateLimitService } from '../auth/rate-limit.service';
@@ -76,7 +77,9 @@ export class FilesService {
         `The file is too large. The limit is ${rules.maxBytes / (1024 * 1024)} MB.`,
       );
     }
-    if (body.workspaceId) await this.requireEditor(ownerId, body.workspaceId);
+    if (body.workspaceId) {
+      await this.requireCanAddPapers(ownerId, body.workspaceId);
+    }
     await this.rateLimit.consume(
       `uploads:user:${ownerId}`,
       UPLOADS_PER_HOUR,
@@ -213,18 +216,16 @@ export class FilesService {
     return membership !== null;
   }
 
-  /** Only a workspace's MODERATOR or ADMIN uploads a PDF to its library. */
-  private async requireEditor(userId: string, workspaceId: string) {
+  /** Who adds papers to a library also uploads its PDFs (task-117). */
+  private async requireCanAddPapers(userId: string, workspaceId: string) {
     const membership = await this.prisma.membership.findUnique({
       where: { workspaceId_userId: { workspaceId, userId } },
-      select: { role: true },
+      select: { role: true, workspace: { select: { paperAddPolicy: true } } },
     });
     // 404 for a non-member, as WorkspaceGuard answers
     if (!membership) throw new NotFoundException('Workspace not found.');
-    if (membership.role === 'MEMBER') {
-      throw new ForbiddenException(
-        'Only moderators and admins can add papers.',
-      );
+    if (!canAddPapers(membership.role, membership.workspace.paperAddPolicy)) {
+      throw new ForbiddenException(ONLY_MODERATORS_ADD);
     }
   }
 
