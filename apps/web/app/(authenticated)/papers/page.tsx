@@ -6,6 +6,7 @@ import type { PaperFeedRequest } from '@repo/contracts';
 import { usePaperSearch, useTopics } from '@/hooks/use-feed';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { toQuery } from '@/lib/query';
 import { PaperResults } from '@/components/paper-results';
 import { FilterSelect, SearchFilterBar } from '@/components/search-filter-bar';
 import { LimitedList, RailSection, SideRail } from '@/components/side-rail';
@@ -90,7 +91,9 @@ function Papers() {
     const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
-    router.replace(`/papers${next.size ? `?${next}` : ''}`, { scroll: false });
+    router.replace(`/papers${toQuery(Object.fromEntries(next))}`, {
+      scroll: false,
+    });
   };
 
   return (
